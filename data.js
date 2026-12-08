@@ -230,8 +230,18 @@ const ITINERARY = [
       {
         "time": "12:00",
         "title": "Ăn trưa trên đường",
-        "note": "Ghé trạm dừng nghỉ hoặc quán ăn dọc cao tốc, nghỉ chân 30–45 phút.",
-        "amount": 560000
+        "note": "Chọn một trong hai cách dưới đây.",
+        "amount": 560000,
+        "choices": [
+          {
+            "name": "Nghỉ ăn trưa sớm nếu đói",
+            "note": "Khoảng 12:00, dừng ở trạm nghỉ hoặc quán dọc cao tốc, nghỉ 30–45 phút rồi đi tiếp đến Mũi Né."
+          },
+          {
+            "name": "Đến Mũi Né, ăn trưa",
+            "note": "Khoảng 13:00, ăn ở quán gần đường vào Mũi Né, sau đó mới đi nhận phòng."
+          }
+        ]
       },
       {
         "time": "14:00",
@@ -254,7 +264,8 @@ const ITINERARY = [
                 "credit": "Ảnh: Mũi Né Paradise Resort",
                 "page": "https://muineparadiseresort.com.vn/cho-hai-san-mui-ne/"
               }
-            ]
+            ],
+            "price": "Hấp hoặc nướng tại sạp khoảng 30.000–50.000đ/kg (nguồn review)"
           },
           {
             "name": "Làng chài Mũi Né",
@@ -266,7 +277,8 @@ const ITINERARY = [
                 "credit": "Ảnh: Mũi Né Paradise Resort",
                 "page": "https://muineparadiseresort.com.vn/cho-hai-san-mui-ne/"
               }
-            ]
+            ],
+            "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)"
           },
           {
             "name": "Bờ Kè Mr. Crab",
@@ -319,7 +331,8 @@ const ITINERARY = [
               "name": "Bánh căn hải sản Mamisu",
               "addr": "233 Huỳnh Thúc Kháng, Mũi Né",
               "hours": "khoảng 07:00–20:00",
-              "note": "Bánh căn hải sản, ~15 phút lái xe từ resort. SĐT 0946 299 672 — gọi trước để chắc quán mở."
+              "note": "Bánh căn hải sản, ~15 phút lái xe từ resort. SĐT 0946 299 672 — gọi trước để chắc quán mở.",
+              "price": "40.000–100.000đ/phần (nguồn Lokaviet)"
             }
           },
           {
@@ -331,7 +344,8 @@ const ITINERARY = [
               "name": "Bánh canh chả cá Cô Xí",
               "addr": "309 Huỳnh Thúc Kháng, Mũi Né",
               "hours": "khoảng 05:00–17:00",
-              "note": "Quán ăn sáng được nhắc nhiều nhất ở Mũi Né, ~15 phút lái xe."
+              "note": "Quán ăn sáng được nhắc nhiều nhất ở Mũi Né, ~15 phút lái xe.",
+              "price": "25.000–30.000đ/bát (nguồn review)"
             }
           },
           {
@@ -343,7 +357,8 @@ const ITINERARY = [
               "name": "Cô Tư – Bún bò & Bún chả cá",
               "addr": "171 Huỳnh Thúc Kháng, Mũi Né (đối diện làng chài)",
               "hours": "khoảng 06:00–10:00",
-              "note": "Quán nhỏ đối diện làng chài, bán buổi sáng và nghỉ sớm — tới trước 10:00. Thông tin trên mạng đã cũ, nên hỏi lại trước."
+              "note": "Quán nhỏ đối diện làng chài, bán buổi sáng và nghỉ sớm — tới trước 10:00. Thông tin trên mạng đã cũ, nên hỏi lại trước.",
+              "price": "10.000–20.000đ/người (nguồn Foody)"
             }
           }
         ],
@@ -385,7 +400,8 @@ const ITINERARY = [
                 "credit": "Vyacheslav Argenberg · CC BY 4.0",
                 "page": "https://commons.wikimedia.org/wiki/File:Vietnam,_Fishing_boats_in_Mui_Ne_harbor.jpg"
               }
-            ]
+            ],
+            "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)"
           },
           {
             "name": "Tháp Chàm Poshanư",
@@ -474,7 +490,8 @@ const ITINERARY = [
           {
             "name": "Kem Dừa 86",
             "note": "📍 94A Nguyễn Đình Chiểu, Hàm Tiến (có chi nhánh ở Bãi Đá Ông Địa) · 🕒 khoảng 06:30–23:30 (theo một nguồn) · Giá tham khảo 20–40k. Quán lâu đời, kem dừa truyền thống.",
-            "map": "Kem Dừa 86 94A Nguyễn Đình Chiểu Hàm Tiến"
+            "map": "Kem Dừa 86 94A Nguyễn Đình Chiểu Hàm Tiến",
+            "price": "20.000–40.000đ/ly (nguồn review)"
           },
           {
             "name": "Kem Ông Cao",
@@ -536,7 +553,8 @@ const ITINERARY = [
                 "credit": "Ảnh: Foody (review)",
                 "page": "https://www.foody.vn/binh-thuan/nha-hang-soc-nau"
               }
-            ]
+            ],
+            "price": "Khoảng 350.000đ/người (nguồn MIA, tham khảo)"
           },
           {
             "name": "Rừng Forest (lẩu Việt Nam, hải sản nướng)",
@@ -595,7 +613,8 @@ const ITINERARY = [
           }
         ],
         "amount": 500000,
-        "optional": true
+        "optional": true,
+        "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)"
       },
       {
         "time": "08:00",
@@ -674,7 +693,8 @@ const ITINERARY = [
                 "credit": "Ảnh: Mũi Né Paradise Resort",
                 "page": "https://muineparadiseresort.com.vn/banh-hoi-long-heo-phan-thiet/"
               }
-            ]
+            ],
+            "price": "Hoàng Cầm 20.000–35.000đ/phần · 22 Phan Đình Phùng 15.000–25.000đ/phần · Huyền chưa rõ (nguồn review, cần kiểm tra lại)"
           },
           {
             "name": "Gỏi cá trích / gỏi cá mai",
@@ -686,7 +706,8 @@ const ITINERARY = [
                 "credit": "Ảnh: VinWonders",
                 "page": "https://vinwonders.com/vi/wonderpedia/news/goi-ca-mai-phan-thiet/"
               }
-            ]
+            ],
+            "price": "Chưa có giá cụ thể trong nguồn, nên hỏi quán trước"
           }
         ],
         "amount": 630000

@@ -176,7 +176,13 @@ function renderItinerary() {
   const tag = k => k === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : k === "rest" ? `<span class="badge rest">Nghỉ ngơi</span>` : "";
   const mapLink = q => `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q + " Phan Thiết")}" target="_blank" rel="noopener">📍 Chỉ đường</a>`;
   const imgSrc = u => u;
-  const meta = o => (o.cost ? `<p class="t-cost">💰 ${esc(o.cost)}</p>` : "") + ((o.kind || o.map) ? `<div class="t-meta">${tag(o.kind)}${o.map ? mapLink(o.map) : ""}</div>` : "");
+  const priceLine = o => {
+    let t = "";
+    if (o.price) t += `<p class="t-price">💰 Giá tham khảo: ${esc(o.price)}</p>`;
+    if (o.amount) t += `<p class="t-price">💰 Ước tính cả nhóm 7 người: ${fmtVnd(o.amount)}</p>`;
+    return t;
+  };
+  const meta = o => priceLine(o) + (o.cost ? `<p class="t-cost">💰 ${esc(o.cost)}</p>` : "") + ((o.kind || o.map) ? `<div class="t-meta">${tag(o.kind)}${o.map ? mapLink(o.map) : ""}</div>` : "");
   const photos = (imgs, alt) => {
     if (!imgs || !imgs.length) return "";
     const figs = imgs.map((im, i) => `
@@ -190,6 +196,7 @@ function renderItinerary() {
           <p class="place-name">🍴 ${esc(im.place.name)}</p>
           <p class="place-line">📍 ${esc(im.place.addr)}${im.place.hours ? ` · 🕒 ${esc(im.place.hours)}` : ""}</p>
           ${im.place.note ? `<p class="place-line">${esc(im.place.note)}</p>` : ""}
+          ${im.place.price ? `<p class="place-line">💰 Giá tham khảo: ${esc(im.place.price)}</p>` : ""}
           ${mapLink(im.place.name + " " + im.place.addr)}
         </div>` : ""}
       </figure>`).join("");
