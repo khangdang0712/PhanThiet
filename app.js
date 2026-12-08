@@ -246,8 +246,11 @@ function renderCosts() {
   const sum = arr => arr.reduce((t, i) => t + i.amount, 0);
   const jeepOff = items.filter(i => !i.label.startsWith("Jeep"));
   const jeepOn = items;
-  const withRes = t => t * (1 + COSTS.reserve);
   const pct = Math.round(COSTS.reserve * 100);
+  const line = (label, arr) => {
+    const base = sum(arr), res = base * COSTS.reserve, total = base + res;
+    return `<tr><td>${label}<div class="reserve-note">${fmtM(base)} + dự phòng ${pct}% (${fmtM(res)}) = ${fmtM(total)}</div></td><td class="num"><b>${fmtPP(total)}</b></td></tr>`;
+  };
   const groups = [...new Set(items.map(i => i.group))];
   const rows = groups.map(g => `
     <tr class="grp"><td colspan="2">${esc(g)}</td></tr>` + items.filter(i => i.group === g).map(i => `
@@ -255,10 +258,10 @@ function renderCosts() {
   document.getElementById("costs").innerHTML = `
     <div class="cost-sum">
       <table class="sumtable">
-        <thead><tr><th></th><th>Tổng</th><th>Mỗi người</th></tr></thead>
+        <thead><tr><th>Phương án</th><th>Mỗi người<br><small class="th-sub">đã cộng dự phòng ${pct}%</small></th></tr></thead>
         <tbody>
-          <tr><td>Không đi jeep, có dự phòng ${pct}%</td><td class="num"><b>${fmtM(withRes(sum(jeepOff)))}</b></td><td class="num"><b>${fmtPP(withRes(sum(jeepOff)))}</b></td></tr>
-          <tr><td>Có đi jeep 1 xe, có dự phòng ${pct}%</td><td class="num"><b>${fmtM(withRes(sum(jeepOn)))}</b></td><td class="num"><b>${fmtPP(withRes(sum(jeepOn)))}</b></td></tr>
+          ${line("Không đi jeep", jeepOff)}
+          ${line("Có đi jeep 1 xe", jeepOn)}
         </tbody>
       </table>
     </div>
@@ -267,7 +270,7 @@ function renderCosts() {
         <tr class="sum"><td>Tổng các khoản (chưa dự phòng, có jeep)</td><td class="num">${fmtVnd(sum(jeepOn))}</td></tr>
       </tbody></table>
     </div>
-    <p class="t-note">Các khoản ăn uống lấy từ lịch trình, nên khi sửa lịch trình thì bảng này tự cập nhật. Chưa tính tiền cọc, vì Hiệp Hòa không cần trả trước.</p>`;
+    <p class="t-note">Dự phòng ${pct}% là khoản cộng thêm để dự tính các chi phí phát sinh. Các khoản ăn uống lấy từ lịch trình, nên khi sửa lịch trình thì bảng này tự cập nhật. Chưa tính tiền cọc, vì Hiệp Hòa không cần trả trước.</p>`;
 }
 
 function showTab(name, push) {
