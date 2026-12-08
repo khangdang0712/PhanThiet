@@ -141,7 +141,8 @@
   th.sorted-desc::after { content: " ↓"; opacity: 1; }
   td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   td.num .badge { display: flex; width: max-content; margin-top: 3px; }
-  td:first-child { min-width: 120px; }
+  #compare td:nth-child(2) { min-width: 120px; }
+  #compare .idx { width: 32px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
   td.c { text-align: center; }
   td a { color: var(--text); font-weight: 600; text-decoration: none; }
   td a:hover { color: var(--sea); }
@@ -216,6 +217,8 @@
     margin: 12px 0 4px;
   }
   .price-total { font-size: 22px; font-weight: 700; color: var(--sea); font-variant-numeric: tabular-nums; }
+  .price-pp b { color: var(--text); font-weight: 700; }
+  th .th-sub { font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; }
   .price-pp { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .price-note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
   table.cost {
@@ -278,9 +281,10 @@
     <table id="compare">
       <thead>
         <tr>
+          <th class="c">#</th>
           <th>Nơi ở</th>
           <th class="sortable" data-sort="total">Tổng 2 đêm</th>
-          <th class="sortable" data-sort="pp">/người</th>
+          <th class="sortable" data-sort="pp">Mỗi người<br><small class="th-sub">cả 2 đêm</small></th>
           <th class="c">Ăn sáng</th>
           <th class="c">Biển</th>
           <th class="c">Hồ bơi</th>
@@ -423,7 +427,7 @@ const PLACES = [
     beach: "Sát biển, ra thẳng bãi Hàm Tiến",
     beachLevel: "front",
     tags: ["🏖 Sát biển", "🏊 Hồ bơi", "⭐ 9.3/10 (406 đánh giá)", "💸 Rẻ nhất có giá thật"],
-    pros: ["Điểm đánh giá cao nhất danh sách (9.3/10), vị trí 9.2/10", "Rẻ nhất: chỉ ~331k/người cho 2 đêm", "Có hồ bơi, bar, phòng có sân hiên", "Hủy miễn phí trước 16/12"],
+    pros: ["Điểm đánh giá cao nhất danh sách (9.3/10), vị trí 9.2/10", "Rẻ nhất: chỉ ~331k mỗi người cho cả 2 đêm", "Có hồ bơi, bar, phòng có sân hiên", "Hủy miễn phí trước 16/12"],
     cons: ["Không gồm ăn sáng", "Chỉ còn 2 phòng 4 người — cần chốt sớm", "Phải thanh toán cho chỗ ở trước khi đến", "Khu Hàm Tiến: nên hỏi bãi biển còn cát không"],
     address: "Bãi Đông Hàm Tiến, Mũi Né, Phan Thiết",
     phone: "",
@@ -490,7 +494,7 @@ const PLACES = [
     beach: "Không gần biển — cần đi xe ra biển",
     beachLevel: "near",
     tags: ["⭐ 9.8/10 (15 đánh giá)", "✨ Mới mở 2026", "🛁 Phòng có bồn tắm", "🅿️ Đỗ xe miễn phí"],
-    pros: ["Giá rẻ thứ 2 danh sách (~388k/người)", "Hủy miễn phí tới tối 17/12", "Điểm đánh giá rất cao (9.8/10), chưa có đánh giá xấu", "Mới mở năm 2026, rất sạch sẽ", "Phòng rộng 20–30 m², có tủ lạnh, một số phòng có bồn tắm", "Ở trung tâm TP, gần quán ăn"],
+    pros: ["Giá rẻ thứ 2 danh sách (~388k mỗi người cho cả 2 đêm)", "Hủy miễn phí tới tối 17/12", "Điểm đánh giá rất cao (9.8/10), chưa có đánh giá xấu", "Mới mở năm 2026, rất sạch sẽ", "Phòng rộng 20–30 m², có tủ lạnh, một số phòng có bồn tắm", "Ở trung tâm TP, gần quán ăn"],
     cons: ["Không gần biển, phải đi xe", "Nhóm tách 3 phòng, phòng 103 ở 3 người trên 1 giường queen", "Phải thanh toán trước online", "Không có ăn sáng, không có hồ bơi", "Giữ yên lặng 22:00–06:00"],
     address: "501 Thủ Khoa Huân, Phú Thủy, Phan Thiết",
     phone: "",
@@ -554,7 +558,7 @@ function renderFacts() {
     `<b>${TRIP.people}</b> người`,
     `<b>${TRIP.nights}</b> đêm`,
     `${TRIP.checkIn} → ${TRIP.checkOut}`,
-    `Ngân sách phòng <b>≤ ${fmtShort(TRIP.budget)}</b> (~${fmtK(TRIP.budget / TRIP.people)}/người)`
+    `Ngân sách phòng <b>≤ ${fmtShort(TRIP.budget)}</b> (~${fmtK(TRIP.budget / TRIP.people)} mỗi người cho cả 2 đêm)`
   ];
   document.getElementById("trip-facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
 }
@@ -570,8 +574,9 @@ function sortedPlaces(dir) {
 }
 function renderTable() {
   const rows = sortKey ? sortedPlaces(sortDir) : PLACES.slice();
-  document.querySelector("#compare tbody").innerHTML = rows.map(p => {
+  document.querySelector("#compare tbody").innerHTML = rows.map((p, i) => {
     return `<tr class="${p.status === "out" ? "is-out" : ""}">
+      <td class="c idx">${i + 1}</td>
       <td><a href="#${p.id}">${esc(p.name)}</a></td>
       <td class="num">${priceText(p, true)}</td>
       <td class="num">${ppText(p)}</td>
@@ -641,7 +646,7 @@ function renderCards() {
         </div>
         <div class="price-row">
           <span class="price-total">${priceText(p, false)}</span>
-          ${p.priceMin != null ? `<span class="price-pp">≈ ${ppText(p)}/người · 2 đêm</span>` : ""}
+          ${p.priceMin != null ? `<span class="price-pp">≈ <b>${ppText(p)}</b> mỗi người cho cả 2 đêm</span>` : ""}
         </div>
         <p class="price-note">${esc(p.priceNote)}</p>
         ${renderCost(p)}
