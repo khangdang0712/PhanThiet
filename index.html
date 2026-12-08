@@ -391,7 +391,7 @@ const PLACES = [
     beachLevel: "front",
     tags: ["🏖 Giáp biển", "🍳 Có ăn sáng", "🏊 Hồ bơi", "🍹 Bar & nhà hàng"],
     pros: ["Giá đã chốt, gồm ăn sáng cho cả nhóm", "3 phòng riêng — mỗi phòng chỉ 2 người, rộng rãi", "Hồ bơi, nhà hàng, bar ngay trong resort"],
-    cons: ["Vượt ngân sách 600k (~86k/người)", "Cần cọc trước 30%", "Khu Hàm Tiến: nên hỏi bãi biển còn cát không"],
+    cons: ["Cần cọc trước 30%", "Khu Hàm Tiến: nên hỏi bãi biển còn cát không"],
     address: "134 Nguyễn Đình Chiểu, Hàm Tiến, Phan Thiết",
     phone: "",
     link: "https://www.vietnambooking.com/hotel/vietnam/viva-resort-mui-ne.html",
@@ -571,11 +571,9 @@ function sortedPlaces(dir) {
 function renderTable() {
   const rows = sortKey ? sortedPlaces(sortDir) : PLACES.slice();
   document.querySelector("#compare tbody").innerHTML = rows.map(p => {
-    const budgetBadge = isOver(p) ? ` <span class="badge over">Vượt ${fmtK(p.priceMin - TRIP.budget)}</span>`
-      : mayOver(p) ? ` <span class="badge warn">Có thể vượt</span>` : "";
     return `<tr class="${p.status === "out" ? "is-out" : ""}">
       <td><a href="#${p.id}">${esc(p.name)}</a></td>
-      <td class="num">${priceText(p, true)}${budgetBadge}</td>
+      <td class="num">${priceText(p, true)}</td>
       <td class="num">${ppText(p)}</td>
       <td class="c">${yn(p.breakfast)}</td>
       <td class="c" title="${esc(p.beach)}">${p.beachLevel === "front" ? "🏖 Sát" : "🚶 Gần"}</td>
@@ -620,8 +618,6 @@ function renderCards() {
       const cap = typeof im === "string" ? "" : im.caption || "";
       return `<figure><img src="${esc(src)}" alt="${esc(cap || p.name + " — ảnh " + (i + 1))}" loading="${i === 0 ? "eager" : "lazy"}" referrerpolicy="no-referrer">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
     }).join("");
-    const budgetBadge = isOver(p) ? `<span class="badge over">Vượt ngân sách ${fmtK(p.priceMin - TRIP.budget)}</span>`
-      : mayOver(p) ? `<span class="badge warn">Có thể vượt ngân sách</span>` : "";
     const meta = [
       `<li><span>📍</span><span>${esc(p.address)}</span></li>`,
       `<li><span>🏖</span><span>${esc(p.beach)}</span></li>`,
@@ -646,7 +642,6 @@ function renderCards() {
         <div class="price-row">
           <span class="price-total">${priceText(p, false)}</span>
           ${p.priceMin != null ? `<span class="price-pp">≈ ${ppText(p)}/người · 2 đêm</span>` : ""}
-          ${budgetBadge}
         </div>
         <p class="price-note">${esc(p.priceNote)}</p>
         ${renderCost(p)}
