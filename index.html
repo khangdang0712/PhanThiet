@@ -20,6 +20,7 @@
 
   <nav class="tabs" role="tablist" aria-label="Nội dung">
     <button class="tab" role="tab" id="tabbtn-lichtrinh" aria-controls="tab-lichtrinh" aria-selected="true">🗺 Lịch trình</button>
+    <button class="tab" role="tab" id="tabbtn-chiphi" aria-controls="tab-chiphi" aria-selected="false">💰 Chi phí</button>
     <button class="tab" role="tab" id="tabbtn-phong" aria-controls="tab-phong" aria-selected="false">🛏 Phòng</button>
   </nav>
 
@@ -27,6 +28,12 @@
     <h2>Lịch trình 3 ngày 2 đêm</h2>
     <p class="itin-intro" id="itin-intro"></p>
     <div id="itinerary"></div>
+  </section>
+
+  <section id="tab-chiphi" role="tabpanel" aria-labelledby="tabbtn-chiphi" hidden>
+    <h2>Chi phí dự kiến</h2>
+    <p class="itin-intro" id="cost-intro"></p>
+    <div id="costs"></div>
   </section>
 
   <section id="tab-phong" role="tabpanel" aria-labelledby="tabbtn-phong" hidden>

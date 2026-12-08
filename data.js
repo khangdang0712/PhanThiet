@@ -230,7 +230,8 @@ const ITINERARY = [
       {
         "time": "12:00",
         "title": "Ăn trưa trên đường",
-        "note": "Ghé trạm dừng nghỉ hoặc quán ăn dọc cao tốc, nghỉ chân 30–45 phút."
+        "note": "Ghé trạm dừng nghỉ hoặc quán ăn dọc cao tốc, nghỉ chân 30–45 phút.",
+        "amount": 560000
       },
       {
         "time": "14:00",
@@ -279,7 +280,8 @@ const ITINERARY = [
               }
             ]
           }
-        ]
+        ],
+        "amount": 1200000
       },
       {
         "time": "19:00",
@@ -344,7 +346,8 @@ const ITINERARY = [
               "note": "Quán nhỏ đối diện làng chài, bán buổi sáng và nghỉ sớm — tới trước 10:00. Thông tin trên mạng đã cũ, nên hỏi lại trước."
             }
           }
-        ]
+        ],
+        "amount": 420000
       },
       {
         "time": "10:30",
@@ -407,7 +410,8 @@ const ITINERARY = [
         "time": "12:30",
         "title": "Về resort nghỉ, ăn trưa, nghỉ trưa",
         "note": "Tránh nắng gắt buổi trưa, tắm hồ bơi.",
-        "kind": "rest"
+        "kind": "rest",
+        "amount": 700000
       },
       {
         "time": "15:00",
@@ -477,7 +481,8 @@ const ITINERARY = [
             "note": "📍 90 Hàm Nghi, Phan Thiết · 🕒 09:00–22:00 · Nổi tiếng với kem dừa đá bào.",
             "map": "Kem Ông Cao 90 Hàm Nghi Phan Thiết"
           }
-        ]
+        ],
+        "amount": 245000
       },
       {
         "time": "19:00",
@@ -553,7 +558,8 @@ const ITINERARY = [
             ]
           }
         ],
-        "note": "Đi lúc 18:30 từ resort để kịp 19:00."
+        "note": "Đi lúc 18:30 từ resort để kịp 19:00.",
+        "amount": 1400000
       }
     ]
   },
@@ -587,12 +593,15 @@ const ITINERARY = [
             "credit": "Ảnh: Mia.vn",
             "page": "https://mia.vn/cam-nang-du-lich/cho-lang-chai-mui-ne-16755"
           }
-        ]
+        ],
+        "amount": 500000,
+        "optional": true
       },
       {
         "time": "08:00",
         "title": "Ăn sáng, tắm biển lần cuối ở bãi riêng",
-        "kind": "rest"
+        "kind": "rest",
+        "amount": 350000
       },
       {
         "time": "11:00",
@@ -679,7 +688,8 @@ const ITINERARY = [
               }
             ]
           }
-        ]
+        ],
+        "amount": 630000
       },
       {
         "time": "14:00",
@@ -700,7 +710,8 @@ const ITINERARY = [
               }
             ]
           }
-        ]
+        ],
+        "amount": 385000
       },
       {
         "time": "16:00",
@@ -710,3 +721,19 @@ const ITINERARY = [
     ]
   }
 ];
+
+/*
+  CHI PHÍ — khoản cố định. Các khoản ăn uống, tham quan theo khung giờ nằm trong ITINERARY (trường "amount").
+  optional: true = tuỳ chọn, chỉ hiện trong bảng "có đi" (xem app.js).
+*/
+const COSTS = {
+  intro: "Ước tính cho 7 người, 2 đêm. Giá xăng 20.000đ/lít, jeep 1 xe. Các khoản ăn uống lấy từ lịch trình. Chưa kiểm tra giá hiện tại, nên xem lại trước khi chốt.",
+  reserve: 0.1,
+  items: [
+    { group: "Phòng & di chuyển", label: "Phòng Hiệp Hòa Resort (2 phòng 4 người)", amount: 3800000 },
+    { group: "Phòng & di chuyển", label: "Xăng đi và về (~50 lít × 20.000đ)", amount: 1000000 },
+    { group: "Phòng & di chuyển", label: "Phí cao tốc hai chiều", amount: 500000 },
+    { group: "Tham quan", label: "Vé tham quan (ước tính)", amount: 250000 },
+    { group: "Tham quan", label: "Jeep Đồi Cát Trắng, 1 xe", amount: 800000, optional: true }
+  ]
+};

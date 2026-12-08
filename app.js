@@ -233,7 +233,43 @@ function renderItinerary() {
 }
 
 // Tabs: Lịch trình là mặc định; mở thẳng tab Phòng bằng link #phong
-const TABS = { lichtrinh: "tab-lichtrinh", phong: "tab-phong" };
+const TABS = { lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong" };
+function renderCosts() {
+  document.getElementById("cost-intro").textContent = COSTS.intro;
+  const fmtM = n => (n / 1e6).toFixed(2).replace(".", ",") + " triệu";
+  const fmtPP = n => (n / TRIP.people / 1e6).toFixed(2).replace(".", ",") + " triệu";
+  // Khoản cố định + khoản từ lịch trình (trường amount trên từng khung giờ)
+  const items = [...COSTS.items];
+  ITINERARY.forEach(day => day.slots.forEach(sl => {
+    if (sl.amount) items.push({ group: "Ăn uống · " + day.day, label: sl.time + " " + sl.title, amount: sl.amount, optional: !!sl.optional });
+  }));
+  const sum = arr => arr.reduce((t, i) => t + i.amount, 0);
+  const jeepOff = items.filter(i => !i.label.startsWith("Jeep"));
+  const jeepOn = items;
+  const withRes = t => t * (1 + COSTS.reserve);
+  const pct = Math.round(COSTS.reserve * 100);
+  const groups = [...new Set(items.map(i => i.group))];
+  const rows = groups.map(g => `
+    <tr class="grp"><td colspan="2">${esc(g)}</td></tr>` + items.filter(i => i.group === g).map(i => `
+    <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : ""}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")).join("");
+  document.getElementById("costs").innerHTML = `
+    <div class="cost-sum">
+      <table class="sumtable">
+        <thead><tr><th></th><th>Tổng</th><th>Mỗi người</th></tr></thead>
+        <tbody>
+          <tr><td>Không đi jeep, có dự phòng ${pct}%</td><td class="num"><b>${fmtM(withRes(sum(jeepOff)))}</b></td><td class="num"><b>${fmtPP(withRes(sum(jeepOff)))}</b></td></tr>
+          <tr><td>Có đi jeep 1 xe, có dự phòng ${pct}%</td><td class="num"><b>${fmtM(withRes(sum(jeepOn)))}</b></td><td class="num"><b>${fmtPP(withRes(sum(jeepOn)))}</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-scroll">
+      <table class="costtable"><tbody>${rows}
+        <tr class="sum"><td>Tổng các khoản (chưa dự phòng, có jeep)</td><td class="num">${fmtVnd(sum(jeepOn))}</td></tr>
+      </tbody></table>
+    </div>
+    <p class="t-note">Các khoản ăn uống lấy từ lịch trình, nên khi sửa lịch trình thì bảng này tự cập nhật. Chưa tính tiền cọc, vì Hiệp Hòa không cần trả trước.</p>`;
+}
+
 function showTab(name, push) {
   Object.entries(TABS).forEach(([key, id]) => {
     document.getElementById(id).hidden = key !== name;
@@ -242,6 +278,7 @@ function showTab(name, push) {
   if (push) { try { history.replaceState(null, "", name === "phong" ? "#phong" : location.pathname + location.search); } catch (e) {} }
 }
 document.getElementById("tabbtn-lichtrinh").addEventListener("click", () => { showTab("lichtrinh", true); window.scrollTo({ top: 0 }); });
+document.getElementById("tabbtn-chiphi").addEventListener("click", () => { showTab("chiphi", true); window.scrollTo({ top: 0 }); });
 document.getElementById("tabbtn-phong").addEventListener("click", () => { showTab("phong", true); window.scrollTo({ top: 0 }); });
 const placeIds = new Set(PLACES.map(p => p.id));
 const initialHash = location.hash.slice(1);
@@ -260,3 +297,4 @@ renderTable();
 renderCards();
 renderFooter();
 renderItinerary();
+renderCosts();

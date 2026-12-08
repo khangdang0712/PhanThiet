@@ -360,3 +360,16 @@
   }
   .gallery .credit, .gallery .credit a { color: #fff; text-decoration: none; }
   .itin-intro { color: var(--muted); font-size: 14px; margin: 4px 0 16px; }
+
+/* Chi phí */
+.cost-sum { margin-bottom: 14px; }
+.sumtable { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.sumtable th, .sumtable td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.sumtable th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; background: var(--surface-2); }
+.costtable { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; min-width: 0; }
+.costtable td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.costtable td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.costtable tr.grp td { background: var(--surface-2); font-weight: 700; font-size: 13px; color: var(--muted); }
+.costtable tr.opt td:first-child { color: var(--muted); }
+.costtable tr.sum td { font-weight: 700; }
+.sumtable td.num, .sumtable th:not(:first-child) { text-align: right; white-space: nowrap; }
