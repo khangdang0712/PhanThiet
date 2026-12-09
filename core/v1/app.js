@@ -359,8 +359,7 @@ const rank = el => (el.classList.contains("base") ? 0 : el.classList.contains("a
 function fitMap() { if (tripMap && mapBounds) tripMap.fitBounds(mapBounds, { padding: [28, 28], maxZoom: 15 }); }
 
 function renderMapControls() {
-  document.getElementById("map-filter").innerHTML = [`<button type="button" class="map-btn" data-mapday="-1" aria-selected="${mapDay < 0}">Tất cả</button>`]
-    .concat(ITINERARY.map((d, i) => `<button type="button" class="map-btn" data-mapday="${i}" aria-selected="${mapDay === i}"><i style="--c:${dayColor(i)}"></i>${esc(d.day)}</button>`)).join("");
+  document.getElementById("map-filter").innerHTML = (ITINERARY.map((d, i) => `<button type="button" class="map-btn" data-mapday="${i}" aria-selected="${mapDay === i}"><i style="--c:${dayColor(i)}"></i>${esc(d.day)}</button>`)).join("");
   const box = document.getElementById("map-variants");
   const si = mapDay >= 0 ? variantSlot(ITINERARY[mapDay]) : -1;
   box.hidden = si < 0;
