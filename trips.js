@@ -1,6 +1,10 @@
 // Danh sách các chuyến đi hiện trên trang chủ.
 // status: "upcoming" (Sắp đi) | "ongoing" (Đang đi) | "done" (Đã đi)
 // hidden: true = không hiện ở trang chủ (vẫn mở được bằng link riêng)
+// Chuyến mở mặc định khi vào trang chủ (để "" nếu muốn hiện danh sách các chuyến).
+// Danh sách vẫn xem được ở link .../?all
+const DEFAULT_TRIP = "phan-thiet-2026";
+
 const TRIPS = [
   {
     slug: "phan-thiet-2026",

@@ -18,9 +18,14 @@
 <main class="wrap">
   <div id="home"></div>
 </main>
-<script src="trips.js?v=1"></script>
+<script src="trips.js?v=2"></script>
 <script>
 (function () {
+  // Mở thẳng chuyến mặc định, trừ khi link có ?all
+  if (typeof DEFAULT_TRIP !== "undefined" && DEFAULT_TRIP && !new URLSearchParams(location.search).has("all")) {
+    location.replace("trips/" + DEFAULT_TRIP + "/" + location.hash);
+    return;
+  }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const LABEL = { upcoming: "Sắp đi", ongoing: "Đang đi", done: "Đã đi" };
   const card = t => `
