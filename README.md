@@ -4,7 +4,8 @@ Trang tổng hợp **lịch trình, bản đồ, chi phí, chỗ ở và ảnh**
 Xem tại: https://khangdang0712.github.io/PhanThiet/ (mở thẳng chuyến mặc định; thêm `?all` để xem danh sách chuyến).
 
 - Viết bằng **HTML + CSS + JavaScript thuần**: không framework, không `npm install`, không bước build.
-- Thư viện ngoài duy nhất: [Leaflet](https://leafletjs.com/) 1.9.4 (vẽ bản đồ), nạp từ CDN.
+- Tài nguyên ngoài: [Leaflet](https://leafletjs.com/) 1.9.4 (vẽ bản đồ) từ CDN, và font chữ [Lexend](https://fonts.google.com/specimen/Lexend) từ Google Fonts
+  (khai báo trong `<head>` của các `index.html`; mạng chậm thì trang tạm dùng font hệ thống).
 - Mọi nội dung của một chuyến nằm trong **một file dữ liệu** `trips/<chuyến>/data.js`. Code giao diện dùng chung cho mọi chuyến.
 - Quy ước dành cho AI agent / người sửa code: xem [AGENTS.md](AGENTS.md).
 

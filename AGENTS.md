@@ -32,8 +32,8 @@ template/                     khung để tạo chuyến mới
 
 ## Quy tắc code
 
-- **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Thư viện ngoài duy nhất: Leaflet 1.9.4 từ cdnjs.
-  Không thêm thư viện nếu không thật cần.
+- **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài: Leaflet 1.9.4 từ cdnjs và font
+  **Lexend** (400–700) từ Google Fonts, nạp trong các `index.html`. Không thêm thư viện nếu không thật cần.
 - **Hướng dữ liệu:** giao diện dựng từ `data.js`. Không viết cứng tên địa điểm / chuyến trong `core/` — code phải dùng được
   cho chuyến khác (Phú Quốc...). Trường mới trong dữ liệu → thêm vào `core/v1/types.d.ts` và chú thích trong `template/data.js`.
 - **Phiên bản core:** chuyến đã đi phải không bị hỏng. Sửa lỗi nhỏ / thêm tính năng tương thích ngược thì sửa `core/v1/`;

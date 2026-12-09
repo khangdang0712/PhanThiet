@@ -168,7 +168,7 @@ function panelBody(o, title) {
     ${o.map ? btnMap(mapsUrl(o.map)) : ""}`;
 }
 function slotHtml(it, si) {
-  const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : it.kind === "rest" ? `<span class="badge rest">Nghỉ ngơi</span>` : "";
+  const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : "";   // "rest" không có nhãn, chỉ làm nhạt dòng
   const isRest = it.kind === "rest" && !it.choices && !it.images?.length;
   const sel = variantOf(currentDay, si);
   const body = it.choices ? `
