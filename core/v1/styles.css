@@ -304,7 +304,6 @@
 .tl-time { flex: 0 0 auto; font-weight: 700; font-size: 14px; color: var(--sea); font-variant-numeric: tabular-nums; }
 .tl-title { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
 .tl-tags { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
-.tl-rest .tl-title { font-weight: 500; color: var(--muted); }
 
 /* Ghi chú có "Xem thêm" */
 .note { margin-top: 8px; font-size: 14px; color: var(--muted); }
