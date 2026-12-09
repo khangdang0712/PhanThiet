@@ -22,7 +22,7 @@ const TRIP = {
   author: "",
   footerNote: "Giá tham khảo, có thể thay đổi theo thời điểm đặt.",
   albumUrl: "",                      // link album ảnh đầy đủ (Google Photos...) nếu có
-  base: { name: "Tên chỗ ở", ll: [10.0, 106.0] }   // chỗ ở — mốc 🏨 trên bản đồ (toạ độ lấy từ Google Maps)
+  base: { name: "Tên chỗ ở", map: "Tên + địa chỉ để Google Maps tìm", ll: [10.0, 106.0] }   // chỗ ở — mốc 🏨 trên bản đồ
 };
 
 // Chỗ ở. amenities chọn trong: beachfront, not-beachfront, private-beach, sea-view, mountain-view,

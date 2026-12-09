@@ -24,6 +24,8 @@ tools/add_photos.py   Thêm ảnh sau chuyến đi (tự nén, xoá GPS)
 Cuối tab Lịch trình có bản đồ (Leaflet, nền Google Maps, tự chuyển sang Esri nếu Google lỗi), lọc theo ngày, ghim đánh số theo thứ tự đi.
 Chỉ cần thêm toạ độ `ll: [lat, lng]` vào khung giờ / lựa chọn trong `data.js` (xem chú thích trong `template/data.js`).
 Lấy toạ độ: mở địa điểm trên Google Maps, số trong link sau `!3d` là lat, sau `!4d` là lng.
+Đường xe chạy thật + km/phút từng chặng: sau khi sửa toạ độ hoặc thứ tự, chạy `python3 tools/build_routes.py <slug>`
+(ghi vào `trips/<slug>/routes.js`; chặng nào chưa có đường thật sẽ vẽ nét đứt).
 
 ## Sau chuyến đi
 

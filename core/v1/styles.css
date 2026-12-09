@@ -666,3 +666,38 @@
   border: 1px solid var(--hero-a); background: var(--sea-soft); color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
 }
 .jump-map:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+/* Tổng km mỗi ngày */
+.map-total { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.map-total:empty { display: none; }
+.map-total span { display: inline-flex; align-items: center; gap: 6px; }
+.map-total i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.map-total b { color: var(--text); }
+.leaflet-tooltip.mk-label em { font-style: normal; font-weight: 500; opacity: .8; margin-left: 2px; }
+.leaflet-tooltip.mk-label em::before { content: "· "; }
+.map-gmaps { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.map-gmaps .gmaps-day { margin-top: 0; justify-content: flex-start; }
+.map-gmaps .gmaps-day i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
+/* Tự chọn điểm mở trên Google Maps */
+.map-pick { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); display: grid; gap: 8px; }
+.mp-h { margin: 0; font-size: 14px; font-weight: 600; }
+.mp-day { margin: 2px 0 -2px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.mp-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px;
+}
+.mp-chip i {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 50%;
+  background: var(--c); color: #fff; font: 700 11px/1 system-ui, sans-serif; font-style: normal;
+}
+.mp-chip[aria-pressed="true"] { background: var(--hero-a); border-color: var(--hero-a); color: var(--on-hero); }
+.mp-chip[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--on-hero); }
+.mp-chip:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.mp-from { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-from .map-btn { font-size: 13px; padding: 5px 10px; }
+.mp-from .map-btn[aria-checked="true"] { background: var(--hero-a); border-color: var(--hero-a); color: var(--on-hero); }
+.mp-sum { margin: 0; font-size: 13px; color: var(--muted); }
+.mp-clear { margin-left: 6px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.mp-go { margin-top: 0; justify-content: center; }
+.mp-note { margin: 0; font-size: 13px; color: var(--muted); }
+.mp a { display: block; }

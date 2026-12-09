@@ -7,7 +7,8 @@ const fmtK = n => Math.round(n / 1000).toLocaleString("vi-VN") + "k";
 const fmtM = n => (n / 1e6).toFixed(2).replace(".", ",") + " triệu";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const nightsText = () => `cả ${TRIP.nights} đêm`;
-const mapsUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q + (TRIP.mapsArea ? " " + TRIP.mapsArea : ""))}`;
+const withArea = q => (TRIP.mapsArea && !q.toLowerCase().includes(TRIP.mapsArea.toLowerCase()) ? q + " " + TRIP.mapsArea : q);
+const mapsUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(withArea(q))}`;
 const PHOTO_LIST = typeof PHOTOS !== "undefined" ? PHOTOS : [];
 
 // Danh sách tiện ích dùng chung — mỗi chỗ ở chỉ cần liệt kê key trong "amenities"
@@ -203,6 +204,24 @@ function pointUrl(p) {
   if (ll && (p.approx || !p.map)) return `https://www.google.com/maps/search/?api=1&query=${ll[0]},${ll[1]}`;
   return mapsUrl(p.map || p.name);
 }
+const ROUTE_LIST = typeof ROUTES !== "undefined" ? ROUTES : {};
+const llKey = ll => ll[0].toFixed(5) + "," + ll[1].toFixed(5);
+const routeFor = (a, b) => ROUTE_LIST[llKey(a) + "|" + llKey(b)] || null;
+const fmtKm = n => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " km";
+const fmtMin = m => (m >= 60 ? Math.floor(m / 60) + " giờ " + (m % 60 ? (m % 60) + " phút" : "") : m + " phút").trim();
+function decodePolyline(str) {                       // Google encoded polyline (độ chính xác 1e-5)
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, v = 0;
+      do { b = str.charCodeAt(i++) - 63; v |= (b & 31) << shift; shift += 5; } while (b >= 32);
+      const d = v & 1 ? ~(v >> 1) : v >> 1;
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
 const mapVariant = {};            // "ngày-khung giờ" -> lựa chọn tuyến đang xem
 let tripMap = null, mapLayer = null, mapDay = -1, mapBounds = null;   // mapDay -1 = tất cả các ngày
 const variantSlot = d => d.slots.findIndex(sl => sl.choices && sl.choices.some(c => c.stops));
@@ -215,29 +234,29 @@ function dayPoints(di) {
     if (!ll || (main.length && same(main[main.length - 1].ll, ll))) return;
     main.push({ ...info, ll, base: same(ll, baseLL()) });
   };
-  if (d.mapStart !== false) push("base", { name: TRIP.base && TRIP.base.name });
+  if (d.mapStart !== false) push("base", { name: TRIP.base && TRIP.base.name, id: "base" });
   d.slots.forEach((sl, si) => {
     const info = { time: sl.time, title: sl.title };
     if (sl.ll) {
-      const p = { ...info, name: sl.title, label: sl.label, approx: sl.approx, map: sl.map };
+      const p = { ...info, name: sl.title, label: sl.label, approx: sl.approx, map: sl.map, id: sl.ll === "base" ? "base" : `${di}-${si}` };
       if (sl.kind === "opt") alts.push({ ...p, ll: resolveLL(sl.ll), opt: true });
       else push(sl.ll, p);
     }
     if (!sl.choices) return;
     if (sl.choices.some(c => c.stops)) {
-      const c = sl.choices[mapVariant[di + "-" + si] || 0];
-      (c.stops || []).forEach(st => push(st.ll, { ...info, name: st.name, label: st.label, approx: st.approx, map: st.map }));
+      const v = mapVariant[di + "-" + si] || 0, c = sl.choices[v];
+      (c.stops || []).forEach((st, j) => push(st.ll, { ...info, name: st.name, label: st.label, approx: st.approx, map: st.map, id: `${di}-${si}-v${v}-${j}` }));
     } else {
       sl.choices.filter(c => c.ll).forEach((c, k) => {
-        const p = { ...info, name: c.name, label: c.label, approx: c.approx, map: c.map };
+        const p = { ...info, name: c.name, label: c.label, approx: c.approx, map: c.map, id: `${di}-${si}-c${k}` };
         if (k === 0) push(c.ll, p); else alts.push({ ...p, ll: resolveLL(c.ll), ref: main[main.length - 1] });
       });
     }
   });
-  if (d.mapEnd) push("base", { name: TRIP.base && TRIP.base.name });
+  if (d.mapEnd) push("base", { name: TRIP.base && TRIP.base.name, id: "base" });
   let n = 0;
-  main.forEach(p => { if (!p.base) p.num = ++n; });
-  alts.forEach(a => { a.num = a.ref && a.ref.num ? a.ref.num : "+"; });
+  main.forEach((p, k) => { if (!p.base) p.num = ++n; p.prev = main[k - 1] || null; p.day = di; p.seq = k; });
+  alts.forEach(a => { a.num = a.ref && a.ref.num ? a.ref.num : "+"; a.prev = a.ref ? a.ref.prev : null; a.day = di; a.seq = a.ref ? a.ref.seq + 0.5 : 0.5; });
   return { main, alts };
 }
 
@@ -249,45 +268,66 @@ function mapPopup(p, di) {
   const sub = [ITINERARY[di].day, p.time, p.title && p.title !== p.name ? p.title : ""].filter(Boolean).map(esc).join(" · ");
   return `<div class="mp"><b>${p.num && p.num !== "+" ? p.num + ". " : ""}${esc(p.name)}</b>
     <small>${sub}${p.opt ? " · tuỳ chọn" : p.ref ? " · lựa chọn khác" : ""}</small>
+    ${p.leg ? `<small>🚗 Từ điểm trước: ${fmtKm(p.leg.km)} · ~${fmtMin(p.leg.min)} lái xe</small>` : ""}
     ${p.approx ? `<small>≈ vị trí gần đúng</small>` : ""}
-    <a href="${pointUrl(p)}" target="_blank" rel="noopener">📍 Mở Google Maps</a></div>`;
+    <a href="${pointUrl(p)}" target="_blank" rel="noopener">📍 Mở Google Maps</a>
+    ${p.prev ? `<a href="${gmapsDirUrl([p.prev, p], true)}" target="_blank" rel="noopener">🚗 Chỉ đường từ ${esc(labelText(p.prev))} tới đây</a>` : ""}</div>`;
 }
 
 function drawMap() {
   mapLayer.clearLayers();
+  const dayTotals = {};
   const days = mapDay < 0 ? ITINERARY.map((_, i) => i) : [mapDay];
   const pts = [];
   days.forEach(di => {
     const { main, alts } = dayPoints(di), color = dayColor(di);
+    let km = 0, min = 0, known = true;
     for (let k = 1; k < main.length; k++) {            // mỗi chặng một màu riêng, viền trắng cho nổi trên nền
-      const seg = [main[k - 1].ll, main[k].ll], c = LEG_COLORS[(k - 1) % LEG_COLORS.length];
-      L.polyline(seg, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(mapLayer);
-      L.polyline(seg, { color: c, weight: 4, opacity: 1, interactive: false }).addTo(mapLayer);
-      const a = tripMap.project(seg[0], 12), b = tripMap.project(seg[1], 12);   // mũi tên chỉ hướng giữa chặng
-      if (a.distanceTo(b) < 30) continue;
-      const deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-      L.marker(tripMap.unproject(a.add(b).divideBy(2), 12), { interactive: false, keyboard: false, icon: L.divIcon({ className: "mk-wrap",
-        html: `<span class="mk-arrow" style="--c:${c};transform:rotate(${deg}deg)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mapLayer);
+      const c = LEG_COLORS[(k - 1) % LEG_COLORS.length], r = routeFor(main[k - 1].ll, main[k].ll);
+      const path = r ? decodePolyline(r.path) : [main[k - 1].ll, main[k].ll];   // chưa có đường thật thì nối thẳng
+      L.polyline(path, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(mapLayer);
+      L.polyline(path, { color: c, weight: 4, opacity: 1, interactive: false, dashArray: r ? null : "6 6" }).addTo(mapLayer);
+      if (r) { km += r.km; min += r.min; main[k].leg = r; } else known = false;
+      const px = path.map(ll => tripMap.project(ll, 12));
+      if (px[0].distanceTo(px[px.length - 1]) < 30 && !r) continue;
+      const at = f => {                                  // điểm và hướng ở vị trí f (0..1) dọc theo chặng
+        let total = 0; const seg = px.slice(1).map((q, i) => { const d = q.distanceTo(px[i]); total += d; return d; });
+        let want = total * f;
+        for (let i = 0; i < seg.length; i++) {
+          if (want <= seg[i] || i === seg.length - 1) {
+            const t = seg[i] ? Math.min(1, want / seg[i]) : 0, a = px[i], b = px[i + 1];
+            return { ll: tripMap.unproject(a.add(b.subtract(a).multiplyBy(t)), 12), deg: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI };
+          }
+          want -= seg[i];
+        }
+      };
+      const arrow = at(0.35);
+      L.marker(arrow.ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "mk-wrap",
+        html: `<span class="mk-arrow" style="--c:${c};transform:rotate(${arrow.deg}deg)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mapLayer);
     }
+    dayTotals[di] = { km, min, known };
     main.forEach(p => { if (p.base) return; addLabel(L.marker(p.ll, { icon: mapIcon(p.num, "", color), zIndexOffset: 100 }).bindPopup(mapPopup(p, di)).addTo(mapLayer), p, ""); pts.push(p.ll); });
     alts.forEach(p => { addLabel(L.marker(p.ll, { icon: mapIcon(p.num, "alt", color) }).bindPopup(mapPopup(p, di)).addTo(mapLayer), p, " alt"); pts.push(p.ll); });
   });
   if (baseLL()) {
     const bm = L.marker(baseLL(), { icon: mapIcon("🏨", "base", "#1d2a33"), zIndexOffset: 200 })
-      .bindPopup(`<div class="mp"><b>${esc(TRIP.base.name || "Chỗ ở")}</b><small>Chỗ ở</small><a href="${mapsUrl(TRIP.base.name || "")}" target="_blank" rel="noopener">📍 Mở Google Maps</a></div>`).addTo(mapLayer);
+      .bindPopup(`<div class="mp"><b>${esc(TRIP.base.name || "Chỗ ở")}</b><small>Chỗ ở</small><a href="${mapsUrl(TRIP.base.map || TRIP.base.name || "")}" target="_blank" rel="noopener">📍 Mở Google Maps</a></div>`).addTo(mapLayer);
     addLabel(bm, { label: TRIP.base.name || "Chỗ ở" }, " base");
     pts.push(baseLL());
   }
   mapBounds = pts.length ? L.latLngBounds(pts) : null;
+  const tot = document.getElementById("map-total");
+  if (tot) tot.innerHTML = days.filter(di => dayTotals[di] && dayTotals[di].km).map(di => { const t = dayTotals[di];
+    return `<span><i style="--c:${dayColor(di)}"></i>${esc(ITINERARY[di].day)}: <b>${t.known ? "" : "≥ "}${fmtKm(t.km)}</b> · ~${fmtMin(t.min)} lái xe</span>`; }).join("");
   fitMap();
   setTimeout(declutterLabels, 0);
 }
 
 /* Tên địa điểm hiện cạnh ghim. Nhãn nào đè lên nhãn đã hiện thì tạm ẩn — phóng to bản đồ là hiện ra. */
-const labelText = p => (p.label || p.name || "").replace(/\s*\(.*?\)\s*$/, "");
+const labelText = p => ((p.base && TRIP.base && TRIP.base.name) || p.label || p.name || "").replace(/\s*\(.*?\)\s*$/, "");
 function addLabel(marker, p, cls) {
   const t = labelText(p);
-  if (t) marker.bindTooltip(esc(t), { permanent: true, direction: "right", offset: [12, 0], className: "mk-label" + cls, interactive: false });
+  if (t) marker.bindTooltip(esc(t) + (p.leg ? ` <em>${fmtKm(p.leg.km)}</em>` : ""), { permanent: true, direction: "right", offset: [12, 0], className: "mk-label" + cls, interactive: false });
 }
 function declutterLabels() {
   const box = document.getElementById("trip-map");
@@ -329,11 +369,85 @@ function renderMapControls() {
   box.innerHTML = `<span>${esc(sl.time)} · xem tuyến:</span>` + sl.choices.map((c, k) =>
     `<button type="button" class="opt-chip map-var" data-slot="${si}" data-opt="${k}" aria-selected="${k === cur}"><b>${String.fromCharCode(65 + k)}</b> ${esc(c.name.replace(/^Tuyến [A-Z] · /, ""))}</button>`).join("");
 }
-function setMapDay(i) { mapDay = i; renderMapControls(); drawMap(); }
+/* Mở lộ trình cả ngày trong Google Maps (chỉ đường nhiều điểm dừng).
+   App Google Maps nhận tối đa 9 điểm dừng giữa đường — dài hơn thì chia thành nhiều phần nối tiếp. */
+const GMAPS_MAX_STOPS = 9;
+function gmapsStop(p) {
+  if (p.base) return withArea(TRIP.base.map || TRIP.base.name || "");
+  if (p.approx || !p.map) return p.ll[0] + "," + p.ll[1];
+  return withArea(p.map);
+}
+function gmapsDirUrl(points, withOrigin) {         // withOrigin false = xuất phát từ vị trí hiện tại
+  const stops = points.map(gmapsStop);
+  const q = new URLSearchParams({ api: "1" });
+  if (withOrigin) q.set("origin", stops.shift());
+  q.set("destination", stops.pop());
+  q.set("travelmode", "driving");
+  if (stops.length) q.set("waypoints", stops.join("|"));
+  return "https://www.google.com/maps/dir/?" + q.toString();
+}
+function gmapsDayLinks(di) {
+  const pts = dayPoints(di).main, links = [];
+  if (pts.length < 2) return links;
+  for (let i = 0; i < pts.length - 1; i += GMAPS_MAX_STOPS + 1) links.push(gmapsDirUrl(pts.slice(i, i + GMAPS_MAX_STOPS + 2), true));
+  return links;
+}
+function renderGmapsLinks() {
+  const box = document.getElementById("map-gmaps");
+  if (!box) return;
+  const days = mapDay < 0 ? ITINERARY.map((_, i) => i) : [mapDay];
+  box.innerHTML = days.map(di => gmapsDayLinks(di).map((u, k, all) =>
+    `<a class="btn-map gmaps-day" href="${u}" target="_blank" rel="noopener"><i style="--c:${dayColor(di)}"></i>Mở lộ trình ${esc(ITINERARY[di].day)}${all.length > 1 ? ` (phần ${k + 1}/${all.length})` : ""} trên Google Maps</a>`).join("")).join("");
+}
+
+/* Tự chọn vài điểm để mở trên Google Maps. Điểm đi theo thứ tự lịch trình (chỗ ở xếp cuối = "về chỗ ở"). */
+const picked = new Map();          // id -> điểm
+let pickFromHere = true;
+function pickOrder(p) { return p.base ? [1e9, 0] : [p.day, p.seq]; }
+function pickedList() {
+  return [...picked.values()].sort((a, b) => { const x = pickOrder(a), y = pickOrder(b); return x[0] - y[0] || x[1] - y[1]; });
+}
+function renderPicker() {
+  const box = document.getElementById("map-pick");
+  if (!box) return;
+  const days = mapDay < 0 ? ITINERARY.map((_, i) => i) : [mapDay];
+  const chip = (p, color) => `<button type="button" class="mp-chip" data-pick="${esc(p.id)}" aria-pressed="${picked.has(p.id)}">
+      <i style="--c:${color}">${p.base ? "🏨" : esc(p.num)}</i>${esc(labelText(p))}</button>`;
+  const groups = days.map(di => {
+    const { main, alts } = dayPoints(di), seen = new Set(["base"]);
+    const list = main.concat(alts).filter(p => p.id && !seen.has(p.id) && seen.add(p.id)).sort((a, b) => a.seq - b.seq);
+    return list.length ? `${days.length > 1 ? `<p class="mp-day">${esc(ITINERARY[di].day)}</p>` : ""}<div class="mp-list">${list.map(p => chip(p, dayColor(di))).join("")}</div>` : "";
+  }).join("");
+  const base = baseLL() ? `<div class="mp-list">${chip({ id: "base", base: true, name: TRIP.base.name, label: TRIP.base.name }, "#e8590c")}</div>` : "";
+  const sel = pickedList(), need = pickFromHere ? 1 : 2;
+  const over = sel.length > GMAPS_MAX_STOPS + (pickFromHere ? 1 : 2);
+  box.innerHTML = `<p class="mp-h">Chỉ xem vài điểm? Chạm để chọn rồi mở trên Google Maps</p>
+    ${groups}${base}
+    <div class="mp-from" role="radiogroup">
+      <button type="button" class="map-btn" data-from="here" aria-checked="${pickFromHere}" role="radio">📍 Từ vị trí của tôi</button>
+      <button type="button" class="map-btn" data-from="first" aria-checked="${!pickFromHere}" role="radio">Từ điểm đầu tiên đã chọn</button>
+    </div>
+    ${sel.length ? `<p class="mp-sum">${pickFromHere ? "Vị trí của tôi → " : ""}${sel.map(p => esc(labelText(p))).join(" → ")} <button type="button" class="mp-clear">Bỏ chọn</button></p>` : ""}
+    ${sel.length >= need && !over
+      ? `<a class="btn-map mp-go" href="${gmapsDirUrl(sel, !pickFromHere)}" target="_blank" rel="noopener">🚗 Mở ${sel.length} điểm đã chọn trên Google Maps</a>`
+      : `<p class="mp-note">${over ? "Chọn nhiều quá — Google Maps nhận tối đa " + (GMAPS_MAX_STOPS + (pickFromHere ? 1 : 2)) + " điểm." : pickFromHere ? "Chọn ít nhất 1 điểm." : "Chọn ít nhất 2 điểm."}</p>`}`;
+}
+function togglePick(id) {
+  if (picked.has(id)) { picked.delete(id); renderPicker(); return; }
+  if (id === "base") { picked.set("base", { id: "base", base: true, name: TRIP.base.name, label: TRIP.base.name, ll: baseLL() }); renderPicker(); return; }
+  for (const di of ITINERARY.keys()) {
+    const { main, alts } = dayPoints(di);
+    const p = main.concat(alts).find(x => x.id === id);
+    if (p) { picked.set(id, p); break; }
+  }
+  renderPicker();
+}
+
+function setMapDay(i) { mapDay = i; renderMapControls(); drawMap(); renderGmapsLinks(); renderPicker(); }
 function setMapVariant(si, k) {
   if (mapDay < 0) return;
   mapVariant[mapDay + "-" + si] = k;
-  renderMapControls(); drawMap();
+  renderMapControls(); drawMap(); renderGmapsLinks(); renderPicker();
 }
 
 /* Nền bản đồ: Google Maps (tiếng Việt); nếu tải lỗi liên tiếp thì tự chuyển sang Esri. */
@@ -366,8 +480,12 @@ function initMap() {
   box.innerHTML = `<h3 class="map-h">🗺 Bản đồ lộ trình</h3>
     <div class="map-filter" id="map-filter" role="tablist" aria-label="Lọc theo ngày"></div>
     <div class="map-variants" id="map-variants" hidden></div>
+    <p class="map-total" id="map-total"></p>
     <div class="trip-map" id="trip-map"></div>
-    <p class="map-hint">Số trên ghim là thứ tự đi trong ngày. Mỗi chặng một màu, mũi tên chỉ hướng đi. Chấm rỗng là lựa chọn khác cùng khung giờ hoặc mục tuỳ chọn. Đường nối là đường thẳng giữa các điểm, không phải đường xe chạy. Kéo để di chuyển, ${L.Browser.mobile ? "chụm/mở 2 ngón" : "cuộn chuột"} để phóng to, thu nhỏ.</p>`;
+    <div class="map-gmaps" id="map-gmaps"></div>
+    <div class="map-pick" id="map-pick"></div>
+    <p class="map-hint">Nút Google Maps mở chỉ đường cả ngày theo đúng thứ tự trên (Ngày 2 theo tuyến đang chọn), nên mở bằng app Google Maps — trình duyệt điện thoại chỉ nhận tối đa 3 điểm dừng.</p>
+    <p class="map-hint">Số trên ghim là thứ tự đi trong ngày. Mỗi chặng một màu, mũi tên chỉ hướng đi. Chấm rỗng là lựa chọn khác cùng khung giờ hoặc mục tuỳ chọn. Đường vẽ theo đường xe chạy thật; số km cạnh tên là quãng đường từ điểm trước tới điểm đó, bấm vào ghim để xem thời gian lái xe (ước tính lúc đường vắng). Kéo để di chuyển, ${L.Browser.mobile ? "chụm/mở 2 ngón" : "cuộn chuột"} để phóng to, thu nhỏ.</p>`;
   const nav = document.getElementById("day-nav");   // nút nhảy thẳng xuống bản đồ, đặt ngay dưới thanh chọn ngày
   if (nav && !document.querySelector(".jump-map")) nav.insertAdjacentHTML("afterend", `<button type="button" class="jump-map">🗺 Xem bản đồ lộ trình ↓</button>`);
   tripMap = L.map("trip-map", { zoomSnap: 0.5, wheelPxPerZoomLevel: 90 });   // kéo, cuộn chuột, chụm 2 ngón như Google Maps
@@ -585,6 +703,11 @@ document.addEventListener("click", e => {
     window.scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + window.scrollY - 64), behavior: "smooth" });
     return;
   }
+  const pk = t.closest(".mp-chip");
+  if (pk) { togglePick(pk.dataset.pick); return; }
+  const from = t.closest("[data-from]");
+  if (from) { pickFromHere = from.dataset.from === "here"; renderPicker(); return; }
+  if (t.closest(".mp-clear")) { picked.clear(); renderPicker(); return; }
   const mb = t.closest(".map-btn");
   if (mb) { setMapDay(parseInt(mb.dataset.mapday, 10)); return; }
   const mv = t.closest(".map-var");
