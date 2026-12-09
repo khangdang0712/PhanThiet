@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Chuyến đi</title>
+<link rel="stylesheet" href="../../core/v1/styles.css?v=1">
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow"><a class="home-link" href="../../">← Các chuyến đi</a> · <span id="trip-eyebrow"></span></p>
+    <h1 id="trip-title"></h1>
+    <ul class="trip-facts" id="trip-facts"></ul>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <nav class="tabs" role="tablist" aria-label="Nội dung">
+    <button class="tab" role="tab" id="tabbtn-lichtrinh" aria-controls="tab-lichtrinh" aria-selected="true">🗺 Lịch trình</button>
+    <button class="tab" role="tab" id="tabbtn-chiphi" aria-controls="tab-chiphi" aria-selected="false">💰 Chi phí</button>
+    <button class="tab" role="tab" id="tabbtn-phong" aria-controls="tab-phong" aria-selected="false">🛏 Phòng</button>
+    <button class="tab" role="tab" id="tabbtn-anh" aria-controls="tab-anh" aria-selected="false" hidden>📸 Ảnh</button>
+  </nav>
+
+  <section id="tab-lichtrinh" role="tabpanel" aria-labelledby="tabbtn-lichtrinh">
+    <h2 id="itin-title"></h2>
+    <p class="itin-intro" id="itin-intro"></p>
+    <nav class="day-nav" id="day-nav" role="tablist" aria-label="Chọn ngày"></nav>
+    <div id="itinerary"></div>
+  </section>
+
+  <section id="tab-chiphi" role="tabpanel" aria-labelledby="tabbtn-chiphi" hidden>
+    <h2>Chi phí dự kiến</h2>
+    <p class="itin-intro" id="cost-intro"></p>
+    <div id="costs"></div>
+  </section>
+
+  <section id="tab-phong" role="tabpanel" aria-labelledby="tabbtn-phong" hidden>
+    <div id="chosen-wrap">
+      <h2>Chỗ ở đã chọn</h2>
+      <div id="chosen"></div>
+    </div>
+    <details class="alts" id="alts">
+      <summary><span id="alts-title">Các lựa chọn khác</span><small id="alts-count"></small></summary>
+      <p class="hint">Xếp theo giá tăng dần. Chạm vào từng chỗ để xem chi tiết.</p>
+      <div id="alt-list"></div>
+    </details>
+  </section>
+
+  <section id="tab-anh" role="tabpanel" aria-labelledby="tabbtn-anh" hidden>
+    <h2>Ảnh chuyến đi</h2>
+    <div id="photos"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</main>
+
+<button class="to-top" id="to-top" aria-label="Về đầu trang">↑</button>
+
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh">
+  <div class="lb-bar"><span class="lb-title"></span><span class="lb-count"></span><button type="button" class="lb-close" aria-label="Đóng">✕</button></div>
+  <div class="lb-track"></div>
+  <div class="lb-thumbs"></div>
+  <p class="lb-hint">Vuốt ngang để đổi ảnh · chụm hai ngón để phóng to</p>
+</div>
+
+<script src="data.js?v=1"></script>
+<script src="photos.js?v=1"></script>
+<script src="../../core/v1/app.js?v=1"></script>
+</body>
+</html>

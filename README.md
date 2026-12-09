@@ -1,18 +1,35 @@
-# Chọn phòng & lịch trình Phan Thiết · 18–20/12
+# Các chuyến đi của nhóm
 
-Trang tổng hợp cho nhóm 7 người đi Phan Thiết (18–20/12/2026).
+Trang tổng hợp lịch trình, chi phí, chỗ ở và ảnh cho từng chuyến đi. Xem tại GitHub Pages của repo này.
 
-## Cấu trúc file
+## Cấu trúc
 
-- `index.html`: khung trang, không cần sửa.
-- `data.js`: **dữ liệu**: giá, phòng, ảnh, lịch trình. Phần lớn chỉnh sửa diễn ra ở đây.
-  - `TRIP`: số người, ngày, ngân sách, chỗ đã chọn (`chosen`).
-  - `PLACES`: các chỗ ở (giá, ưu/nhược điểm, ảnh phòng).
-  - `ITINERARY`: lịch trình 3 ngày. Mỗi khung giờ là một mục hoặc có `choices` (nhiều lựa chọn).
-- `app.js`: code hiển thị (bảng so sánh, thẻ, tab, ảnh trượt). Thường không cần sửa.
-- `styles.css`: giao diện (màu, cỡ chữ, bố cục).
-- `images/`: ảnh dùng trong trang.
+```
+index.html            Trang chủ: danh sách các chuyến
+trips.js              Danh sách chuyến hiện trên trang chủ (tên, ngày, ảnh bìa, trạng thái)
+core/v1/              Code + giao diện dùng chung (app.js, styles.css)
+trips/<chuyến>/       Mỗi chuyến: index.html, data.js, photos.js, photos/
+template/             Mẫu để tạo chuyến mới
+tools/add_photos.py   Thêm ảnh sau chuyến đi (tự nén, xoá GPS)
+```
 
-## Xem trang
+## Tạo chuyến mới
 
-Mở `index.html` bằng trình duyệt, hoặc xem qua GitHub Pages.
+1. Copy thư mục `template/` thành `trips/<ten-chuyen-nam>/` (ví dụ `trips/phu-quoc-2027/`).
+2. Sửa `trips/<chuyến>/data.js`: thông tin chuyến, chỗ ở, lịch trình, chi phí.
+   Ảnh khách sạn, quán ăn, địa điểm: **dùng link ảnh trên mạng**, không tải về repo.
+3. Thêm chuyến vào `trips.js` để hiện ở trang chủ.
+
+## Sau chuyến đi
+
+- Thêm ảnh: `python3 tools/add_photos.py <chuyến> <đường-dẫn-ảnh>...`
+  Ảnh được thu nhỏ (1600px + ảnh nhỏ 480px), xoá EXIF/GPS, ghi vào `photos.js`.
+  Tab "📸 Ảnh" tự hiện khi có ảnh. Nên chọn khoảng 30–60 ảnh đẹp nhất (~10–20 MB);
+  album đầy đủ thì để Google Photos và điền `albumUrl` trong `data.js`.
+- Đổi `status` của chuyến trong `trips.js` thành `"done"`.
+
+## Phiên bản code (đóng băng chuyến cũ)
+
+Mỗi chuyến trỏ tới một phiên bản code cố định (`core/v1/`). Khi cần đổi giao diện lớn hoặc đổi cấu trúc
+dữ liệu, tạo `core/v2/` cho chuyến mới; chuyến đã đi vẫn dùng `core/v1/` nên không bị hỏng.
+Sửa lỗi nhỏ có thể sửa thẳng trong phiên bản đang dùng.

@@ -3,77 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chuyến đi Phan Thiết</title>
-<link rel="stylesheet" href="styles.css?v=7">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Các chuyến đi</title>
+<link rel="stylesheet" href="core/v1/styles.css?v=1">
 </head>
 <body>
-
 <header>
   <div class="wrap">
-    <p class="eyebrow">Chuyến đi nhóm</p>
-    <h1>🏖 Phan Thiết · <span>18 → 20/12</span></h1>
-    <ul class="trip-facts" id="trip-facts"></ul>
+    <p class="eyebrow">Nhóm mình</p>
+    <h1>🧳 Các chuyến đi</h1>
   </div>
 </header>
-
 <main class="wrap">
-
-  <nav class="tabs" role="tablist" aria-label="Nội dung">
-    <button class="tab" role="tab" id="tabbtn-lichtrinh" aria-controls="tab-lichtrinh" aria-selected="true">🗺 Lịch trình</button>
-    <button class="tab" role="tab" id="tabbtn-chiphi" aria-controls="tab-chiphi" aria-selected="false">💰 Chi phí</button>
-    <button class="tab" role="tab" id="tabbtn-phong" aria-controls="tab-phong" aria-selected="false">🛏 Phòng</button>
-  </nav>
-
-  <section id="tab-lichtrinh" role="tabpanel" aria-labelledby="tabbtn-lichtrinh">
-    <h2>Lịch trình 3 ngày 2 đêm (Lộ trình tham khảo chưa chốt)</h2>
-    <p class="itin-intro" id="itin-intro"></p>
-    <nav class="day-nav" id="day-nav" role="tablist" aria-label="Chọn ngày"></nav>
-    <div id="itinerary"></div>
-  </section>
-
-  <section id="tab-chiphi" role="tabpanel" aria-labelledby="tabbtn-chiphi" hidden>
-    <h2>Chi phí dự kiến</h2>
-    <p class="itin-intro" id="cost-intro"></p>
-    <div id="costs"></div>
-  </section>
-
-  <section id="tab-phong" role="tabpanel" aria-labelledby="tabbtn-phong" hidden>
-  <h2>So sánh nhanh</h2>
-  <p class="hint">Chạm vào tiêu đề cột để sắp xếp. Chạm vào tên để xem chi tiết.</p>
-  <div class="table-scroll">
-    <table id="compare">
-      <thead>
-        <tr>
-          <th class="c">#</th>
-          <th>Nơi ở</th>
-          <th class="sortable" data-sort="total">Tổng 2 đêm</th>
-          <th class="sortable" data-sort="pp">Mỗi người<br><small class="th-sub">cả 2 đêm</small></th>
-          <th class="c">Ăn sáng</th>
-          <th class="c">Biển</th>
-          <th class="c">Hồ bơi</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <h2>Chi tiết từng nơi</h2>
-  <div id="cards"></div>
-  </section>
-
-  <footer id="footer"></footer>
+  <div id="home"></div>
 </main>
-
-<button class="to-top" id="to-top" aria-label="Về đầu trang">↑</button>
-
-<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh">
-  <div class="lb-bar"><span class="lb-title"></span><span class="lb-count"></span><button type="button" class="lb-close" aria-label="Đóng">✕</button></div>
-  <div class="lb-track"></div>
-  <div class="lb-thumbs"></div>
-  <p class="lb-hint">Vuốt ngang để đổi ảnh · chụm hai ngón để phóng to</p>
-</div>
-
-<script src="data.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="trips.js?v=1"></script>
+<script>
+(function () {
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const LABEL = { upcoming: "Sắp đi", ongoing: "Đang đi", done: "Đã đi" };
+  const card = t => `
+    <a class="trip-card" href="trips/${esc(t.slug)}/">
+      <div class="cover">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
+      <div class="tc-body">
+        <h3>${esc(t.emoji || "")} ${esc(t.title)}</h3>
+        <p class="tc-meta">${esc(t.dates)} · ${t.people} người · ${t.nights} đêm</p>
+        <span class="trip-status st-${esc(t.status)}">${LABEL[t.status] || ""}</span>
+      </div>
+    </a>`;
+  const list = TRIPS.filter(t => !t.hidden);
+  const sec = (title, items) => items.length ? `<section class="home-section"><h2>${title}</h2><div class="trip-list">${items.map(card).join("")}</div></section>` : "";
+  document.getElementById("home").innerHTML =
+    sec("Sắp đi và đang đi", list.filter(t => t.status !== "done")) +
+    sec("Đã đi", list.filter(t => t.status === "done")) ||
+    `<p class="hint">Chưa có chuyến nào. Thêm chuyến vào trips.js.</p>`;
+})();
+</script>
 </body>
 </html>

@@ -1,0 +1,97 @@
+// ============================================================
+// DỮ LIỆU CHUYẾN ĐI — mẫu để tạo chuyến mới.
+// Copy cả thư mục template/ thành trips/<ten-chuyen-nam>/ rồi sửa file này.
+// Ảnh: dùng link ảnh trên mạng (Booking, Foody, Wikimedia...) để repo nhẹ.
+// ============================================================
+
+const TRIP = {
+  slug: "ten-chuyen-2027",          // trùng tên thư mục trong trips/
+  title: "Tên địa điểm",
+  emoji: "🏝",
+  eyebrow: "Chuyến đi nhóm",
+  dateRange: "01 → 03/01",
+  checkIn: "Thứ Sáu 01/01",          // hiện ở đầu trang
+  checkOut: "Chủ Nhật 03/01",
+  people: 6,
+  nights: 2,
+  budget: 0,
+  mapsArea: "Tên địa điểm",          // thêm vào ô tìm Google Maps khi bấm "Chỉ đường"
+  itineraryTitle: "Lịch trình 3 ngày 2 đêm",
+  chosen: "",                        // id chỗ ở đã chọn (để "" nếu chưa chọn)
+  updated: "01/01/2027",
+  author: "",
+  footerNote: "Giá tham khảo, có thể thay đổi theo thời điểm đặt.",
+  albumUrl: ""                       // link album ảnh đầy đủ (Google Photos...) nếu có
+};
+
+// Chỗ ở. amenities chọn trong: beachfront, not-beachfront, private-beach, sea-view, mountain-view,
+// pool, no-pool, breakfast, no-breakfast, kitchen, bbq, parking, wifi, fireplace, karaoke, whole-house, airport-shuttle
+const PLACES = [
+  {
+    id: "vi-du-resort",
+    name: "Ví dụ Resort",
+    area: "Khu vực",
+    address: "Số nhà, đường",
+    phone: "",
+    link: "https://www.booking.com/",
+    linkLabel: "Booking.com",
+    priceMin: 3000000,               // tổng tiền cả nhóm, cả chuyến
+    priceMax: 3000000,
+    priceNote: "Giá Booking.com cho đúng ngày.",
+    rooms: "2 phòng × 3 người",
+    checkin: "từ 14:00",
+    checkout: "trước 12:00",
+    payment: "Hủy miễn phí trước ...",
+    breakdown: [],                   // [["Phòng A × 2 đêm", 1500000], ...]
+    depositPct: 0,                   // % đặt cọc, 0 nếu không cọc
+    locationNote: "Sát biển",
+    amenities: ["beachfront", "pool", "no-breakfast"],
+    rating: { score: "8.5", count: 100 },
+    pros: ["Ưu điểm 1"],
+    cons: ["Lưu ý 1"],
+    photos: {
+      site: [{ src: "https://..." }],                       // ảnh khuôn viên
+      room: [{ src: "https://...", caption: "Phòng 3 người" }] // ảnh phòng
+    }
+  }
+];
+
+const ITINERARY_INTRO = "Giới thiệu ngắn về lịch trình.";
+
+// Mỗi ngày gồm các khung giờ (slots). Một khung giờ:
+//   time, title, note, map (tên địa điểm cho Google Maps), kind ("opt" tuỳ chọn | "rest" nghỉ ngơi),
+//   amount (số tiền cả nhóm — tự cộng vào tab Chi phí), optional (true = khoản tuỳ chọn),
+//   price (giá tham khảo dạng chữ), images [{ src, label, credit, page, place }]
+// Khung giờ có nhiều lựa chọn: choices: [{ name, note, map, price, images }]
+const ITINERARY = [
+  {
+    day: "Ngày 1",
+    date: "Thứ Sáu 01/01",
+    theme: "Di chuyển, nhận phòng",
+    slots: [
+      { time: "08:00", title: "Xuất phát", note: "Ghi chú." },
+      { time: "12:00", title: "Ăn trưa", amount: 600000,
+        choices: [
+          { name: "Quán A", note: "Địa chỉ, giờ mở cửa.", map: "Quán A", price: "50–80k/người" },
+          { name: "Quán B", note: "Địa chỉ, giờ mở cửa.", map: "Quán B" }
+        ] }
+    ]
+  }
+];
+
+// Chi phí cố định (phòng, xăng, vé...). Các khoản theo lịch trình lấy từ "amount" ở trên.
+const COSTS = {
+  intro: "Ước tính cho 6 người, 2 đêm.",
+  reserve: 0.1,                      // dự phòng 10%
+  itineraryGroup: "Ăn uống",
+  note: "",
+  scenarios: [                       // mỗi phương án là một thẻ tổng ở tab Chi phí
+    { label: "Không gồm mục tuỳ chọn", icon: "💰", includeOptional: false },
+    { label: "Gồm mục tuỳ chọn", icon: "✨", includeOptional: true }
+  ],
+  items: [
+    { group: "Phòng & di chuyển", label: "Phòng", amount: 3000000 },
+    { group: "Phòng & di chuyển", label: "Xăng", amount: 1000000 },
+    { group: "Tham quan", label: "Vé tham quan", amount: 300000, optional: true }
+  ]
+};
