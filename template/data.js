@@ -21,7 +21,8 @@ const TRIP = {
   updated: "01/01/2027",
   author: "",
   footerNote: "Giá tham khảo, có thể thay đổi theo thời điểm đặt.",
-  albumUrl: ""                       // link album ảnh đầy đủ (Google Photos...) nếu có
+  albumUrl: "",                      // link album ảnh đầy đủ (Google Photos...) nếu có
+  base: { name: "Tên chỗ ở", ll: [10.0, 106.0] }   // chỗ ở — mốc 🏨 trên bản đồ (toạ độ lấy từ Google Maps)
 };
 
 // Chỗ ở. amenities chọn trong: beachfront, not-beachfront, private-beach, sea-view, mountain-view,
@@ -63,6 +64,10 @@ const ITINERARY_INTRO = "Giới thiệu ngắn về lịch trình.";
 //   amount (số tiền cả nhóm — tự cộng vào tab Chi phí), optional (true = khoản tuỳ chọn),
 //   price (giá tham khảo dạng chữ), images [{ src, label, credit, page, place }]
 // Khung giờ có nhiều lựa chọn: choices: [{ name, note, map, price, images }]
+// Bản đồ cuối tab Lịch trình: thêm ll: [lat, lng] cho khung giờ hoặc lựa chọn (ll: "base" = chỗ ở).
+//   approx: true = ghim gần đúng. Lựa chọn đầu tiên nằm trên đường đi, các lựa chọn sau là chấm rỗng.
+//   Lựa chọn là cả một tuyến nhiều điểm: stops: [{ name, ll, map }] — bản đồ có nút A/B/C để xem từng tuyến.
+//   Ngày kết thúc ở chỗ ở: mapEnd: true. Ngày không bắt đầu từ chỗ ở: mapStart: false.
 const ITINERARY = [
   {
     day: "Ngày 1",
@@ -70,10 +75,11 @@ const ITINERARY = [
     theme: "Di chuyển, nhận phòng",
     slots: [
       { time: "08:00", title: "Xuất phát", note: "Ghi chú." },
+      { time: "14:00", title: "Nhận phòng", ll: "base" },
       { time: "12:00", title: "Ăn trưa", amount: 600000,
         choices: [
-          { name: "Quán A", note: "Địa chỉ, giờ mở cửa.", map: "Quán A", price: "50–80k/người" },
-          { name: "Quán B", note: "Địa chỉ, giờ mở cửa.", map: "Quán B" }
+          { name: "Quán A", note: "Địa chỉ, giờ mở cửa.", map: "Quán A", price: "50–80k/người", ll: [10.01, 106.01] },
+          { name: "Quán B", note: "Địa chỉ, giờ mở cửa.", map: "Quán B", ll: [10.02, 106.02] }
         ] }
     ]
   }

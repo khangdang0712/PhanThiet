@@ -16,10 +16,11 @@ const TRIP = {
   "checkOut": "Chủ Nhật 20/12",
   "itineraryTitle": "Lịch trình 3 ngày 2 đêm (Lộ trình tham khảo chưa chốt)",
   "chosen": "hiephoa",
-  "updated": "08/12/2026",
+  "updated": "09/12/2026",
   "author": "",
   "footerNote": "Giá lấy từ Booking.com, Trip.com và báo giá trực tiếp — có thể thay đổi theo thời điểm đặt.",
-  "albumUrl": ""
+  "albumUrl": "",
+  "base": { "name": "Hiệp Hòa Resort", "ll": [10.95131, 108.21085] }
 };
 
 const PLACES = [
@@ -456,7 +457,7 @@ const ITINERARY = [
   {
     "day": "Ngày 1",
     "date": "Thứ Sáu 18/12",
-    "theme": "Di chuyển, nhận phòng, chơi ở resort, nhậu hải sản buổi đầu",
+    "theme": "Di chuyển, nhận phòng, ngắm hoàng hôn, nhậu hải sản buổi đầu",
     "slots": [
       {
         "time": "10:00",
@@ -482,14 +483,54 @@ const ITINERARY = [
       {
         "time": "14:00",
         "title": "Đến Hiệp Hòa Resort, nhận phòng, nghỉ ngơi",
-        "note": "Nhận phòng từ 13:00 đến 18:00. Cất đồ, nghỉ ngơi, sau đó tắm biển ở bãi riêng, chụp hình và tắm rửa ở resort đến khoảng 18:00.",
+        "note": "Nhận phòng từ 13:00 đến 18:00. Cất đồ, nghỉ ngơi, tắm biển ở bãi riêng của resort. Khoảng 16:30 tắm rửa, chuẩn bị đi ngắm hoàng hôn.",
         "map": "Hiệp Hòa Resort Mũi Né",
-        "kind": "rest"
+        "kind": "rest",
+        "ll": "base"
       },
       {
-        "time": "18:30",
-        "title": "Mua hải sản, đồ nhậu mang về",
+        "time": "16:45",
+        "title": "Ngắm hoàng hôn ở Dốc Hoàng Hôn",
+        "note": "Con dốc ven biển ở Núi Cố, Phú Hài (gần Tháp Chàm), cách resort ~15 phút lái xe về phía TP Phan Thiết. Xe đậu sát chỗ ngắm, đứng chụp khoảng 30 phút là đủ, không phải leo cát — hợp sau một ngày lái xe. Mặt trời lặn khoảng 17:20. Trên đường về ghé mua đồ ăn luôn.",
+        "map": "Dốc Hoàng Hôn Phú Hài Phan Thiết",
+        "ll": [
+          10.9313,
+          108.15864
+        ],
+        "images": [
+          {
+            "src": "https://mia.vn/media/uploads/blog-du-lich/review-doc-hoang-hon-phan-thiet-01-1736214784.jpg",
+            "credit": "Ảnh: Mia.vn",
+            "page": "https://mia.vn/cam-nang-du-lich/review-doc-hoang-hon-phan-thiet-17548"
+          },
+          {
+            "src": "https://mia.vn/media/uploads/blog-du-lich/review-doc-hoang-hon-phan-thiet-03-1736214784.jpg",
+            "credit": "Ảnh: Mia.vn",
+            "page": "https://mia.vn/cam-nang-du-lich/review-doc-hoang-hon-phan-thiet-17548"
+          }
+        ],
+        "label": "Dốc Hoàng Hôn"
+      },
+      {
+        "time": "17:45",
+        "title": "Mua hải sản nấu sẵn mang về",
         "choices": [
+          {
+            "name": "Bờ Kè Mr. Crab",
+            "note": "📍 112 Nguyễn Đình Chiểu, Hàm Tiến · 🕒 09:00–23:00. Chọn hải sản ở bể trước quán, cân theo ký rồi nướng/hấp tại chỗ hoặc gói mang về. Gọi 0972 267 736 hỏi giá trước.",
+            "map": "Bờ Kè Mr. Crab 112 Nguyễn Đình Chiểu, Hàm Tiến",
+            "images": [
+              {
+                "src": "https://rmrjnibxulbdixuqguwc.supabase.co/storage/v1/object/public/post-content/imported-naver/image-1785139423008-1785139423008-35794b64.jpg",
+                "credit": "Ảnh: TRVLOGUE",
+                "page": "https://www.trvlogue.com/en/mui-ne-mr-crab-seafood"
+              }
+            ],
+            "ll": [
+              10.95345,
+              108.21678
+            ]
+          },
           {
             "name": "Chợ Hàm Tiến",
             "note": "📍 319A Nguyễn Đình Chiểu, Hàm Tiến · 🕒 06:00–19:30. Mua tươi, nhiều sạp nhận hấp/nướng tại chỗ. Hỏi giá trước khi nhờ chế biến.",
@@ -501,35 +542,15 @@ const ITINERARY = [
                 "page": "https://muineparadiseresort.com.vn/cho-hai-san-mui-ne/"
               }
             ],
-            "price": "Hấp hoặc nướng tại sạp khoảng 30.000–50.000đ/kg (nguồn review)"
-          },
-          {
-            "name": "Làng chài Mũi Né",
-            "note": "📍 321 Huỳnh Thúc Kháng, Mũi Né · 🕒 05:00–18:00 (đi sớm nhất). Hải sản tươi nhất khi mua sáng sớm lúc thuyền về. Hải sản thường bán theo thau, hỏi giá trước.",
-            "map": "Làng chài Mũi Né 321 Huỳnh Thúc Kháng, Mũi Né",
-            "images": [
-              {
-                "src": "https://muineparadiseresort.com.vn/wp-content/uploads/2025/08/cho-lang-chai-mui-ne.webp",
-                "credit": "Ảnh: Mũi Né Paradise Resort",
-                "page": "https://muineparadiseresort.com.vn/cho-hai-san-mui-ne/"
-              }
-            ],
-            "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)"
-          },
-          {
-            "name": "Bờ Kè Mr. Crab",
-            "note": "📍 112 Nguyễn Đình Chiểu, Hàm Tiến · 🕒 09:00–23:00. Chọn hải sản ở bể trước quán, cân theo ký rồi nướng/hấp tại chỗ hoặc gói mang về. Gọi 0972 267 736 hỏi giá trước.",
-            "map": "Bờ Kè Mr. Crab 112 Nguyễn Đình Chiểu, Hàm Tiến",
-            "images": [
-              {
-                "src": "https://rmrjnibxulbdixuqguwc.supabase.co/storage/v1/object/public/post-content/imported-naver/image-1785139423008-1785139423008-35794b64.jpg",
-                "credit": "Ảnh: TRVLOGUE",
-                "page": "https://www.trvlogue.com/en/mui-ne-mr-crab-seafood"
-              }
+            "price": "Hấp hoặc nướng tại sạp khoảng 30.000–50.000đ/kg (nguồn review)",
+            "ll": [
+              10.95425,
+              108.24512
             ]
           }
         ],
-        "amount": 1200000
+        "amount": 1200000,
+        "note": "Tiện đường từ Dốc Hoàng Hôn về resort. Mua đồ đã hấp/nướng sẵn về ăn luôn cho nhanh. Nên gọi đặt trước khoảng 17:00 để tới nơi lấy là xong."
       },
       {
         "time": "19:00",
@@ -543,37 +564,24 @@ const ITINERARY = [
             "name": "Ra bãi biển của resort",
             "note": "Trải bạt ngồi ăn nhậu nghe sóng. Hỏi lễ tân xin chỗ ngồi, bàn ghế; nhớ dọn sạch rác sau khi ăn."
           }
-        ]
+        ],
+        "ll": "base"
       }
     ]
   },
   {
     "day": "Ngày 2",
     "date": "Thứ Bảy 19/12",
-    "theme": "Ngủ bù buổi sáng, đi chơi chiều, tiệc tối",
+    "theme": "Ngủ bù, ăn ở Mũi Né, đi chơi chiều, ngắm hoàng hôn",
     "slots": [
       {
         "time": "09:30",
-        "title": "Ngủ bù, ăn sáng muộn",
-        "note": "Sau buổi nhậu tối qua, ngủ nướng thoải mái. Resort không gồm ăn sáng — 3 món gợi ý kèm quán, bấm ‹ › để xem. Giờ mở cửa lấy từ các bài review, nên xem lại trên Google Maps trước khi đi.",
+        "title": "Ngủ bù, ăn sáng bánh canh chả cá Cô Xí",
         "kind": "rest",
+        "note": "Ngủ nướng sau buổi nhậu tối qua. Resort không gồm ăn sáng. Từ resort lái ~15 phút ra Mũi Né.",
         "images": [
           {
-            "src": "https://lokaviet.com/wp-content/uploads/2025/08/banh-can-hai-san-mamisu-chuyen-hai-san-tuoi-nuoc-cham-dam-vi-bien.jpg",
-            "label": "1. Bánh căn",
-            "credit": "Ảnh: Lokaviet",
-            "page": "https://lokaviet.com/quan-banh-can-phan-thiet/",
-            "place": {
-              "name": "Bánh căn hải sản Mamisu",
-              "addr": "233 Huỳnh Thúc Kháng, Mũi Né",
-              "hours": "khoảng 07:00–20:00",
-              "note": "Bánh căn hải sản, ~15 phút lái xe từ resort. SĐT 0946 299 672 — gọi trước để chắc quán mở.",
-              "price": "40.000–100.000đ/phần (nguồn Lokaviet)"
-            }
-          },
-          {
             "src": "https://khainamtransport.com/wp-content/uploads/2026/05/84a88622ad6d43f88025d876888cab5f-scaled.jpg",
-            "label": "2. Bánh canh chả cá",
             "credit": "Ảnh: Khải Nam Transport",
             "page": "https://khainamtransport.com/banh-canh-cha-ca-co-xi-review-chi-tiet-huong-vi-gia-ban-va-trai-nghiem-an-thu/",
             "place": {
@@ -583,200 +591,110 @@ const ITINERARY = [
               "note": "Quán ăn sáng được nhắc nhiều nhất ở Mũi Né, ~15 phút lái xe.",
               "price": "25.000–30.000đ/bát (nguồn review)"
             }
+          }
+        ],
+        "map": "Bánh canh chả cá Cô Xí 309 Huỳnh Thúc Kháng Mũi Né",
+        "amount": 420000,
+        "ll": [
+          10.93809,
+          108.28538
+        ],
+        "label": "Bánh canh Cô Xí"
+      },
+      {
+        "note": "Đi bộ từ quán Cô Xí qua (vài trăm mét). Ngắm vịnh thuyền thúng, mua hải sản khô làm quà.",
+        "map": "Làng chài Mũi Né",
+        "images": [
+          {
+            "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Mui_Ne_panorama.jpg/960px-Mui_Ne_panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "credit": "Isderion · CC BY-SA 3.0 de",
+            "page": "https://commons.wikimedia.org/wiki/File:Mui_Ne_panorama.jpg"
           },
           {
-            "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwagbkarncgra7.jpg",
-            "label": "3. Bún chả cá",
-            "credit": "Ảnh: Foody",
-            "page": "https://www.foody.vn/binh-thuan/co-tu-bun-bo-bun-cha-ca",
+            "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Vietnam%2C_Fishing_boats_in_Mui_Ne_harbor.jpg/960px-Vietnam%2C_Fishing_boats_in_Mui_Ne_harbor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "credit": "Vyacheslav Argenberg · CC BY 4.0",
+            "page": "https://commons.wikimedia.org/wiki/File:Vietnam,_Fishing_boats_in_Mui_Ne_harbor.jpg"
+          }
+        ],
+        "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)",
+        "time": "10:30",
+        "title": "Dạo làng chài Mũi Né",
+        "ll": [
+          10.94101,
+          108.27913
+        ],
+        "label": "Làng chài Mũi Né"
+      },
+      {
+        "time": "11:30",
+        "title": "Ăn trưa bánh căn Mamisu",
+        "note": "Ngay trên đường Huỳnh Thúc Kháng, gần làng chài. SĐT 0946 299 672 — gọi trước để chắc quán mở.",
+        "images": [
+          {
+            "src": "https://lokaviet.com/wp-content/uploads/2025/08/banh-can-hai-san-mamisu-chuyen-hai-san-tuoi-nuoc-cham-dam-vi-bien.jpg",
+            "credit": "Ảnh: Lokaviet",
+            "page": "https://lokaviet.com/quan-banh-can-phan-thiet/",
             "place": {
-              "name": "Cô Tư – Bún bò & Bún chả cá",
-              "addr": "171 Huỳnh Thúc Kháng, Mũi Né (đối diện làng chài)",
-              "hours": "khoảng 06:00–10:00",
-              "note": "Quán nhỏ đối diện làng chài, bán buổi sáng và nghỉ sớm — tới trước 10:00. Thông tin trên mạng đã cũ, nên hỏi lại trước.",
-              "price": "10.000–20.000đ/người (nguồn Foody)"
+              "name": "Bánh căn hải sản Mamisu",
+              "addr": "233 Huỳnh Thúc Kháng, Mũi Né",
+              "hours": "khoảng 07:00–20:00",
+              "note": "Bánh căn hải sản, ~15 phút lái xe từ resort. SĐT 0946 299 672 — gọi trước để chắc quán mở.",
+              "price": "40.000–100.000đ/phần (nguồn Lokaviet)"
             }
           }
         ],
-        "amount": 420000
+        "map": "Bánh căn hải sản Mamisu 233 Huỳnh Thúc Kháng Mũi Né",
+        "price": "40.000–100.000đ/phần (nguồn Lokaviet)",
+        "amount": 700000,
+        "ll": [
+          10.93979,
+          108.28205
+        ],
+        "label": "Bánh căn Mamisu"
       },
       {
-        "time": "10:30",
-        "title": "Đi chơi cuối buổi sáng",
-        "choices": [
+        "note": "Nằm giữa Mũi Né và resort nên ghé trên đường về. Đi chân trần dọc con suối giữa đồi cát đỏ, khoảng 45 phút – 1 tiếng. Mặc đồ dễ ướt. Nếu dậy trễ thì rút ngắn để kịp nghỉ trưa.",
+        "map": "Suối Tiên Mũi Né",
+        "images": [
           {
-            "name": "Lội Suối Tiên",
-            "note": "Cách resort ~10 phút. Đi chân trần dọc con suối giữa đồi cát đỏ, khoảng 1–1,5 tiếng. Mặc đồ dễ ướt.",
-            "map": "Suối Tiên Mũi Né",
-            "images": [
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Fairy_Stream_%28Mui_Ne%29.jpg/960px-Fairy_Stream_%28Mui_Ne%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Darren On The Road · CC BY 2.0",
-                "page": "https://commons.wikimedia.org/wiki/File:Fairy_Stream_(Mui_Ne).jpg"
-              },
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Su%E1%BB%91i_Ti%C3%AAn_%28M%C5%A9i_N%C3%A9%29_2.jpg/960px-Su%E1%BB%91i_Ti%C3%AAn_%28M%C5%A9i_N%C3%A9%29_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Darren On The Road · CC BY 2.0",
-                "page": "https://commons.wikimedia.org/wiki/File:Su%E1%BB%91i_Ti%C3%AAn_(M%C5%A9i_N%C3%A9)_2.jpg"
-              }
-            ]
+            "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Fairy_Stream_%28Mui_Ne%29.jpg/960px-Fairy_Stream_%28Mui_Ne%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "credit": "Darren On The Road · CC BY 2.0",
+            "page": "https://commons.wikimedia.org/wiki/File:Fairy_Stream_(Mui_Ne).jpg"
           },
           {
-            "name": "Làng chài Mũi Né",
-            "note": "Ngắm vịnh thuyền thúng, mua hải sản khô. Cách resort ~15 phút.",
-            "map": "Làng chài Mũi Né",
-            "images": [
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Mui_Ne_panorama.jpg/960px-Mui_Ne_panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Isderion · CC BY-SA 3.0 de",
-                "page": "https://commons.wikimedia.org/wiki/File:Mui_Ne_panorama.jpg"
-              },
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Vietnam%2C_Fishing_boats_in_Mui_Ne_harbor.jpg/960px-Vietnam%2C_Fishing_boats_in_Mui_Ne_harbor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Vyacheslav Argenberg · CC BY 4.0",
-                "page": "https://commons.wikimedia.org/wiki/File:Vietnam,_Fishing_boats_in_Mui_Ne_harbor.jpg"
-              }
-            ],
-            "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)"
-          },
-          {
-            "name": "Tháp Chàm Poshanư",
-            "note": "Cụm tháp Chăm cổ trên đồi, view biển. Cách resort ~10 phút, tham quan ~45 phút.",
-            "map": "Tháp Chàm Poshanư",
-            "images": [
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Th%C3%A1p_Po_Sah_Inu%2C_Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn.JPG/960px-Th%C3%A1p_Po_Sah_Inu%2C_Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Dongson*vmvn at Vietnamese Wikipedia · CC BY-SA 3.0",
-                "page": "https://commons.wikimedia.org/wiki/File:Th%C3%A1p_Po_Sah_Inu,_Phan_Thi%E1%BA%BFt,_B%C3%ACnh_Thu%E1%BA%ADn.JPG"
-              },
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Thap_Po_Sah_Inu_temples_complex%2C_Phu_Hai%2C_Vietnam_03.jpg/960px-Thap_Po_Sah_Inu_temples_complex%2C_Phu_Hai%2C_Vietnam_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Ms Sarah Welch · CC0",
-                "page": "https://commons.wikimedia.org/wiki/File:Thap_Po_Sah_Inu_temples_complex,_Phu_Hai,_Vietnam_03.jpg"
-              }
-            ]
+            "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Su%E1%BB%91i_Ti%C3%AAn_%28M%C5%A9i_N%C3%A9%29_2.jpg/960px-Su%E1%BB%91i_Ti%C3%AAn_%28M%C5%A9i_N%C3%A9%29_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "credit": "Darren On The Road · CC BY 2.0",
+            "page": "https://commons.wikimedia.org/wiki/File:Su%E1%BB%91i_Ti%C3%AAn_(M%C5%A9i_N%C3%A9)_2.jpg"
           }
-        ]
+        ],
+        "time": "12:30",
+        "title": "Lội Suối Tiên trên đường về",
+        "ll": [
+          10.95122,
+          108.25634
+        ],
+        "label": "Suối Tiên"
       },
       {
-        "time": "12:30",
-        "title": "Về resort nghỉ, ăn trưa, nghỉ trưa",
-        "note": "Tránh nắng gắt buổi trưa, tắm hồ bơi.",
+        "time": "13:30",
+        "title": "Về resort nghỉ trưa, tắm hồ bơi",
         "kind": "rest",
-        "amount": 700000
+        "ll": "base"
       },
       {
         "time": "15:00",
-        "title": "Đi chơi buổi chiều",
+        "title": "Đi chơi chiều, ngắm hoàng hôn, ăn tối",
+        "note": "Chọn 1 trong 3 tuyến. Bản đồ cuối trang có nút A/B/C để xem từng tuyến.",
         "choices": [
           {
-            "name": "Đồi Cát Trắng (Bàu Trắng) – ngắm hoàng hôn",
-            "note": "Xuất phát ~15:00, tự lái ~1 tiếng tới chân đồi. Lên đồi cát phải thuê xe jeep của bãi. Về tới resort ~19:00.",
-            "map": "Đồi Cát Trắng Bàu Trắng",
-            "cost": "Thuê xe jeep lên đồi: ~800.000đ / xe",
-            "images": [
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Mui_Ne_-_White_sanddunes.JPG/960px-Mui_Ne_-_White_sanddunes.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Chris Blackhead · CC BY-SA 3.0",
-                "page": "https://commons.wikimedia.org/wiki/File:Mui_Ne_-_White_sanddunes.JPG"
-              },
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/White_Dune_-_Mui_Ne.jpg/960px-White_Dune_-_Mui_Ne.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "David Dubbert · CC BY-SA 3.0",
-                "page": "https://commons.wikimedia.org/wiki/File:White_Dune_-_Mui_Ne.jpg"
-              }
-            ]
-          },
-          {
-            "name": "Hòn Rơm",
-            "note": "Cách resort ~25 phút. Biển êm hơn Mũi Né trong mùa gió, hợp tắm biển, chụp ảnh.",
-            "map": "Hòn Rơm Mũi Né",
-            "images": [
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/H%C3%B2n_R%C6%A1m.jpg/960px-H%C3%B2n_R%C6%A1m.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Liftold · CC BY-SA 3.0",
-                "page": "https://commons.wikimedia.org/wiki/File:H%C3%B2n_R%C6%A1m.jpg"
-              },
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/H%C3%B2n_R%C6%A1m_M%C5%A9i_N%C3%A9%2C_Phan_Thi%E1%BA%BFt.jpg/960px-H%C3%B2n_R%C6%A1m_M%C5%A9i_N%C3%A9%2C_Phan_Thi%E1%BA%BFt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Prenn · CC BY-SA 3.0",
-                "page": "https://commons.wikimedia.org/wiki/File:H%C3%B2n_R%C6%A1m_M%C5%A9i_N%C3%A9,_Phan_Thi%E1%BA%BFt.jpg"
-              }
-            ]
-          },
-          {
-            "name": "Bãi đá Ông Địa",
-            "note": "Kè đá nhiều màu ven biển, chụp ảnh đẹp lúc chiều. Cách resort ~10 phút.",
-            "map": "Bãi đá Ông Địa Phan Thiết",
+            "name": "Tuyến A · Hẻm hoa giấy → Bãi đá Ông Địa → Sóc Nâu",
+            "note": "Đi về phía Tây, 3 điểm cách nhau dưới 2 km. ~15:30 chụp ảnh ở Hẻm hoa giấy (cạnh Anantara) → ~16:30 Bãi đá Ông Địa, chờ ngắm hoàng hôn trên bãi đá → 19:00 ăn tối ở Sóc Nâu (5 Nguyễn Đình Chiểu, ☎ 0918 141 066, lẩu thả, hải sản tươi). Về resort ~5 phút.",
             "images": [
               {
                 "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/B%C3%A3i_%C4%91%C3%A1_%C3%B4ng_%C4%90%E1%BB%8Ba.jpg/960px-B%C3%A3i_%C4%91%C3%A1_%C3%B4ng_%C4%90%E1%BB%8Ba.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
                 "credit": "Bánhmỳchảo · CC0",
                 "page": "https://commons.wikimedia.org/wiki/File:B%C3%A3i_%C4%91%C3%A1_%C3%B4ng_%C4%90%E1%BB%8Ba.jpg"
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "time": "17:30",
-        "title": "Ăn kem đặc sản Phan Thiết",
-        "note": "Khoảng 30–40 phút. Kem dừa đá bào và kem dừa là món đặc trưng ở đây. Nếu đi Đồi Cát Trắng thì bỏ mục này, vì về muộn.",
-        "choices": [
-          {
-            "name": "Kem Dừa 86",
-            "note": "📍 94A Nguyễn Đình Chiểu, Hàm Tiến (có chi nhánh ở Bãi Đá Ông Địa) · 🕒 khoảng 06:30–23:30 (theo một nguồn) · Giá tham khảo 20–40k. Quán lâu đời, kem dừa truyền thống.",
-            "map": "Kem Dừa 86 94A Nguyễn Đình Chiểu Hàm Tiến",
-            "price": "20.000–40.000đ/ly (nguồn review)"
-          },
-          {
-            "name": "Kem Ông Cao",
-            "note": "📍 90 Hàm Nghi, Phan Thiết · 🕒 09:00–22:00 · Nổi tiếng với kem dừa đá bào.",
-            "map": "Kem Ông Cao 90 Hàm Nghi Phan Thiết"
-          }
-        ],
-        "amount": 245000
-      },
-      {
-        "time": "19:00",
-        "title": "Tiệc tối cả nhóm",
-        "choices": [
-          {
-            "name": "Làng Chài Quán (hải sản tươi, chế biến tại chỗ)",
-            "note": "📍 119 Huỳnh Thúc Kháng, Mũi Né (địa chỉ theo bạn; có nguồn ghi 114, 159) · 🕒 khoảng 06:00–22:00 (theo một nguồn). Món nổi bật: sò nướng mỡ hành, ốc đỏ nướng muối ớt, cua rang me, gỏi cá làng chài. Tối cuối tuần nên đặt bàn trước. Từ resort khoảng 15 phút lái xe (ước tính).",
-            "map": "Làng Chài Quán 119 Huỳnh Thúc Kháng Mũi Né",
-            "images": [
-              {
-                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbt6zyjmh1d",
-                "label": "Biển hiệu 119 Huỳnh Thúc Kháng",
-                "credit": "Ảnh: Foody (review)",
-                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
               },
-              {
-                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbtqf64ex9f",
-                "label": "Hải sản hấp, nướng",
-                "credit": "Ảnh: Foody (review)",
-                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
-              },
-              {
-                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbtmtbe8r35",
-                "label": "Mặt tiền quán",
-                "credit": "Ảnh: Foody (review)",
-                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
-              },
-              {
-                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbt5m0kij98",
-                "label": "Không gian trong quán",
-                "credit": "Ảnh: Foody (review)",
-                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
-              }
-            ]
-          },
-          {
-            "name": "Nhà hàng Sóc Nâu (lẩu thả, hải sản tươi)",
-            "note": "📍 5 Nguyễn Đình Chiểu, Hàm Tiến · 🕒 khoảng 10:00–22:00 · ☎ 0918 141 066. Có lẩu thả và hải sản tươi. Gọi trước để hỏi có lẩu nướng không.",
-            "map": "Nhà hàng Sóc Nâu 5 Nguyễn Đình Chiểu Hàm Tiến Mũi Né",
-            "images": [
               {
                 "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lw98kziuwwk9df",
                 "label": "Hải sản tiệc",
@@ -790,32 +708,190 @@ const ITINERARY = [
                 "page": "https://www.foody.vn/binh-thuan/nha-hang-soc-nau"
               }
             ],
-            "price": "Khoảng 350.000đ/người (nguồn MIA, tham khảo)"
-          },
-          {
-            "name": "Rừng Forest (lẩu Việt Nam, hải sản nướng)",
-            "note": "📍 65A Nguyễn Đình Chiểu, Hàm Tiến · 🕒 khoảng 08:00–23:00 · ☎ +84 983 998 749. Không gian nhiều cây, bàn lẩu có bếp cồn. Phục vụ có thể chậm giờ đông. Nên gọi trước.",
-            "map": "Rừng Forest 65A Nguyễn Đình Chiểu Hàm Tiến Mũi Né",
-            "images": [
+            "price": "Khoảng 350.000đ/người (nguồn MIA, tham khảo)",
+            "stops": [
               {
-                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwexuvub4tsp61",
-                "label": "Bàn lẩu bếp cồn",
-                "credit": "Ảnh: Foody (review)",
-                "page": "https://www.foody.vn/binh-thuan/rung-forest-nguyen-dinh-chieu"
+                "name": "Hẻm hoa giấy",
+                "ll": [
+                  10.94132,
+                  108.19254
+                ],
+                "map": "Đường hoa giấy Anantara Mũi Né"
               },
               {
-                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwexuvq59iaj76",
-                "label": "Không gian quán",
+                "name": "Bãi đá Ông Địa (hoàng hôn)",
+                "ll": [
+                  10.93612,
+                  108.18471
+                ],
+                "map": "Bãi đá Ông Địa Phan Thiết"
+              },
+              {
+                "name": "Nhà hàng Sóc Nâu (ăn tối)",
+                "ll": [
+                  10.93874,
+                  108.18851
+                ],
+                "map": "Nhà hàng Sóc Nâu 5 Nguyễn Đình Chiểu Hàm Tiến Mũi Né"
+              }
+            ]
+          },
+          {
+            "name": "Tuyến B · Hòn Rơm → Đồi Cát Đỏ → Làng Chài Quán",
+            "note": "Đi về phía Đông. ~15:00 tắm biển, chụp ảnh ở Hòn Rơm (biển êm hơn Mũi Né mùa gió) → ~16:45 lên Đồi Cát Đỏ ngắm hoàng hôn (mặt trời lặn ~17:20) → 19:00 ăn tối ở Làng Chài Quán, 119 Huỳnh Thúc Kháng, Mũi Né (🕒 khoảng 06:00–22:00). Món nổi bật: sò nướng mỡ hành, ốc đỏ nướng muối ớt, cua rang me, gỏi cá làng chài. Tối thứ Bảy nên đặt bàn trước.",
+            "images": [
+              {
+                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/H%C3%B2n_R%C6%A1m.jpg/960px-H%C3%B2n_R%C6%A1m.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                "credit": "Liftold · CC BY-SA 3.0",
+                "page": "https://commons.wikimedia.org/wiki/File:H%C3%B2n_R%C6%A1m.jpg"
+              },
+              {
+                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/H%C3%B2n_R%C6%A1m_M%C5%A9i_N%C3%A9%2C_Phan_Thi%E1%BA%BFt.jpg/960px-H%C3%B2n_R%C6%A1m_M%C5%A9i_N%C3%A9%2C_Phan_Thi%E1%BA%BFt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                "credit": "Prenn · CC BY-SA 3.0",
+                "page": "https://commons.wikimedia.org/wiki/File:H%C3%B2n_R%C6%A1m_M%C5%A9i_N%C3%A9,_Phan_Thi%E1%BA%BFt.jpg"
+              },
+              {
+                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Red_sand_dunes_-_panoramio.jpg/960px-Red_sand_dunes_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                "credit": "jetsun · CC BY-SA 3.0",
+                "page": "https://commons.wikimedia.org/wiki/File:Red_sand_dunes_-_panoramio.jpg",
+                "label": "Đồi Cát Đỏ"
+              },
+              {
+                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbt6zyjmh1d",
+                "label": "Biển hiệu 119 Huỳnh Thúc Kháng",
                 "credit": "Ảnh: Foody (review)",
-                "page": "https://www.foody.vn/binh-thuan/rung-forest-nguyen-dinh-chieu"
+                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
+              },
+              {
+                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbtqf64ex9f",
+                "label": "Hải sản hấp, nướng",
+                "credit": "Ảnh: Foody (review)",
+                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
+              }
+            ],
+            "stops": [
+              {
+                "name": "Hòn Rơm",
+                "ll": [
+                  10.95373,
+                  108.33507
+                ],
+                "map": "Hòn Rơm Mũi Né"
+              },
+              {
+                "name": "Đồi Cát Đỏ (hoàng hôn)",
+                "ll": [
+                  10.9493,
+                  108.29635
+                ],
+                "map": "Đồi Cát Đỏ Mũi Né"
+              },
+              {
+                "name": "Làng Chài Quán (ăn tối)",
+                "ll": [
+                  10.94273,
+                  108.27773
+                ],
+                "map": "Làng Chài Quán 119 Huỳnh Thúc Kháng Mũi Né"
+              }
+            ]
+          },
+          {
+            "name": "Tuyến C · Đồi Cát Trắng (jeep) → Làng Chài Quán",
+            "note": "Xuất phát ~15:00, tự lái ~1 tiếng tới Bàu Trắng. Lên đồi phải thuê xe jeep của bãi (1 xe chở được 8 người). Ngắm hoàng hôn trên đồi cát, sau đó trên đường về ăn tối ở Làng Chài Quán, 119 Huỳnh Thúc Kháng, Mũi Né (🕒 khoảng 06:00–22:00). Món nổi bật: sò nướng mỡ hành, ốc đỏ nướng muối ớt, cua rang me, gỏi cá làng chài. Tối thứ Bảy nên đặt bàn trước.",
+            "cost": "Thuê xe jeep lên đồi: ~800.000đ / xe",
+            "images": [
+              {
+                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Mui_Ne_-_White_sanddunes.JPG/960px-Mui_Ne_-_White_sanddunes.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                "credit": "Chris Blackhead · CC BY-SA 3.0",
+                "page": "https://commons.wikimedia.org/wiki/File:Mui_Ne_-_White_sanddunes.JPG"
+              },
+              {
+                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/White_Dune_-_Mui_Ne.jpg/960px-White_Dune_-_Mui_Ne.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                "credit": "David Dubbert · CC BY-SA 3.0",
+                "page": "https://commons.wikimedia.org/wiki/File:White_Dune_-_Mui_Ne.jpg"
+              },
+              {
+                "src": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwetbt6zyjmh1d",
+                "label": "Biển hiệu 119 Huỳnh Thúc Kháng",
+                "credit": "Ảnh: Foody (review)",
+                "page": "https://foody.vn/binh-thuan/lang-chai-quan-hai-san-tuoi-song"
+              }
+            ],
+            "stops": [
+              {
+                "name": "Đồi Cát Trắng – Bàu Trắng (hoàng hôn)",
+                "ll": [
+                  11.0639,
+                  108.42315
+                ],
+                "map": "Đồi Cát Trắng Bàu Trắng"
+              },
+              {
+                "name": "Làng Chài Quán (ăn tối)",
+                "ll": [
+                  10.94273,
+                  108.27773
+                ],
+                "map": "Làng Chài Quán 119 Huỳnh Thúc Kháng Mũi Né"
               }
             ]
           }
         ],
-        "note": "Đi lúc 18:30 từ resort để kịp 19:00.",
         "amount": 1400000
+      },
+      {
+        "time": "21:00",
+        "title": "Cà phê chill / ăn nhẹ gần resort",
+        "note": "Ngồi chơi nhẹ nhàng trước khi về ngủ. Cả nhóm tự chọn quán khi tới nơi.",
+        "choices": [
+          {
+            "name": "Sunset on the Beach",
+            "note": "📍 167 Nguyễn Đình Chiểu, Hàm Tiến · 🕒 khoảng 06:30–22:30 · Quán sát biển, cách resort ~1 km.",
+            "map": "Sunset on the beach 167 Nguyễn Đình Chiểu Mũi Né",
+            "images": [
+              {
+                "src": "https://mia.vn/media/uploads/blog-du-lich/sunset-on-the-beach-khong-gian-1787701975.jpg",
+                "credit": "Ảnh: Mia.vn",
+                "page": "https://mia.vn/cam-nang-du-lich/sunset-on-the-beach-21369"
+              },
+              {
+                "src": "https://mia.vn/media/uploads/blog-du-lich/sunset-on-the-beach-hoang-hon-1787701973.jpg",
+                "credit": "Ảnh: Mia.vn",
+                "page": "https://mia.vn/cam-nang-du-lich/sunset-on-the-beach-21369"
+              }
+            ],
+            "ll": [
+              10.95414,
+              108.21954
+            ]
+          },
+          {
+            "name": "Cargo Remote",
+            "note": "📍 201/88 Nguyễn Đình Chiểu, Hàm Tiến · 🕒 khoảng 08:00–23:00 · Quán cà phê kiểu container, cách resort ~2 km.",
+            "map": "Cargo Remote Mui Ne",
+            "images": [
+              {
+                "src": "https://gcs.tripi.vn/public-tripi/tripi-feed/img/474546hWv/cargo-remote-mui-ne-ivivu-1.jpg",
+                "credit": "Ảnh: Mytour / iVIVU",
+                "page": "https://mytour.vn/en/blog/bai-viet/explore-cargo-remote-mui-ne-the-ultra-charming-coffee-spot-making-waves-in-phan-thiet.html"
+              },
+              {
+                "src": "https://gcs.tripi.vn/public-tripi/tripi-feed/img/474546FVN/cargo-remote-mui-ne-ivivu-3.jpg",
+                "credit": "Ảnh: Mytour / iVIVU",
+                "page": "https://mytour.vn/en/blog/bai-viet/explore-cargo-remote-mui-ne-the-ultra-charming-coffee-spot-making-waves-in-phan-thiet.html"
+              }
+            ],
+            "ll": [
+              10.95847,
+              108.22709
+            ]
+          }
+        ],
+        "amount": 300000
       }
-    ]
+    ],
+    "mapEnd": true
   },
   {
     "day": "Ngày 3",
@@ -849,44 +925,155 @@ const ITINERARY = [
           }
         ],
         "amount": 500000,
-        "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)"
+        "price": "Hải sản bán theo thau: khoảng 100.000đ đến vài trăm nghìn/thau. Tôm hùm khoảng 400.000–800.000đ/thau (nguồn review)",
+        "ll": [
+          10.9404,
+          108.27966
+        ],
+        "label": "Chợ cá làng chài"
       },
       {
         "time": "08:00",
         "title": "Ăn sáng, tắm biển lần cuối ở bãi riêng",
         "kind": "rest",
-        "amount": 350000
+        "amount": 350000,
+        "ll": "base"
       },
       {
-        "time": "11:00",
+        "time": "10:00",
         "title": "Trả phòng",
-        "note": "Hiệp Hòa trả phòng trước 11:30."
+        "note": "Hiệp Hòa trả phòng trước 11:30.",
+        "ll": "base"
+      },
+      {
+        "time": "10:30",
+        "title": "Cà phê SOHO Coffee, ngắm làng chài",
+        "note": "📍 180–182 Huỳnh Thúc Kháng, Mũi Né. Quán nhìn thẳng ra vịnh thuyền thúng của làng chài, nhiều ghế ngoài trời. Ngồi nghỉ chân, chụp ảnh trước khi ăn trưa.",
+        "map": "SOHO Coffee Mũi Né 180 Huỳnh Thúc Kháng",
+        "images": [
+          {
+            "src": "https://static.vinwonders.com/production/2025/08/quan-SOHO-Coffee-Mui-Ne.jpg",
+            "label": "Ghế ngoài trời nhìn ra biển",
+            "credit": "Ảnh: VinWonders",
+            "page": "https://vinwonders.com/vi/wonderpedia/news/quan-cafe-mui-ne/"
+          }
+        ],
+        "amount": 385000,
+        "ll": [
+          10.94046,
+          108.27996
+        ],
+        "label": "SOHO Coffee"
       },
       {
         "time": "11:30",
-        "title": "Ghé trên đường về",
+        "title": "Ăn trưa đặc sản",
         "choices": [
           {
-            "name": "Tháp Chàm Poshanư",
-            "note": "Nếu ngày 2 chưa đi. Nằm ngay trên đường vào TP Phan Thiết.",
-            "map": "Tháp Chàm Poshanư",
-            "images": [
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Th%C3%A1p_Po_Sah_Inu%2C_Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn.JPG/960px-Th%C3%A1p_Po_Sah_Inu%2C_Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Dongson*vmvn at Vietnamese Wikipedia · CC BY-SA 3.0",
-                "page": "https://commons.wikimedia.org/wiki/File:Th%C3%A1p_Po_Sah_Inu,_Phan_Thi%E1%BA%BFt,_B%C3%ACnh_Thu%E1%BA%ADn.JPG"
-              },
-              {
-                "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Thap_Po_Sah_Inu_temples_complex%2C_Phu_Hai%2C_Vietnam_03.jpg/960px-Thap_Po_Sah_Inu_temples_complex%2C_Phu_Hai%2C_Vietnam_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-                "credit": "Ms Sarah Welch · CC0",
-                "page": "https://commons.wikimedia.org/wiki/File:Thap_Po_Sah_Inu_temples_complex,_Phu_Hai,_Vietnam_03.jpg"
-              }
+            "name": "Cơm nhà Cá Gỗ",
+            "note": "📍 162 Huỳnh Thúc Kháng, Mũi Né · Cơm nhà kiểu gia đình, ngay gần SOHO Coffee, không phải di chuyển xa.",
+            "map": "Cơm Nhà Cá Gỗ 162 Huỳnh Thúc Kháng Mũi Né",
+            "ll": [
+              10.94192,
+              108.2782
             ]
           },
           {
-            "name": "Tháp nước & chợ Phan Thiết",
-            "note": "Biểu tượng của thành phố bên sông Cà Ty. Mua nước mắm, mực một nắng, bánh rế làm quà ở chợ gần đó.",
-            "map": "Tháp nước Phan Thiết",
+            "name": "Gỏi cá Tuấn Thảo",
+            "note": "📍 136 Nguyễn Đình Chiểu, Hàm Tiến (theo Google Maps) · 🕒 khoảng 08:30–23:30 · Quán bờ kè sát biển, có gỏi cá trích, cá mai, cá đục. Nằm trên đường từ Mũi Né về hướng Phan Thiết. Ảnh là gỏi cá mai (minh hoạ).",
+            "map": "Quán bờ kè Tuấn Thảo 136 Nguyễn Đình Chiểu Mũi Né",
+            "images": [
+              {
+                "src": "https://static.vinwonders.com/production/goi-ca-mai-phan-thiet-4.jpg",
+                "label": "Gỏi cá mai (minh hoạ)",
+                "credit": "Ảnh: VinWonders",
+                "page": "https://vinwonders.com/vi/wonderpedia/news/goi-ca-mai-phan-thiet/"
+              }
+            ],
+            "price": "Chưa có giá cụ thể trong nguồn, nên hỏi quán trước",
+            "ll": [
+              10.95495,
+              108.2328
+            ]
+          }
+        ],
+        "amount": 630000
+      },
+      {
+        "note": "Cụm tháp Chăm cổ trên đồi, view biển, nằm ngay trên đường vào TP Phan Thiết. Tham quan khoảng 45 phút.",
+        "map": "Tháp Chàm Poshanư",
+        "images": [
+          {
+            "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Th%C3%A1p_Po_Sah_Inu%2C_Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn.JPG/960px-Th%C3%A1p_Po_Sah_Inu%2C_Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "credit": "Dongson*vmvn at Vietnamese Wikipedia · CC BY-SA 3.0",
+            "page": "https://commons.wikimedia.org/wiki/File:Th%C3%A1p_Po_Sah_Inu,_Phan_Thi%E1%BA%BFt,_B%C3%ACnh_Thu%E1%BA%ADn.JPG"
+          },
+          {
+            "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Thap_Po_Sah_Inu_temples_complex%2C_Phu_Hai%2C_Vietnam_03.jpg/960px-Thap_Po_Sah_Inu_temples_complex%2C_Phu_Hai%2C_Vietnam_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "credit": "Ms Sarah Welch · CC0",
+            "page": "https://commons.wikimedia.org/wiki/File:Thap_Po_Sah_Inu_temples_complex,_Phu_Hai,_Vietnam_03.jpg"
+          }
+        ],
+        "time": "13:00",
+        "title": "Tham quan Tháp Chàm Poshanư",
+        "ll": [
+          10.93596,
+          108.146
+        ],
+        "label": "Tháp Chàm Poshanư"
+      },
+      {
+        "time": "14:00",
+        "title": "Ăn kem đặc sản Phan Thiết",
+        "note": "Khoảng 30–40 phút. Kem dừa đá bào là món đặc trưng ở đây.",
+        "choices": [
+          {
+            "name": "Kem Ông Cao",
+            "note": "📍 90 Hàm Nghi, TP Phan Thiết · 🕒 09:00–22:00 · Nổi tiếng với kem dừa đá bào. Nằm trong thành phố, tiện đường sau Tháp Chàm. (Ghim trên bản đồ là vị trí gần đúng.)",
+            "map": "Kem Ông Cao 90 Hàm Nghi Phan Thiết",
+            "images": [
+              {
+                "src": "https://idulich.vn/wp-content/uploads/2023/03/foody-mobile-hmdp-jpg-669-636205031661826751.jpg",
+                "label": "Kem dừa Ông Cao",
+                "credit": "Ảnh: Idulich (review)",
+                "page": "https://idulich.vn/quan-kem-phan-thiet/"
+              }
+            ],
+            "ll": [
+              10.9285,
+              108.1005
+            ],
+            "approx": true
+          },
+          {
+            "name": "Kem Dừa 86",
+            "note": "📍 118A Nguyễn Đình Chiểu, Hàm Tiến (theo Google Maps) · 🕒 khoảng 06:30–23:30 · Quán lâu đời, kem dừa truyền thống. Gần resort — hợp nếu trưa ăn ở Tuấn Thảo, còn đi từ Tháp Chàm thì phải quay ngược ~9 km.",
+            "map": "Kem Dừa 86 118A Nguyễn Đình Chiểu Mũi Né",
+            "price": "20.000–40.000đ/ly (nguồn review)",
+            "images": [
+              {
+                "src": "https://dulichbinhthuan.com.vn/wp-content/uploads/2026/03/quan-kem-binh-thuan-dua-86.jpg",
+                "label": "Mặt tiền Kem Dừa 86",
+                "credit": "Ảnh: Du lịch Bình Thuận",
+                "page": "https://dulichbinhthuan.com.vn/quan-kem-binh-thuan/"
+              }
+            ],
+            "ll": [
+              10.95376,
+              108.21826
+            ]
+          }
+        ],
+        "amount": 245000
+      },
+      {
+        "time": "14:30",
+        "title": "Mua quà / nghỉ chân trước khi về",
+        "choices": [
+          {
+            "name": "Chợ Phan Thiết & tháp nước",
+            "note": "Tháp nước là biểu tượng thành phố bên sông Cà Ty. Chợ Phan Thiết gần đó bán nước mắm, mực một nắng, bánh rế, cá khô làm quà.",
+            "map": "Chợ Phan Thiết",
             "images": [
               {
                 "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Th%C3%A1p_n%C6%B0%E1%BB%9Bc_Phan_Thi%E1%BA%BFt.jpg/960px-Th%C3%A1p_n%C6%B0%E1%BB%9Bc_Phan_Thi%E1%BA%BFt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -900,74 +1087,55 @@ const ITINERARY = [
                 "page": "https://commons.wikimedia.org/wiki/File:Mucmotnang.jpg",
                 "label": "Mực một nắng"
               }
-            ]
-          }
-        ]
-      },
-      {
-        "time": "12:30",
-        "title": "Ăn trưa đặc sản",
-        "note": "Chọn 1 món. Bánh hỏi lòng heo chỉ bán buổi sáng, nên nên ăn sớm (khoảng 11:00). Các quán dưới đây ghi giờ theo nguồn review, nên kiểm tra lại.",
-        "choices": [
+            ],
+            "ll": [
+              10.92578,
+              108.09654
+            ],
+            "label": "Chợ Phan Thiết"
+          },
           {
-            "name": "Bánh hỏi lòng heo",
-            "note": "Ba quán gợi ý: • Huyền – 87 QL1A, Phú Long (khoảng 05:30–12:30), đông, hay hết sớm, xa hơn • Hoàng Cầm – 41 Tuyên Quang, trung tâm (khoảng 07:00–21:00), khoảng 20–25 phút lái xe • 22 Phan Đình Phùng – trung tâm (khoảng 06:00–11:00), đi sớm mới kịp. Ước tính thời gian lái xe từ resort, nên kiểm tra trên bản đồ.",
+            "name": "Mơ Hoang Cafe (view biển)",
+            "note": "📍 Hẻm 49 Dã Tượng, Phú Thủy (khu Thanh Hải) · 🕒 khoảng 08:00–19:00 (nguồn Mia.vn). Quán nhỏ trong hẻm, sân mở nhìn thẳng ra biển, cổng có giàn hoa giấy. Đồ uống chủ yếu nước ép, trà, sữa chua. Ngồi nghỉ chân trước khi lên xe về.",
+            "map": "Mơhoang 49 Dã Tượng Phan Thiết",
             "images": [
               {
-                "src": "https://muineparadiseresort.com.vn/wp-content/uploads/2025/09/banh-hoi-long-heo-huyen.webp",
-                "credit": "Ảnh: Mũi Né Paradise Resort",
-                "page": "https://muineparadiseresort.com.vn/banh-hoi-long-heo-phan-thiet/"
+                "src": "https://mia.vn/media/uploads/blog-du-lich/mo-hoang-cafe-phan-thiet-1787584723.jpg",
+                "credit": "Ảnh: Mia.vn",
+                "page": "https://mia.vn/cam-nang-du-lich/mo-hoang-cafe-phan-thiet-21360"
               },
+              {
+                "src": "https://mia.vn/media/uploads/blog-du-lich/mo-hoang-cafe-phan-thiet-khong-gian-1787584724.jpg",
+                "credit": "Ảnh: Mia.vn",
+                "page": "https://mia.vn/cam-nang-du-lich/mo-hoang-cafe-phan-thiet-21360"
+              }
+            ],
+            "ll": [
+              10.93211,
+              108.13001
+            ],
+            "label": "Mơ Hoang Cafe"
+          },
+          {
+            "name": "Bánh hỏi lòng heo Hoàng Cầm",
+            "note": "📍 41 Tuyên Quang, trung tâm Phan Thiết · 🕒 khoảng 07:00–21:00 · Ăn thêm một phần đặc sản trước khi về. (Ghim trên bản đồ là vị trí gần đúng.)",
+            "map": "Bánh hỏi Hoàng Cầm 41 Tuyên Quang Phan Thiết",
+            "images": [
               {
                 "src": "https://muineparadiseresort.com.vn/wp-content/uploads/2025/09/banh-hoi-long-heo-hoang-cam.webp",
                 "credit": "Ảnh: Mũi Né Paradise Resort",
                 "page": "https://muineparadiseresort.com.vn/banh-hoi-long-heo-phan-thiet/"
-              },
-              {
-                "src": "https://muineparadiseresort.com.vn/wp-content/uploads/2025/09/banh-hoi-long-heo-22-phan-dinh-phung.webp",
-                "credit": "Ảnh: Mũi Né Paradise Resort",
-                "page": "https://muineparadiseresort.com.vn/banh-hoi-long-heo-phan-thiet/"
               }
             ],
-            "price": "Hoàng Cầm 20.000–35.000đ/phần · 22 Phan Đình Phùng 15.000–25.000đ/phần · Huyền chưa rõ (nguồn review, cần kiểm tra lại)"
-          },
-          {
-            "name": "Gỏi cá trích / gỏi cá mai",
-            "note": "Gợi ý: • Tuấn Thảo 180 – 120 Nguyễn Đình Chiểu, Mũi Né (khoảng 08:30–23:30), sát biển, có gỏi cá trích, cá mai, cá đục • Vân Anh – 19 Huỳnh Thúc Kháng, Mũi Né (chưa rõ giờ mở cửa), có gỏi cá trích. Ảnh bên dưới là gỏi cá mai (minh hoạ), không phải cá trích.",
-            "images": [
-              {
-                "src": "https://static.vinwonders.com/production/goi-ca-mai-phan-thiet-4.jpg",
-                "label": "Gỏi cá mai (minh hoạ)",
-                "credit": "Ảnh: VinWonders",
-                "page": "https://vinwonders.com/vi/wonderpedia/news/goi-ca-mai-phan-thiet/"
-              }
+            "price": "20.000–35.000đ/phần (nguồn review)",
+            "ll": [
+              10.93024,
+              108.10796
             ],
-            "price": "Chưa có giá cụ thể trong nguồn, nên hỏi quán trước"
+            "approx": true,
+            "label": "Bánh hỏi Hoàng Cầm"
           }
-        ],
-        "amount": 630000
-      },
-      {
-        "time": "14:00",
-        "title": "Cà phê, nghỉ chân trước khi về",
-        "note": "Ngồi nghỉ chân, ngắm biển và thuyền làng chài trước khi lên đường về.",
-        "kind": "rest",
-        "choices": [
-          {
-            "name": "SOHO Coffee Mũi Né",
-            "note": "Quán cà phê ngay làng chài Mũi Né, view biển, nhiều ghế ngồi ngoài trời. Địa chỉ và giờ mở cửa chưa xác nhận được, nên kiểm tra trên Google Maps trước khi đi.",
-            "map": "SOHO Coffee Mũi Né làng chài",
-            "images": [
-              {
-                "src": "https://static.vinwonders.com/production/2025/08/quan-SOHO-Coffee-Mui-Ne.jpg",
-                "label": "Ghế ngoài trời nhìn ra biển",
-                "credit": "Ảnh: VinWonders",
-                "page": "https://vinwonders.com/vi/wonderpedia/news/quan-cafe-mui-ne/"
-              }
-            ]
-          }
-        ],
-        "amount": 385000
+        ]
       },
       {
         "time": "16:00",
@@ -989,13 +1157,13 @@ const COSTS = {
     },
     {
       "group": "Phòng & di chuyển",
-      "label": "Xăng đi và về (~50 lít × 20.000đ)",
-      "amount": 1000000
+      "label": "Xăng đi và về (~45 lít × 20.000đ)",
+      "amount": 900000
     },
     {
       "group": "Phòng & di chuyển",
       "label": "Phí cao tốc hai chiều",
-      "amount": 500000
+      "amount": 350000
     },
     {
       "group": "Tham quan",

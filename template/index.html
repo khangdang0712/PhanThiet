@@ -6,7 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Chuyến đi</title>
-<link rel="stylesheet" href="../../core/v1/styles.css?v=2">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../../core/v1/styles.css?v=8">
 </head>
 <body>
 
@@ -32,6 +33,7 @@
     <p class="itin-intro" id="itin-intro"></p>
     <nav class="day-nav" id="day-nav" role="tablist" aria-label="Chọn ngày"></nav>
     <div id="itinerary"></div>
+    <div class="trip-map-box" id="trip-map-box"></div>
   </section>
 
   <section id="tab-chiphi" role="tabpanel" aria-labelledby="tabbtn-chiphi" hidden>
@@ -69,8 +71,9 @@
   <p class="lb-hint">Vuốt ngang để đổi ảnh · chụm hai ngón để phóng to</p>
 </div>
 
-<script src="data.js?v=1"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js?v=4"></script>
 <script src="photos.js?v=1"></script>
-<script src="../../core/v1/app.js?v=2"></script>
+<script src="../../core/v1/app.js?v=14"></script>
 </body>
 </html>

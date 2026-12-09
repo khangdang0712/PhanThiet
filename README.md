@@ -20,6 +20,11 @@ tools/add_photos.py   Thêm ảnh sau chuyến đi (tự nén, xoá GPS)
    Ảnh khách sạn, quán ăn, địa điểm: **dùng link ảnh trên mạng**, không tải về repo.
 3. Thêm chuyến vào `trips.js` để hiện ở trang chủ.
 
+## Bản đồ lộ trình
+Cuối tab Lịch trình có bản đồ (Leaflet, nền Google Maps, tự chuyển sang Esri nếu Google lỗi), lọc theo ngày, ghim đánh số theo thứ tự đi.
+Chỉ cần thêm toạ độ `ll: [lat, lng]` vào khung giờ / lựa chọn trong `data.js` (xem chú thích trong `template/data.js`).
+Lấy toạ độ: mở địa điểm trên Google Maps, số trong link sau `!3d` là lat, sau `!4d` là lng.
+
 ## Sau chuyến đi
 
 - Thêm ảnh: `python3 tools/add_photos.py <chuyến> <đường-dẫn-ảnh>...`

@@ -131,6 +131,7 @@ try { const d = parseInt(localStorage.getItem(DAY_KEY), 10); if (d >= 0 && d < I
 function panelBody(o, title) {
   const imgs = o.images || [];
   return `${imgs.length ? galleryHtml(imgs, title, "itin-gal" + (imgs.some(im => im.place) ? " with-info" : "")) : ""}
+    ${o.stops ? `<ol class="stops">${o.stops.map(st => `<li><span>${esc(st.name)}</span>${st.map || st.ll ? `<a href="${pointUrl(st)}" target="_blank" rel="noopener" aria-label="Chỉ đường tới ${esc(st.name)}">📍</a>` : ""}</li>`).join("")}</ol>` : ""}
     ${o.note ? noteBlock(o.note) : ""}
     ${infoBlock(o)}
     ${o.map ? `<a class="btn-map" href="${mapsUrl(o.map)}" target="_blank" rel="noopener">📍 Chỉ đường</a>` : ""}`;
@@ -139,13 +140,14 @@ function panelBody(o, title) {
 function slotHtml(it, si) {
   const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : it.kind === "rest" ? `<span class="badge rest">Nghỉ ngơi</span>` : "";
   const isRest = it.kind === "rest" && !it.choices && !(it.images && it.images.length);
+  const sel = (typeof mapVariant !== "undefined" && mapVariant[currentDay + "-" + si]) || 0;
   const body = it.choices ? `
       ${it.note ? noteBlock(it.note) : ""}
       ${infoBlock({ amount: it.amount })}
       <div class="opt-chips" role="tablist">${it.choices.map((c, i) => `
-        <button type="button" class="opt-chip" role="tab" aria-selected="${i === 0}" data-slot="${si}" data-opt="${i}"><b>${String.fromCharCode(65 + i)}</b> ${esc(c.name)}</button>`).join("")}
+        <button type="button" class="opt-chip" role="tab" aria-selected="${i === sel}" data-slot="${si}" data-opt="${i}"><b>${String.fromCharCode(65 + i)}</b> ${esc(c.name)}</button>`).join("")}
       </div>
-      ${it.choices.map((c, i) => `<div class="opt-panel" data-slot="${si}" data-opt="${i}"${i ? " hidden" : ""}>${panelBody(c, c.name)}</div>`).join("")}`
+      ${it.choices.map((c, i) => `<div class="opt-panel" data-slot="${si}" data-opt="${i}"${i !== sel ? " hidden" : ""}>${panelBody(c, c.name)}</div>`).join("")}`
     : panelBody(it, it.title);
   return `<li class="tl${isRest ? " tl-rest" : ""}">
     <span class="tl-dot" aria-hidden="true"></span>
@@ -169,6 +171,7 @@ function renderDay(i) {
       ${next ? `<button type="button" class="next-day" data-day="${i + 1}">Xem ${esc(next.day)} · ${esc(shortDate(next.date))} →</button>` : ""}
     </article>`;
   initGalleries(box);
+  if (tripMap) setMapDay(i);
 }
 
 function renderItinerary() {
@@ -184,6 +187,195 @@ function goDay(i) {
   renderDay(i);
   const nav = document.getElementById("day-nav");
   window.scrollTo({ top: Math.max(0, nav.getBoundingClientRect().top + window.scrollY - 76), behavior: "smooth" });
+}
+
+/* ---------- Bản đồ lộ trình (Leaflet + OpenStreetMap) ----------
+   Toạ độ lấy từ trường "ll": [lat, lng] của khung giờ / lựa chọn / điểm dừng ("stops"),
+   "ll": "base" = chỗ ở (TRIP.base). Khung giờ tuỳ chọn (kind "opt") và các lựa chọn phụ
+   hiện chấm rỗng, không nằm trên đường đi. */
+const DAY_COLORS = ["#e03131", "#2f9e44", "#7048e8", "#1971c2", "#d6336c", "#e67700"];   // màu đậm, tách khỏi màu đường/biển của nền bản đồ
+const LEG_COLORS = ["#e03131", "#1971c2", "#f08c00", "#2f9e44", "#9c36b5", "#0c8599", "#d6336c", "#5c940d", "#4263eb", "#a61e4d", "#e8590c", "#364fc7"];   // màu từng chặng
+const dayColor = i => ITINERARY[i].color || DAY_COLORS[i % DAY_COLORS.length];
+const baseLL = () => (TRIP.base && TRIP.base.ll) || null;
+const resolveLL = ll => (ll === "base" ? baseLL() : ll);
+function pointUrl(p) {
+  const ll = resolveLL(p.ll);
+  if (ll && (p.approx || !p.map)) return `https://www.google.com/maps/search/?api=1&query=${ll[0]},${ll[1]}`;
+  return mapsUrl(p.map || p.name);
+}
+const mapVariant = {};            // "ngày-khung giờ" -> lựa chọn tuyến đang xem
+let tripMap = null, mapLayer = null, mapDay = -1, mapBounds = null;   // mapDay -1 = tất cả các ngày
+const variantSlot = d => d.slots.findIndex(sl => sl.choices && sl.choices.some(c => c.stops));
+
+function dayPoints(di) {
+  const d = ITINERARY[di], main = [], alts = [];
+  const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+  const push = (ll, info) => {
+    ll = resolveLL(ll);
+    if (!ll || (main.length && same(main[main.length - 1].ll, ll))) return;
+    main.push({ ...info, ll, base: same(ll, baseLL()) });
+  };
+  if (d.mapStart !== false) push("base", { name: TRIP.base && TRIP.base.name });
+  d.slots.forEach((sl, si) => {
+    const info = { time: sl.time, title: sl.title };
+    if (sl.ll) {
+      const p = { ...info, name: sl.title, label: sl.label, approx: sl.approx, map: sl.map };
+      if (sl.kind === "opt") alts.push({ ...p, ll: resolveLL(sl.ll), opt: true });
+      else push(sl.ll, p);
+    }
+    if (!sl.choices) return;
+    if (sl.choices.some(c => c.stops)) {
+      const c = sl.choices[mapVariant[di + "-" + si] || 0];
+      (c.stops || []).forEach(st => push(st.ll, { ...info, name: st.name, label: st.label, approx: st.approx, map: st.map }));
+    } else {
+      sl.choices.filter(c => c.ll).forEach((c, k) => {
+        const p = { ...info, name: c.name, label: c.label, approx: c.approx, map: c.map };
+        if (k === 0) push(c.ll, p); else alts.push({ ...p, ll: resolveLL(c.ll), ref: main[main.length - 1] });
+      });
+    }
+  });
+  if (d.mapEnd) push("base", { name: TRIP.base && TRIP.base.name });
+  let n = 0;
+  main.forEach(p => { if (!p.base) p.num = ++n; });
+  alts.forEach(a => { a.num = a.ref && a.ref.num ? a.ref.num : "+"; });
+  return { main, alts };
+}
+
+function mapIcon(text, cls, color) {
+  return L.divIcon({ className: "mk-wrap", html: `<span class="mk ${cls}" style="--c:${color}">${text}</span>`,
+    iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] });
+}
+function mapPopup(p, di) {
+  const sub = [ITINERARY[di].day, p.time, p.title && p.title !== p.name ? p.title : ""].filter(Boolean).map(esc).join(" · ");
+  return `<div class="mp"><b>${p.num && p.num !== "+" ? p.num + ". " : ""}${esc(p.name)}</b>
+    <small>${sub}${p.opt ? " · tuỳ chọn" : p.ref ? " · lựa chọn khác" : ""}</small>
+    ${p.approx ? `<small>≈ vị trí gần đúng</small>` : ""}
+    <a href="${pointUrl(p)}" target="_blank" rel="noopener">📍 Mở Google Maps</a></div>`;
+}
+
+function drawMap() {
+  mapLayer.clearLayers();
+  const days = mapDay < 0 ? ITINERARY.map((_, i) => i) : [mapDay];
+  const pts = [];
+  days.forEach(di => {
+    const { main, alts } = dayPoints(di), color = dayColor(di);
+    for (let k = 1; k < main.length; k++) {            // mỗi chặng một màu riêng, viền trắng cho nổi trên nền
+      const seg = [main[k - 1].ll, main[k].ll], c = LEG_COLORS[(k - 1) % LEG_COLORS.length];
+      L.polyline(seg, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(mapLayer);
+      L.polyline(seg, { color: c, weight: 4, opacity: 1, interactive: false }).addTo(mapLayer);
+      const a = tripMap.project(seg[0], 12), b = tripMap.project(seg[1], 12);   // mũi tên chỉ hướng giữa chặng
+      if (a.distanceTo(b) < 30) continue;
+      const deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      L.marker(tripMap.unproject(a.add(b).divideBy(2), 12), { interactive: false, keyboard: false, icon: L.divIcon({ className: "mk-wrap",
+        html: `<span class="mk-arrow" style="--c:${c};transform:rotate(${deg}deg)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mapLayer);
+    }
+    main.forEach(p => { if (p.base) return; addLabel(L.marker(p.ll, { icon: mapIcon(p.num, "", color), zIndexOffset: 100 }).bindPopup(mapPopup(p, di)).addTo(mapLayer), p, ""); pts.push(p.ll); });
+    alts.forEach(p => { addLabel(L.marker(p.ll, { icon: mapIcon(p.num, "alt", color) }).bindPopup(mapPopup(p, di)).addTo(mapLayer), p, " alt"); pts.push(p.ll); });
+  });
+  if (baseLL()) {
+    const bm = L.marker(baseLL(), { icon: mapIcon("🏨", "base", "#1d2a33"), zIndexOffset: 200 })
+      .bindPopup(`<div class="mp"><b>${esc(TRIP.base.name || "Chỗ ở")}</b><small>Chỗ ở</small><a href="${mapsUrl(TRIP.base.name || "")}" target="_blank" rel="noopener">📍 Mở Google Maps</a></div>`).addTo(mapLayer);
+    addLabel(bm, { label: TRIP.base.name || "Chỗ ở" }, " base");
+    pts.push(baseLL());
+  }
+  mapBounds = pts.length ? L.latLngBounds(pts) : null;
+  fitMap();
+  setTimeout(declutterLabels, 0);
+}
+
+/* Tên địa điểm hiện cạnh ghim. Nhãn nào đè lên nhãn đã hiện thì tạm ẩn — phóng to bản đồ là hiện ra. */
+const labelText = p => (p.label || p.name || "").replace(/\s*\(.*?\)\s*$/, "");
+function addLabel(marker, p, cls) {
+  const t = labelText(p);
+  if (t) marker.bindTooltip(esc(t), { permanent: true, direction: "right", offset: [12, 0], className: "mk-label" + cls, interactive: false });
+}
+function declutterLabels() {
+  const box = document.getElementById("trip-map");
+  if (!box) return;
+  const area = box.getBoundingClientRect(), placed = [];
+  const hit = (r, k) => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom + 1 && r.bottom > k.top - 1;
+  const icons = [...box.querySelectorAll(".leaflet-marker-icon .mk")];
+  // ưu tiên: chỗ ở → ghim chính → lựa chọn phụ; mỗi nhãn thử phải / trái / trên / dưới
+  const labels = [...box.querySelectorAll(".mk-label")].sort((x, y) => rank(x) - rank(y));
+  labels.forEach(el => {
+    el.style.visibility = ""; el.style.margin = "0";
+    const r0 = el.getBoundingClientRect(), w = r0.width, h = r0.height;
+    const own = icons.find(i => { const r = i.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 + 12 - r0.left) < 6 && Math.abs((r.top + r.bottom) / 2 - (r0.top + r0.bottom) / 2) < 6; });   // ghim của chính nhãn này
+    const others = icons.filter(i => i !== own).map(i => i.getBoundingClientRect());
+    const tries = [[0, 0], [-(w + 26), 0], [-(w / 2 + 12), -(h / 2 + 16)], [-(w / 2 + 12), h / 2 + 16]];
+    const fits = avoidIcons => ([dx, dy]) => {
+      const r = { left: r0.left + dx, right: r0.right + dx, top: r0.top + dy, bottom: r0.bottom + dy };
+      return r.left >= area.left && r.right <= area.right && r.top >= area.top && r.bottom <= area.bottom
+        && (rank(el) === 0 || !placed.some(k => hit(r, k))) && !(avoidIcons && others.some(k => hit(r, k)));
+    };
+    // lần 1 tránh cả nhãn lẫn ghim khác; không được thì chỉ cần tránh nhãn (nhãn chỗ ở luôn hiện)
+    const ok = tries.find(fits(true)) || tries.find(fits(false));
+    if (!ok) { el.style.visibility = "hidden"; return; }
+    el.style.margin = `${ok[1]}px 0 0 ${ok[0]}px`;
+    placed.push({ left: r0.left + ok[0], right: r0.right + ok[0], top: r0.top + ok[1], bottom: r0.bottom + ok[1] });
+  });
+}
+const rank = el => (el.classList.contains("base") ? 0 : el.classList.contains("alt") ? 2 : 1);
+function fitMap() { if (tripMap && mapBounds) tripMap.fitBounds(mapBounds, { padding: [28, 28], maxZoom: 15 }); }
+
+function renderMapControls() {
+  document.getElementById("map-filter").innerHTML = [`<button type="button" class="map-btn" data-mapday="-1" aria-selected="${mapDay < 0}">Tất cả</button>`]
+    .concat(ITINERARY.map((d, i) => `<button type="button" class="map-btn" data-mapday="${i}" aria-selected="${mapDay === i}"><i style="--c:${dayColor(i)}"></i>${esc(d.day)}</button>`)).join("");
+  const box = document.getElementById("map-variants");
+  const si = mapDay >= 0 ? variantSlot(ITINERARY[mapDay]) : -1;
+  box.hidden = si < 0;
+  if (si < 0) { box.innerHTML = ""; return; }
+  const sl = ITINERARY[mapDay].slots[si], cur = mapVariant[mapDay + "-" + si] || 0;
+  box.innerHTML = `<span>${esc(sl.time)} · xem tuyến:</span>` + sl.choices.map((c, k) =>
+    `<button type="button" class="opt-chip map-var" data-slot="${si}" data-opt="${k}" aria-selected="${k === cur}"><b>${String.fromCharCode(65 + k)}</b> ${esc(c.name.replace(/^Tuyến [A-Z] · /, ""))}</button>`).join("");
+}
+function setMapDay(i) { mapDay = i; renderMapControls(); drawMap(); }
+function setMapVariant(si, k) {
+  if (mapDay < 0) return;
+  mapVariant[mapDay + "-" + si] = k;
+  renderMapControls(); drawMap();
+}
+
+/* Nền bản đồ: Google Maps (tiếng Việt); nếu tải lỗi liên tiếp thì tự chuyển sang Esri. */
+const MAP_TILES = [
+  { url: "https://{s}.google.com/vt/lyrs=m&hl=vi&x={x}&y={y}&z={z}",
+    options: { maxZoom: 20, subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "Bản đồ &copy; Google" } },
+  { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    options: { maxZoom: 19, attribution: 'Bản đồ &copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' } }
+];
+function mapTileLayer(L) {
+  let idx = 0, fails = 0;
+  const layer = L.tileLayer(MAP_TILES[0].url, { ...MAP_TILES[0].options });
+  layer.on("tileload", () => { fails = 0; });
+  layer.on("tileerror", () => {
+    if (++fails < 2 || idx >= MAP_TILES.length - 1) return;
+    const next = MAP_TILES[++idx];
+    fails = 0;
+    Object.assign(layer.options, next.options);
+    if (tripMap && tripMap.attributionControl) { tripMap.attributionControl.removeAttribution(MAP_TILES[idx - 1].options.attribution); tripMap.attributionControl.addAttribution(next.options.attribution); }
+    layer.setUrl(next.url);
+  });
+  return layer;
+}
+
+function initMap() {
+  const box = document.getElementById("trip-map-box");
+  if (!box) return;
+  const hasPoints = ITINERARY.some((_, i) => { const { main, alts } = dayPoints(i); return main.some(p => !p.base) || alts.length; });
+  if (typeof L === "undefined" || !hasPoints) { box.hidden = true; return; }
+  box.innerHTML = `<h3 class="map-h">🗺 Bản đồ lộ trình</h3>
+    <div class="map-filter" id="map-filter" role="tablist" aria-label="Lọc theo ngày"></div>
+    <div class="map-variants" id="map-variants" hidden></div>
+    <div class="trip-map" id="trip-map"></div>
+    <p class="map-hint">Số trên ghim là thứ tự đi trong ngày. Mỗi chặng một màu, mũi tên chỉ hướng đi. Chấm rỗng là lựa chọn khác cùng khung giờ hoặc mục tuỳ chọn. Đường nối là đường thẳng giữa các điểm, không phải đường xe chạy. Kéo để di chuyển, ${L.Browser.mobile ? "chụm/mở 2 ngón" : "cuộn chuột"} để phóng to, thu nhỏ.</p>`;
+  const nav = document.getElementById("day-nav");   // nút nhảy thẳng xuống bản đồ, đặt ngay dưới thanh chọn ngày
+  if (nav && !document.querySelector(".jump-map")) nav.insertAdjacentHTML("afterend", `<button type="button" class="jump-map">🗺 Xem bản đồ lộ trình ↓</button>`);
+  tripMap = L.map("trip-map", { zoomSnap: 0.5, wheelPxPerZoomLevel: 90 });   // kéo, cuộn chuột, chụm 2 ngón như Google Maps
+  mapTileLayer(L).addTo(tripMap);
+  mapLayer = L.layerGroup().addTo(tripMap);
+  tripMap.on("zoomend moveend", declutterLabels);
+  tripMap.setView(baseLL() || [0, 0], 12);
+  setMapDay(currentDay);
 }
 
 /* ---------- Chi phí (tự tính từ lịch trình) ---------- */
@@ -375,6 +567,7 @@ function showTab(name, push) {
     document.getElementById(id).hidden = key !== name;
     document.getElementById("tabbtn-" + key).setAttribute("aria-selected", key === name);
   });
+  if (name === "lichtrinh" && tripMap) setTimeout(() => { tripMap.invalidateSize(); fitMap(); }, 0);
   if (push) { try { history.replaceState(null, "", name === "lichtrinh" ? location.pathname + location.search : "#" + name); } catch (e) {} }
 }
 const placeIds = new Set(PLACES.map(p => p.id));
@@ -387,11 +580,30 @@ document.addEventListener("click", e => {
   if (tab) { showTab(tab.id.replace("tabbtn-", ""), true); window.scrollTo({ top: 0 }); return; }
   const dayBtn = t.closest(".day-btn, .next-day");
   if (dayBtn) { goDay(parseInt(dayBtn.dataset.day, 10)); return; }
+  if (t.closest(".jump-map")) {
+    const box = document.getElementById("trip-map-box");
+    window.scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + window.scrollY - 64), behavior: "smooth" });
+    return;
+  }
+  const mb = t.closest(".map-btn");
+  if (mb) { setMapDay(parseInt(mb.dataset.mapday, 10)); return; }
+  const mv = t.closest(".map-var");
+  if (mv) {
+    const si = parseInt(mv.dataset.slot, 10), k = parseInt(mv.dataset.opt, 10);
+    if (mapDay === currentDay) {   // đồng bộ với lựa chọn trong lịch trình phía trên
+      document.querySelectorAll(`#itinerary .opt-chip[data-slot="${si}"]`).forEach(b => b.setAttribute("aria-selected", b.dataset.opt === String(k)));
+      document.querySelectorAll(`#itinerary .opt-panel[data-slot="${si}"]`).forEach(p => { p.hidden = p.dataset.opt !== String(k); });
+    }
+    setMapVariant(si, k);
+    return;
+  }
   const chip = t.closest(".opt-chip");
   if (chip) {
     const { slot, opt } = chip.dataset;
     document.querySelectorAll(`.opt-chip[data-slot="${slot}"]`).forEach(b => b.setAttribute("aria-selected", b === chip));
     document.querySelectorAll(`.opt-panel[data-slot="${slot}"]`).forEach(p => { p.hidden = p.dataset.opt !== opt; });
+    const sl = ITINERARY[currentDay].slots[slot];
+    if (tripMap && sl && sl.choices.some(c => c.stops)) { if (mapDay !== currentDay) mapDay = currentDay; setMapVariant(parseInt(slot, 10), parseInt(opt, 10)); }
     return;
   }
   const gs = t.closest(".gs-btn");
@@ -439,6 +651,7 @@ toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smoot
 renderHeader();
 renderFooter();
 renderItinerary();
+initMap();
 renderCosts();
 renderRooms();
 renderPhotos();
