@@ -171,73 +171,169 @@ function renderFooter() {
     " · Giá lấy từ Booking.com, Trip.com và báo giá trực tiếp — có thể thay đổi theo thời điểm đặt.";
 }
 
+// ---------- Lịch trình (thiết kế cho điện thoại: xem từng ngày) ----------
+const DAY_SHORT = { "Thứ Hai": "T2", "Thứ Ba": "T3", "Thứ Tư": "T4", "Thứ Năm": "T5", "Thứ Sáu": "T6", "Thứ Bảy": "T7", "Chủ Nhật": "CN" };
+const shortDate = s => { for (const [k, v] of Object.entries(DAY_SHORT)) if (s.startsWith(k)) return v + s.slice(k.length); return s; };
+const mapsUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q + " Phan Thiết")}`;
+let currentDay = 0;
+try { const d = parseInt(localStorage.getItem("pt-day"), 10); if (d >= 0 && d < ITINERARY.length) currentDay = d; } catch (e) {}
+
+function itinPhotos(imgs, alt) {
+  if (!imgs || !imgs.length) return "";
+  const figs = imgs.map((im, i) => `
+    <figure>
+      <div class="ph">
+        <img src="${esc(im.src)}" alt="${esc(im.label || alt + " — ảnh " + (i + 1))}" loading="lazy" referrerpolicy="no-referrer" data-zoom="${i}">
+        ${im.label ? `<figcaption>${esc(im.label)}</figcaption>` : ""}
+        ${im.credit ? `<span class="credit">${im.page ? `<a href="${esc(im.page)}" target="_blank" rel="noopener">${esc(im.credit)}</a>` : esc(im.credit)}</span>` : ""}
+        <span class="zoom-hint" aria-hidden="true">⤢</span>
+      </div>
+      ${im.place ? `<div class="place">
+        <p class="place-name">🍴 ${esc(im.place.name)}</p>
+        <p class="place-line">📍 ${esc(im.place.addr)}${im.place.hours ? ` · 🕒 ${esc(im.place.hours)}` : ""}</p>
+        ${im.place.price ? `<p class="place-line">💰 ${esc(im.place.price)}</p>` : ""}
+        ${im.place.note ? noteBlock(im.place.note) : ""}
+        <a class="btn-map" href="${mapsUrl(im.place.name + " " + im.place.addr)}" target="_blank" rel="noopener">📍 Chỉ đường</a>
+      </div>` : ""}
+    </figure>`).join("");
+  return `<div class="gallery-wrap itin-gal${imgs.some(im => im.place) ? " with-info" : ""}" data-title="${esc(alt)}">
+    <div class="gallery">${figs}</div>
+    <button class="gal-btn prev" aria-label="Ảnh trước">‹</button>
+    <button class="gal-btn next" aria-label="Ảnh sau">›</button>
+    <span class="gal-count">1 / ${imgs.length}</span>
+  </div>`;
+}
+
+// Ghi chú dài được gập lại, bấm "Xem thêm" để mở
+function noteBlock(text) {
+  const long = text.length > 110;
+  return `<div class="note${long ? " clamp" : ""}"><p>${esc(text)}</p>${long ? `<button class="more" type="button">Xem thêm</button>` : ""}</div>`;
+}
+
+function infoBlock(o) {
+  const rows = [];
+  if (o.price) rows.push(`<p class="info">💰 Giá tham khảo: ${esc(o.price)}</p>`);
+  if (o.amount) rows.push(`<p class="info">💰 Ước tính cả nhóm 7 người: ${fmtVnd(o.amount)}</p>`);
+  if (o.cost) rows.push(`<p class="info info-warn">💰 ${esc(o.cost)}</p>`);
+  return rows.join("");
+}
+
+function panelBody(o, title) {
+  return `${itinPhotos(o.images, title)}
+    ${o.note ? noteBlock(o.note) : ""}
+    ${infoBlock(o)}
+    ${o.map ? `<a class="btn-map" href="${mapsUrl(o.map)}" target="_blank" rel="noopener">📍 Chỉ đường</a>` : ""}`;
+}
+
+function slotHtml(it, si) {
+  const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : it.kind === "rest" ? `<span class="badge rest">Nghỉ ngơi</span>` : "";
+  const isRest = it.kind === "rest" && !it.choices && !(it.images && it.images.length);
+  let body;
+  if (it.choices) {
+    body = `
+      ${it.note ? noteBlock(it.note) : ""}
+      ${infoBlock({ amount: it.amount })}
+      <div class="opt-chips" role="tablist">${it.choices.map((c, i) => `
+        <button type="button" class="opt-chip" role="tab" aria-selected="${i === 0}" data-slot="${si}" data-opt="${i}"><b>${String.fromCharCode(65 + i)}</b> ${esc(c.name)}</button>`).join("")}
+      </div>
+      ${it.choices.map((c, i) => `
+        <div class="opt-panel" data-slot="${si}" data-opt="${i}"${i ? " hidden" : ""}>${panelBody(c, c.name)}</div>`).join("")}`;
+  } else {
+    body = panelBody(it, it.title);
+  }
+  return `<li class="tl${isRest ? " tl-rest" : ""}">
+    <span class="tl-dot" aria-hidden="true"></span>
+    <div class="tl-body">
+      <div class="tl-head"><span class="tl-time">${esc(it.time)}</span><h4 class="tl-title">${esc(it.title)}</h4></div>
+      ${tag ? `<div class="tl-tags">${tag}</div>` : ""}
+      ${body}
+    </div>
+  </li>`;
+}
+
+function renderDay(i) {
+  currentDay = i;
+  try { localStorage.setItem("pt-day", String(i)); } catch (e) {}
+  document.querySelectorAll(".day-btn").forEach((b, k) => b.setAttribute("aria-selected", k === i));
+  const d = ITINERARY[i];
+  const next = ITINERARY[i + 1];
+  const box = document.getElementById("itinerary");
+  box.innerHTML = `
+    <article class="day-view">
+      ${d.theme ? `<p class="day-theme">${esc(d.theme)}</p>` : ""}
+      <ol class="tl-list">${d.slots.map(slotHtml).join("")}</ol>
+      ${next ? `<button type="button" class="next-day" data-day="${i + 1}">Xem ${esc(next.day)} · ${esc(shortDate(next.date))} →</button>` : ""}
+    </article>`;
+  initGalleries(box);
+}
+
 function renderItinerary() {
   document.getElementById("itin-intro").textContent = ITINERARY_INTRO;
-  const tag = k => k === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : k === "rest" ? `<span class="badge rest">Nghỉ ngơi</span>` : "";
-  const mapLink = q => `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q + " Phan Thiết")}" target="_blank" rel="noopener">📍 Chỉ đường</a>`;
-  const imgSrc = u => u;
-  const priceLine = o => {
-    let t = "";
-    if (o.price) t += `<p class="t-price">💰 Giá tham khảo: ${esc(o.price)}</p>`;
-    if (o.amount) t += `<p class="t-price">💰 Ước tính cả nhóm 7 người: ${fmtVnd(o.amount)}</p>`;
-    return t;
-  };
-  const meta = o => priceLine(o) + (o.cost ? `<p class="t-cost">💰 ${esc(o.cost)}</p>` : "") + ((o.kind || o.map) ? `<div class="t-meta">${tag(o.kind)}${o.map ? mapLink(o.map) : ""}</div>` : "");
-  const photos = (imgs, alt) => {
-    if (!imgs || !imgs.length) return "";
-    const figs = imgs.map((im, i) => `
-      <figure>
-        <div class="ph">
-          <img src="${esc(imgSrc(im.src))}" alt="${esc(im.label || alt + " — ảnh " + (i + 1))}" loading="lazy" referrerpolicy="no-referrer">
-          ${im.label ? `<figcaption>${esc(im.label)}</figcaption>` : ""}
-          ${im.credit ? `<span class="credit">${im.page ? `<a href="${esc(im.page)}" target="_blank" rel="noopener">${esc(im.credit)}</a>` : esc(im.credit)}</span>` : ""}
-        </div>
-        ${im.place ? `<div class="place">
-          <p class="place-name">🍴 ${esc(im.place.name)}</p>
-          <p class="place-line">📍 ${esc(im.place.addr)}${im.place.hours ? ` · 🕒 ${esc(im.place.hours)}` : ""}</p>
-          ${im.place.note ? `<p class="place-line">${esc(im.place.note)}</p>` : ""}
-          ${im.place.price ? `<p class="place-line">💰 Giá tham khảo: ${esc(im.place.price)}</p>` : ""}
-          ${mapLink(im.place.name + " " + im.place.addr)}
-        </div>` : ""}
-      </figure>`).join("");
-    const withInfo = imgs.some(im => im.place);
-    return `<div class="gallery-wrap itin-gal${withInfo ? " with-info" : ""}">
-      <div class="gallery">${figs}</div>
-      <button class="gal-btn prev" aria-label="Ảnh trước">‹</button>
-      <button class="gal-btn next" aria-label="Ảnh sau">›</button>
-      <span class="gal-count">1 / ${imgs.length}</span>
-    </div>`;
-  };
-  const choice = (c, i) => `
-    <div class="choice">
-      ${photos(c.images, c.name)}
-      <div class="choice-body">
-        <p class="choice-name"><span class="choice-no">${String.fromCharCode(65 + i)}</span>${esc(c.name)}</p>
-        ${c.note ? `<p class="t-note">${esc(c.note)}</p>` : ""}
-        ${meta(c)}
-      </div>
-    </div>`;
-  const slot = it => `
-    <li>
-      <span class="t-time">${esc(it.time)}</span>
-      <div class="t-body">
-        <p class="t-title">${esc(it.title)}</p>
-        ${it.choices ? `
-          <p class="choice-hint">Chọn 1 trong ${it.choices.length} lựa chọn${it.choices.length > 1 ? " · vuốt ngang để xem" : ""}</p>
-          <div class="choices">${it.choices.map(choice).join("")}</div>` : `
-          ${it.note ? `<p class="t-note">${esc(it.note)}</p>` : ""}
-          ${meta(it)}
-          ${photos(it.images, it.title)}`}
-      </div>
-    </li>`;
-  document.getElementById("itinerary").innerHTML = ITINERARY.map(d => `
-    <article class="day">
-      <div class="day-head"><h3>${esc(d.day)}</h3><span class="day-date">${esc(d.date)}</span></div>
-      ${d.theme ? `<p class="day-theme">${esc(d.theme)}</p>` : ""}
-      <ol class="timeline">${d.slots.map(slot).join("")}</ol>
-    </article>`).join("");
-  initGalleries(document.getElementById("itinerary"));
+  document.getElementById("day-nav").innerHTML = ITINERARY.map((d, i) => `
+    <button type="button" class="day-btn" role="tab" aria-selected="${i === currentDay}" data-day="${i}">
+      <span>${esc(d.day)}</span><small>${esc(shortDate(d.date))}</small>
+    </button>`).join("");
+  renderDay(currentDay);
 }
+
+function goDay(i) {
+  renderDay(i);
+  const nav = document.getElementById("day-nav");
+  const top = nav.getBoundingClientRect().top + window.scrollY - 76;
+  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+
+document.addEventListener("click", e => {
+  const dayBtn = e.target.closest(".day-btn, .next-day");
+  if (dayBtn) { goDay(parseInt(dayBtn.dataset.day, 10)); return; }
+  const chip = e.target.closest(".opt-chip");
+  if (chip) {
+    const { slot, opt } = chip.dataset;
+    document.querySelectorAll(`.opt-chip[data-slot="${slot}"]`).forEach(b => b.setAttribute("aria-selected", b === chip));
+    document.querySelectorAll(`.opt-panel[data-slot="${slot}"]`).forEach(p => { p.hidden = p.dataset.opt !== opt; });
+    return;
+  }
+  const more = e.target.closest(".more");
+  if (more) {
+    const note = more.closest(".note");
+    const open = note.classList.toggle("open");
+    more.textContent = open ? "Thu gọn" : "Xem thêm";
+    return;
+  }
+  const img = e.target.closest("#itinerary img[data-zoom]");
+  if (img) {
+    const wrap = img.closest(".gallery-wrap");
+    const list = [...wrap.querySelectorAll("img[data-zoom]")].map(x => ({ src: x.currentSrc || x.src, alt: x.alt }));
+    openLightbox(list, parseInt(img.dataset.zoom, 10), wrap.dataset.title);
+  }
+});
+
+// ---------- Xem ảnh toàn màn hình ----------
+function openLightbox(list, start, title) {
+  const lb = document.getElementById("lightbox");
+  lb.querySelector(".lb-title").textContent = title || "";
+  const track = lb.querySelector(".lb-track");
+  const thumbs = lb.querySelector(".lb-thumbs");
+  track.innerHTML = list.map(p => `<div class="lb-slide"><img src="${esc(p.src)}" alt="${esc(p.alt)}"></div>`).join("");
+  thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"><img src="${esc(p.src)}" alt=""></button>`).join("") : "";
+  const count = lb.querySelector(".lb-count");
+  const sync = () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    count.textContent = `${i + 1} / ${list.length}`;
+    thumbs.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
+  };
+  track.onscroll = () => requestAnimationFrame(sync);
+  thumbs.onclick = e => { const b = e.target.closest("button"); if (b) track.scrollTo({ left: track.clientWidth * b.dataset.i, behavior: "smooth" }); };
+  lb.hidden = false;
+  document.body.style.overflow = "hidden";
+  requestAnimationFrame(() => { track.scrollLeft = track.clientWidth * start; sync(); });
+}
+function closeLightbox() {
+  document.getElementById("lightbox").hidden = true;
+  document.body.style.overflow = "";
+}
+document.querySelector("#lightbox .lb-close").addEventListener("click", closeLightbox);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
 // Tabs: Lịch trình là mặc định; mở thẳng tab Phòng bằng link #phong
 const TABS = { lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong" };

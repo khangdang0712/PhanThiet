@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chuyến đi Phan Thiết</title>
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -27,6 +27,7 @@
   <section id="tab-lichtrinh" role="tabpanel" aria-labelledby="tabbtn-lichtrinh">
     <h2>Lịch trình 3 ngày 2 đêm (Lộ trình tham khảo chưa chốt)</h2>
     <p class="itin-intro" id="itin-intro"></p>
+    <nav class="day-nav" id="day-nav" role="tablist" aria-label="Chọn ngày"></nav>
     <div id="itinerary"></div>
   </section>
 
@@ -65,7 +66,14 @@
 
 <button class="to-top" id="to-top" aria-label="Về đầu trang">↑</button>
 
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh">
+  <div class="lb-bar"><span class="lb-title"></span><span class="lb-count"></span><button type="button" class="lb-close" aria-label="Đóng">✕</button></div>
+  <div class="lb-track"></div>
+  <div class="lb-thumbs"></div>
+  <p class="lb-hint">Vuốt ngang để đổi ảnh · chụm hai ngón để phóng to</p>
+</div>
+
 <script src="data.js?v=7"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
