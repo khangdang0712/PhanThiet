@@ -606,3 +606,8 @@
 .st-ongoing { background: var(--warn-soft); color: var(--warn); }
 .st-done { background: var(--ok-soft); color: var(--ok); }
 .home-section h2 { margin-top: 24px; }
+.empty-photos { text-align: center; padding: 32px 16px; border: 1px dashed var(--line); border-radius: 16px; background: var(--surface); }
+.empty-photos p { margin: 0; }
+.ep-icon { font-size: 36px; }
+.ep-title { margin-top: 6px !important; font-size: 16px; font-weight: 700; }
+.ep-text { margin-top: 4px !important; font-size: 14px; color: var(--muted); }

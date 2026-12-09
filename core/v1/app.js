@@ -328,9 +328,15 @@ function renderRooms() {
 
 /* ---------- Ảnh sau chuyến đi ---------- */
 function renderPhotos() {
-  const has = PHOTO_LIST.length > 0 || TRIP.albumUrl;
-  document.getElementById("tabbtn-anh").hidden = !has;
-  if (!has) return;
+  document.getElementById("tabbtn-anh").hidden = false;
+  if (!PHOTO_LIST.length && !TRIP.albumUrl) {
+    document.getElementById("photos").innerHTML = `<div class="empty-photos">
+      <p class="ep-icon" aria-hidden="true">📸</p>
+      <p class="ep-title">Chưa có ảnh</p>
+      <p class="ep-text">Ảnh sẽ được cập nhật sau chuyến đi.</p>
+    </div>`;
+    return;
+  }
   document.getElementById("photos").innerHTML = `
     ${PHOTO_LIST.length ? `<div class="photo-grid">${PHOTO_LIST.map((p, i) => `
       <button type="button" class="pg-item" data-photo="${i}" aria-label="${esc(p.caption || "Ảnh " + (i + 1))}">
