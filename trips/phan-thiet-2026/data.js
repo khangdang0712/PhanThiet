@@ -1,7 +1,9 @@
+/// <reference path="../../core/v1/types.d.ts" />
 // ============================================================
 // DỮ LIỆU CHUYẾN ĐI — chỉ cần sửa file này (xem template/data.js để biết ý nghĩa từng trường)
 // ============================================================
 
+/** @type {Trip} */
 const TRIP = {
   "slug": "phan-thiet-2026",
   "title": "Phan Thiết",
@@ -14,7 +16,7 @@ const TRIP = {
   "budget": 4000000,
   "checkIn": "Thứ Sáu 18/12",
   "checkOut": "Chủ Nhật 20/12",
-  "itineraryTitle": "Lịch trình 3 ngày 2 đêm (Lộ trình tham khảo chưa chốt)",
+  "itineraryTitle": "Lịch trình 3 ngày 2 đêm",
   "chosen": "hiephoa",
   "updated": "09/12/2026",
   "author": "",
@@ -23,6 +25,7 @@ const TRIP = {
   "base": { "name": "Hiệp Hòa Resort", "map": "Resort Hiệp Hoà 80 Nguyễn Đình Chiểu Mũi Né", "ll": [10.95131, 108.21085] }
 };
 
+/** @type {Place[]} */
 const PLACES = [
   {
     "id": "viva",
@@ -451,8 +454,10 @@ const PLACES = [
   }
 ];
 
-const ITINERARY_INTRO = "Ở Hiệp Hòa Resort (80 Nguyễn Đình Chiểu, Mũi Né). Đi ô tô riêng từ TP.HCM, tự lái đi chơi. Lịch thoáng, xen kẽ đi chơi và nghỉ ngơi — các mục “Tuỳ chọn” ai thích thì đi.";
+/** @type {string} */
+const ITINERARY_INTRO = "Ở Hiệp Hòa Resort (80 Nguyễn Đình Chiểu, Mũi Né). Đi ô tô từ TP.HCM. Lịch thoáng, xen kẽ đi chơi và nghỉ ngơi";
 
+/** @type {Day[]} */
 const ITINERARY = [
   {
     "day": "Ngày 1",
@@ -1146,6 +1151,7 @@ const ITINERARY = [
   }
 ];
 
+/** @type {Costs} */
 const COSTS = {
   "intro": "Ước tính cho 7 người, 2 đêm. Giá xăng 20.000đ/lít, jeep 1 xe. Các khoản ăn uống lấy từ lịch trình. Chưa kiểm tra giá hiện tại, nên xem lại trước khi chốt.",
   "reserve": 0.1,

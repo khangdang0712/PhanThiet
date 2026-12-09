@@ -66,8 +66,9 @@ def main():
         save(img, thumbs / name, THUMB)
         photos.append({"src": src, "thumb": thumb, "caption": ""})
         added += 1
-    js.write_text("// Ảnh sau chuyến đi — tạo bằng tools/add_photos.py, có thể sửa caption bằng tay\n"
-                  "const PHOTOS = " + json.dumps(photos, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8")
+    js.write_text('/// <reference path="../../core/v1/types.d.ts" />\n'
+                  "// Ảnh sau chuyến đi — tạo bằng tools/add_photos.py, có thể sửa caption bằng tay\n"
+                  "/** @type {TripPhoto[]} */\nconst PHOTOS = " + json.dumps(photos, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8")
     size = sum(p.stat().st_size for p in out.rglob("*.jpg")) / 1e6
     print(f"Đã thêm {added} ảnh. Tổng {len(photos)} ảnh, thư mục photos/ nặng {size:.1f} MB.")
 

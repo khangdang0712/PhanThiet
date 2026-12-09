@@ -1,5 +1,7 @@
+/// <reference path="../../core/v1/types.d.ts" />
 // Tự sinh bởi tools/build_routes.py — đường xe chạy thật cho từng chặng (dữ liệu OSRM / OpenStreetMap).
 // Không sửa tay; sửa lịch trình xong thì chạy lại: python3 tools/build_routes.py phan-thiet-2026
+/** @type {Routes} */
 const ROUTES = {
 "10.92850,108.10050|10.92578,108.09654": {
 "km": 0.8,

@@ -1,9 +1,11 @@
+/// <reference path="../../core/v1/types.d.ts" />
 // ============================================================
 // DỮ LIỆU CHUYẾN ĐI — mẫu để tạo chuyến mới.
 // Copy cả thư mục template/ thành trips/<ten-chuyen-nam>/ rồi sửa file này.
 // Ảnh: dùng link ảnh trên mạng (Booking, Foody, Wikimedia...) để repo nhẹ.
 // ============================================================
 
+/** @type {Trip} */
 const TRIP = {
   slug: "ten-chuyen-2027",          // trùng tên thư mục trong trips/
   title: "Tên địa điểm",
@@ -27,6 +29,7 @@ const TRIP = {
 
 // Chỗ ở. amenities chọn trong: beachfront, not-beachfront, private-beach, sea-view, mountain-view,
 // pool, no-pool, breakfast, no-breakfast, kitchen, bbq, parking, wifi, fireplace, karaoke, whole-house, airport-shuttle
+/** @type {Place[]} */
 const PLACES = [
   {
     id: "vi-du-resort",
@@ -57,6 +60,7 @@ const PLACES = [
   }
 ];
 
+/** @type {string} */
 const ITINERARY_INTRO = "Giới thiệu ngắn về lịch trình.";
 
 // Mỗi ngày gồm các khung giờ (slots). Một khung giờ:
@@ -68,6 +72,7 @@ const ITINERARY_INTRO = "Giới thiệu ngắn về lịch trình.";
 //   approx: true = ghim gần đúng. Lựa chọn đầu tiên nằm trên đường đi, các lựa chọn sau là chấm rỗng.
 //   Lựa chọn là cả một tuyến nhiều điểm: stops: [{ name, ll, map }] — bản đồ có nút A/B/C để xem từng tuyến.
 //   Ngày kết thúc ở chỗ ở: mapEnd: true. Ngày không bắt đầu từ chỗ ở: mapStart: false.
+/** @type {Day[]} */
 const ITINERARY = [
   {
     day: "Ngày 1",
@@ -86,6 +91,7 @@ const ITINERARY = [
 ];
 
 // Chi phí cố định (phòng, xăng, vé...). Các khoản theo lịch trình lấy từ "amount" ở trên.
+/** @type {Costs} */
 const COSTS = {
   intro: "Ước tính cho 6 người, 2 đêm.",
   reserve: 0.1,                      // dự phòng 10%

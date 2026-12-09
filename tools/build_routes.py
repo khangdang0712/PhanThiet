@@ -55,7 +55,8 @@ for a, b in sorted(legs):
     time.sleep(1)
 
 with open(out_js, "w", encoding="utf-8") as f:
+    f.write('/// <reference path="../../core/v1/types.d.ts" />\n')
     f.write("// Tự sinh bởi tools/build_routes.py — đường xe chạy thật cho từng chặng (dữ liệu OSRM / OpenStreetMap).\n")
     f.write("// Không sửa tay; sửa lịch trình xong thì chạy lại: python3 tools/build_routes.py " + slug + "\n")
-    f.write("const ROUTES = " + json.dumps(routes, ensure_ascii=False, indent=0) + ";\n")
+    f.write("/** @type {Routes} */\nconst ROUTES = " + json.dumps(routes, ensure_ascii=False, indent=0) + ";\n")
 print(len(routes), "chặng →", out_js, os.path.getsize(out_js), "bytes")
