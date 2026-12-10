@@ -423,6 +423,15 @@
 .ed-login input { flex: 1 1 180px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
 .ed-bar button, .cost-add, .cost-dlg-btns button { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
 .ed-msg { color: var(--muted); font-size: 13px; }
+/* select tự vẽ: cùng kiểu ô nhập, mũi tên theo màu giao diện */
+.sel { position: relative; display: inline-flex; flex: 0 0 auto; }
+.sel select { appearance: none; -webkit-appearance: none; width: 100%; padding: 8px 34px 8px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sel::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -5px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); pointer-events: none; }
+.sel select:focus-visible { outline: 2px solid var(--sea); outline-offset: 1px; }
+.cost-form .sel { display: flex; }
+.cost-form .sel select { font-weight: 400; padding-right: 34px; }
 .ed-login input[type=password] { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
 .ed-magic { width: 100%; font-size: 13px; color: var(--muted); }
 .ed-magic summary { cursor: pointer; padding: 4px 0; }
