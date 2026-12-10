@@ -405,18 +405,28 @@
 .split-table tr.sum td { font-weight: 700; background: var(--surface-2); }
 .split-table td.zero { color: var(--muted); }
 .split-table.members td:last-child { color: var(--sea); }
-.split-table.members th, .split-table.members td { padding: 8px 5px; font-size: 13px; }
-.split-table.members th:first-child, .split-table.members td:first-child { padding-left: 10px; }
-.split-table.members th:last-child, .split-table.members td:last-child { padding-right: 10px; }
 .split-table.members td:first-child { overflow-wrap: anywhere; }
 .split-table th { white-space: normal; }
-.split-table.members.wide th, .split-table.members.wide td { padding-left: 4px; padding-right: 4px; font-size: 12px; }
+/* bảng thành viên: lề trái/phải luôn rộng; trên điện thoại khi có cột cọc thì ô giữa hẹp lại cho vừa */
+.split-table.members th, .split-table.members td { padding: 8px 8px; font-size: 13px; }
+@media (max-width: 560px) {
+  .split-table.members.wide th, .split-table.members.wide td { padding-left: 4px; padding-right: 4px; font-size: 12px; }
+}
+.split-table.members th:first-child, .split-table.members td:first-child { padding-left: 14px; }
+.split-table.members th:last-child, .split-table.members td:last-child { padding-right: 14px; }
+@media (max-width: 560px) {
+  .split-table.members th:first-child, .split-table.members td:first-child { padding-left: 10px; }
+  .split-table.members th:last-child, .split-table.members td:last-child { padding-right: 10px; }
+}
 .split-table.members .due { display: none; }
 @media (max-width: 560px) {   /* điện thoại: gộp các cột chi tiết thành cột "Phải đóng" */
   .split-table.members.wide .detail { display: none; }
   .split-table.members.wide .due { display: table-cell; }
 }
 .split-table .note-cell { font-size: 13px; color: var(--muted); }
+.split-table td.refund { color: var(--ok) !important; }
+.fund-line { margin: -8px 0 18px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; line-height: 1.6; }
+.fund-line small { display: block; color: var(--muted); }
 #tab-chiphi table.costtable { min-width: 0; table-layout: fixed; }
 #tab-chiphi .costtable td:first-child { overflow-wrap: anywhere; }
 #tab-chiphi .costtable td.num { width: 112px; }

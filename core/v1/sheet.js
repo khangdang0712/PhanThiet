@@ -17,6 +17,7 @@
 //   (Sheet cũ có cột "Loại" (dòng "Phương án"), "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn" vẫn đọc được.)
 //   (Sheet cũ ghi tiền ở cột "Tiền cả nhóm" của tab Lịch trình vẫn đọc được, nếu tab Chi phí chưa có khoản nào ghi Ngày + Giờ.)
 //   "Thành viên" (không bắt buộc) Tên | Đã cọc  — danh sách thành viên + số tiền mỗi người đã cọc (các cột khác là công thức, web không đọc).
+//                Tiền cọc vào quỹ chung do người ở dòng "Người giữ quỹ" (tab Chung) giữ; khoản chi từ quỹ ghi Người chi = "Quỹ chung".
 //                Không có tab này thì lấy dòng "Thành viên" ở tab Chung.
 // Ô đánh dấu (Gần đúng, Khoản tuỳ chọn, Về chỗ ở...) điền "x". Toạ độ: "10.93809, 108.28538" hoặc "chỗ ở".
 (function (root) {
@@ -153,7 +154,7 @@
       all.forEach(o => (o.exclude || []).forEach(n => { if (!known.has(norm(n))) errors.push(`Chi phí "${o.label || o.title}": "${n}" không có trong dòng Thành viên (tab Chung)`); }));
     }
     return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs,
-      members: members.length ? members : undefined, deposits, errors };
+      members: members.length ? members : undefined, deposits, fundHolder: general[norm("Người giữ quỹ")] || undefined, errors };
   }
 
   // tab "Chi phí" + các dòng "Chi phí: ..." của tab Chung → COSTS (chỉ các trường có trong Sheet); không có tab thì undefined

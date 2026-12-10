@@ -36,6 +36,8 @@ interface Trip {
   members?: string[];
   /** Số tiền mỗi thành viên đã cọc, theo tên (Sheet: tab "Thành viên", cột Đã cọc). */
   deposits?: Record<string, number>;
+  /** Người giữ quỹ chung (tiền cọc). Khoản chi từ quỹ ghi payer = "Quỹ chung". (Sheet: dòng "Người giữ quỹ" ở tab Chung.) */
+  fundHolder?: string;
   /** Chỗ ở — mốc 🏨 trên bản đồ. */
   base?: { name: string; /** Tên + địa chỉ để Google Maps tìm. */ map?: string; ll: LatLng };
 }
