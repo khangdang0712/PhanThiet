@@ -34,6 +34,8 @@ interface Trip {
   sheet?: string;
   /** Tên thành viên — có thì tab Chi phí hiện bảng số tiền từng người (Sheet: dòng "Thành viên" ở tab Chung). */
   members?: string[];
+  /** Số tiền mỗi thành viên đã cọc, theo tên (Sheet: tab "Thành viên", cột Đã cọc). */
+  deposits?: Record<string, number>;
   /** Chỗ ở — mốc 🏨 trên bản đồ. */
   base?: { name: string; /** Tên + địa chỉ để Google Maps tìm. */ map?: string; ll: LatLng };
 }

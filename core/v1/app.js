@@ -234,7 +234,8 @@ function applyItinerary(d, src, at) {
   if (d.title) TRIP.itineraryTitle = d.title;
   if (d.intro != null) itinIntro = d.intro;
   if (d.costs) Object.assign(COSTS, d.costs);       // tab "Chi phí" của Sheet (nếu có) thay phần chi phí trong data.js
-  if (d.members) TRIP.members = d.members;           // dòng "Thành viên" ở tab Chung
+  if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
+  if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   dataSource = { src, at, errors: d.errors || [] };
   if (currentDay >= ITINERARY.length) currentDay = 0;
   pointsCache.clear();
@@ -569,26 +570,37 @@ function memberTables(items, members) {
   const partial = items.filter(i => i.exclude?.length && payers(i).length < n);
   const common = sumOf(items.filter(i => !partial.includes(i)));
   const total = common + sumOf(partial) + reserve;
-  const row = (label, amount, count, cls = "") => `<tr class="${cls}"><td>${label}</td><td class="num">${fmtVnd(amount)}</td>
-    <td class="num">${count ? `${fmtVnd(amount / count)}<small> / ${count} người</small>` : ""}</td></tr>`;
-  const alloc = `<table class="split-table"><thead><tr><th>Khoản chi</th><th class="num">Tổng tiền</th><th class="num">Mỗi người</th></tr></thead><tbody>
-    ${row("Chi phí chung", common, n)}
-    ${partial.map(i => row(`${esc(shortLabel(i))} <small>(${esc(i.exclude.join(", "))} không đóng)</small>`, i.amount, payers(i).length)).join("")}
-    ${reserve ? row(`Dự phòng ${pct}%`, reserve, n) : ""}
-    ${row("Tổng cộng", total, 0, "sum")}
+  // 1. tổng hợp: hạng mục · số tiền · ghi chú cách chia
+  const row = (label, amount, note, cls = "") => `<tr class="${cls}"><td>${label}</td><td class="num">${fmtVnd(amount)}</td><td class="note-cell">${note}</td></tr>`;
+  const alloc = `<table class="split-table"><thead><tr><th>Hạng mục</th><th class="num">Số tiền</th><th>Ghi chú</th></tr></thead><tbody>
+    ${row("Chi phí chung", common, `Chia ${n} người`)}
+    ${partial.map(i => row(esc(shortLabel(i)), i.amount, `Chia ${payers(i).length} người, ${esc(i.exclude.join(", "))} miễn`)).join("")}
+    ${reserve ? row(`Dự phòng ${pct}%`, reserve, `Chia ${n} người`) : ""}
+    ${row("Tổng chi phí", total, "", "sum")}
   </tbody></table>`;
-  // bảng từng người: số không kèm "đ" và tiêu đề ngắn (chữ đầu của khoản) để vừa màn hình điện thoại
-  const share = m => partial.map(i => (payers(i).includes(m) ? i.amount / payers(i).length : 0));
-  const commonEach = (common + reserve) / n, num = v => Math.round(v).toLocaleString("vi-VN");
-  const rows = members.map(m => { const s = share(m); return { m, s, t: commonEach + s.reduce((a, b) => a + b, 0) }; });
-  const people = `<table class="split-table members"><thead><tr><th>Thành viên</th><th class="num">Chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>
-    ${partial.map(i => `<th class="num">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}<th class="num">Tổng</th></tr></thead><tbody>
-    ${rows.map(({ m, s, t }) => `<tr><td>${esc(m)}</td><td class="num">${num(commonEach)}</td>${s.map(v => `<td class="num${v ? "" : " zero"}">${num(v)}</td>`).join("")}<td class="num"><b>${num(t)}</b></td></tr>`).join("")}
-    <tr class="sum"><td>Cả nhóm</td><td class="num">${num(commonEach * n)}</td>${partial.map(i => `<td class="num">${num(i.amount)}</td>`).join("")}<td class="num">${num(rows.reduce((a, r) => a + r.t, 0))}</td></tr>
+  // 2. từng thành viên: số không kèm "đ", tiêu đề ngắn để vừa màn hình điện thoại
+  const deposits = TRIP.deposits || null, num = v => Math.round(v).toLocaleString("vi-VN");
+  const commonEach = (common + reserve) / n;
+  const rows = members.map(m => {
+    const s = partial.map(i => (payers(i).includes(m) ? i.amount / payers(i).length : 0));
+    const due = commonEach + s.reduce((a, b) => a + b, 0), paid = deposits ? deposits[m] || 0 : 0;
+    return { m, s, due, paid, left: due - paid };
+  });
+  const tot = k => rows.reduce((a, r) => a + r[k], 0);
+  // có cột Đã cọc: trên điện thoại ẩn các cột chi tiết (.detail), thay bằng một cột "Phải đóng" (.due) cho vừa màn hình
+  const d = deposits ? " detail" : "";
+  const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
+  const people = `<table class="split-table members${deposits ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>
+    ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
+    ${deposits ? `<th class="num due">Phải đóng</th><th class="num">Đã cọc</th><th class="num">Còn phải đóng</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td><td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
+      ${deposits ? `<td class="num due">${num(r.due)}</td><td class="num${r.paid ? "" : " zero"}">${num(r.paid)}</td><td class="num"><b>${num(r.left)}</b></td>` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+    <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
+      ${deposits ? `<td class="num due">${num(tot("due"))}</td><td class="num">${num(tot("paid"))}</td><td class="num">${num(tot("left"))}</td>` : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
-  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}</div>
-    <h3 class="cost-h">1. Phân bổ chi phí</h3><div class="table-wrap">${alloc}</div>
-    <h3 class="cost-h">2. Số tiền mỗi người cần đóng</h3><div class="table-wrap">${people}</div>`;
+  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${deposits ? ` · đã cọc ${fmtVnd(tot("paid"))}` : ""}</div>
+    <h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
+    <h3 class="cost-h">2. Bảng chi tiết từng thành viên</h3><div class="table-wrap">${people}</div>`;
 }
 
 function costCards(items) {

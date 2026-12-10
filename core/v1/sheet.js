@@ -16,6 +16,8 @@
 //      Khoản không Ngày    → khoản cố định (phòng, xăng, vé...), nhóm theo cột Nhóm (vd "Tuỳ chọn" cho khoản có thể không đi)
 //   (Sheet cũ có cột "Loại" (dòng "Phương án"), "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn" vẫn đọc được.)
 //   (Sheet cũ ghi tiền ở cột "Tiền cả nhóm" của tab Lịch trình vẫn đọc được, nếu tab Chi phí chưa có khoản nào ghi Ngày + Giờ.)
+//   "Thành viên" (không bắt buộc) Tên | Đã cọc  — danh sách thành viên + số tiền mỗi người đã cọc (các cột khác là công thức, web không đọc).
+//                Không có tab này thì lấy dòng "Thành viên" ở tab Chung.
 // Ô đánh dấu (Gần đúng, Khoản tuỳ chọn, Về chỗ ở...) điền "x". Toạ độ: "10.93809, 108.28538" hoặc "chỗ ở".
 (function (root) {
   const COLS = ["Ngày", "Loại", "Giờ", "Tiêu đề / Tên", "Ghi chú", "Tìm trên Google Maps", "Toạ độ", "Tên trên bản đồ",
@@ -141,14 +143,17 @@
       });
     }
     if (costs) { delete costs.linked; if (!costs.scenarios.length) delete costs.scenarios; }
-    const members = names(general[norm("Thành viên")]);
+    const memberRows = tabs.members && hasCols(tabs.members, ["Tên"]) ? toRecords(tabs.members, ["Tên", "Đã cọc"]).filter(r => r["Tên"]) : null;
+    const members = memberRows ? memberRows.map(r => r["Tên"]) : names(general[norm("Thành viên")]);
+    const deposits = memberRows && memberRows.some(r => parseMoney(r["Đã cọc"]))
+      ? Object.fromEntries(memberRows.map(r => [r["Tên"], parseMoney(r["Đã cọc"]) || 0])) : undefined;
     if (members.length) {
       const known = new Set(members.map(norm));
       const all = (costs?.items || []).concat(days.flatMap(x => x.d.slots));
       all.forEach(o => (o.exclude || []).forEach(n => { if (!known.has(norm(n))) errors.push(`Chi phí "${o.label || o.title}": "${n}" không có trong dòng Thành viên (tab Chung)`); }));
     }
     return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs,
-      members: members.length ? members : undefined, errors };
+      members: members.length ? members : undefined, deposits, errors };
   }
 
   // tab "Chi phí" + các dòng "Chi phí: ..." của tab Chung → COSTS (chỉ các trường có trong Sheet); không có tab thì undefined
@@ -212,8 +217,8 @@
     return { general, days, itinerary: rows, costs: costRows };
   }
 
-  const TAB_NAMES = { general: "Chung", days: "Ngày", itinerary: "Lịch trình", costs: "Chi phí" };
-  const REQUIRED = { general: ["Mục"], days: ["Thứ, ngày"], itinerary: ["Loại", "Giờ"] };   // tab tuỳ chọn: costs
+  const TAB_NAMES = { general: "Chung", days: "Ngày", itinerary: "Lịch trình", costs: "Chi phí", members: "Thành viên" };
+  const REQUIRED = { general: ["Mục"], days: ["Thứ, ngày"], itinerary: ["Loại", "Giờ"] };   // tab tuỳ chọn: costs, members
   const csvUrl = (sheetId, tab) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`;
   // Tải 3 tab của Sheet (cần chia sẻ "Bất kỳ ai có đường liên kết: Người xem") → { title, intro, days, errors }
   async function load(sheetId, fetchFn = fetch) {
@@ -223,7 +228,8 @@
       const text = await res.text();
       if (/^\s*<!doctype html|^\s*<html/i.test(text)) throw new Error("Sheet chưa chia sẻ công khai");
       const rows = parseCsv(text);
-      if (!hasCols(rows, REQUIRED[k] || [])) {
+      const OPTIONAL = { costs: ["Tên", "Số tiền"], members: ["Tên"] };
+      if (!hasCols(rows, REQUIRED[k] || OPTIONAL[k] || [])) {
         if (REQUIRED[k]) throw new Error(`Không thấy tab "${name}" (hoặc dòng tiêu đề bị đổi)`);
         return [k, null];                              // tab tuỳ chọn chưa có
       }

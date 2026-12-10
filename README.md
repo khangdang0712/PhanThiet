@@ -134,11 +134,14 @@ https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4
     - Dòng **không có Ngày**: khoản cố định (phòng, xăng, vé...), xếp theo cột Nhóm.
     - Cột **Chia cho**: số người góp khoản đó (vd xăng `6`); để trống = chia đều cả nhóm. Web hiện số mỗi người góp đủ,
       và thêm dòng "Người không góp …" cho người được miễn.
-    - Cột **Người chi**: ai trả khoản đó — hiện "👤 Tên chi" dưới khoản đó ở tab Chi phí trên web (trống thì không hiện).
-    - Cột **Không đóng**: tên thành viên không góp khoản đó (vd xăng: `Hồ`), nhiều người thì cách nhau dấu phẩy.
-      Cần dòng **Thành viên** ở tab Chung (vd `Quỳnh, Khang, Hồ, …`). Khi có dòng này, tab Chi phí trên web hiện
-      **1. Phân bổ chi phí** (chung / từng khoản có người không đóng / dự phòng) và **2. Số tiền mỗi người cần đóng**;
-      dự phòng chia đều cả nhóm. Không có dòng Thành viên thì web hiện thẻ "triệu/người" như cũ (dùng cột *Chia cho*).
+    - Cột **Người chi** (dropdown tên từ tab Thành viên): ai trả khoản đó — hiện "👤 Tên chi" dưới khoản đó ở tab Chi phí trên web.
+    - Cột **Không đóng** (dropdown tên từ tab Thành viên): người không góp khoản đó (vd xăng: `Hồ`); nhiều người thì gõ tên
+      cách nhau dấu phẩy, hoặc bật "Cho phép nhiều lựa chọn" trong cài đặt dropdown.
+  - **Thành viên**: Tên · Đã cọc (+ 2 cột tự tính *Phải đóng*, *Còn phải đóng*). Có tab này thì tab Chi phí trên web hiện
+    **1. Tổng hợp các khoản chi phí** (Hạng mục · Số tiền · Ghi chú cách chia) và **2. Bảng chi tiết từng thành viên**
+    (Chung · từng khoản có người miễn · Đã cọc · Còn phải đóng; trên điện thoại gộp thành Phải đóng · Đã cọc · Còn phải đóng).
+    Dự phòng chia đều cả nhóm. Cột Đã cọc trống hết thì web không hiện cột cọc.
+    (Chưa có tab này thì dùng dòng "Thành viên" ở tab Chung; không có cả hai thì web hiện thẻ "triệu/người" như cũ.)
     - Cột Ngày phải **tăng dần** từ trên xuống (trên là 2 thì dưới chỉ 2 trở lên; ô trống được) — Sheet từ chối nếu gõ sai.
     - Khoản có thể không làm (vd jeep) thì để nhóm riêng, vd `Tuỳ chọn` — vẫn được cộng vào tổng, có tổng nhóm riêng trên web.
     - Cột F–G (nền vàng) là ô **tự tính bằng công thức** để xem nhanh: tổng, + dự phòng, **mỗi người**, ăn uống theo ngày, nhóm Tuỳ chọn.
