@@ -129,6 +129,10 @@ interface Slot extends ItineraryItem {
   optional?: boolean;
   /** Nhóm trong tab Chi phí (mặc định COSTS.itineraryGroup), luôn kèm " · Ngày N". */
   costGroup?: string;
+  /** Số người góp khoản tiền của khung giờ này; trống = cả nhóm. */
+  split?: number;
+  /** Ai trả khoản tiền của khung giờ này. */
+  payer?: string;
   choices?: Choice[];
 }
 
@@ -146,7 +150,7 @@ interface Day {
   slots: Slot[];
 }
 
-interface CostItem { group: string; label: string; amount: number; optional?: boolean }
+interface CostItem { group: string; label: string; amount: number; optional?: boolean; /** Số người góp khoản này (vd xăng chia 6); trống = cả nhóm. */ split?: number; /** Ai trả khoản này. */ payer?: string }
 
 interface Costs {
   intro?: string;

@@ -1155,7 +1155,8 @@ const COSTS = {
     {
       "group": "Phòng & di chuyển",
       "label": "Xăng đi và về (~45 lít × 20.000đ)",
-      "amount": 900000
+      "amount": 900000,
+      "split": 6
     },
     {
       "group": "Phòng & di chuyển",

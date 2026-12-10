@@ -7,7 +7,9 @@
 //      Lựa chọn    → thuộc khung giờ gần nhất phía trên (nút A / B / C)
 //      Điểm dừng   → thuộc lựa chọn gần nhất phía trên (tuyến nhiều điểm trên bản đồ)
 //      Ảnh         → thuộc khung giờ / lựa chọn gần nhất phía trên
-//   "Chi phí"    (không bắt buộc) Ngày | Giờ | Nhóm | Tên | Số tiền   (Ngày tăng dần từ trên xuống — Sheet có kiểm tra)
+//   "Chi phí"    (không bắt buộc) Ngày | Giờ | Nhóm | Tên | Số tiền | Chia cho | Người chi   (Ngày tăng dần từ trên xuống — Sheet có kiểm tra)
+//      Chia cho  → số người góp khoản này (vd xăng chia 6); để trống = chia đều cả nhóm
+//      Người chi → ai trả khoản này (hiện dưới khoản đó ở tab Chi phí trên web)
 //      Khoản có Ngày + Giờ → gắn vào khung giờ đó (vd bữa ăn): hiện "Ước tính cả nhóm" trong lịch trình,
 //                            vào nhóm "<Nhóm hoặc 'Chi phí: nhóm khoản theo lịch trình'> · Ngày N"
 //      Khoản không Ngày    → khoản cố định (phòng, xăng, vé...), nhóm theo cột Nhóm (vd "Tuỳ chọn" cho khoản có thể không đi)
@@ -20,7 +22,7 @@
     "Link ảnh", "Nguồn ảnh", "Trang nguồn", "Quán", "Địa chỉ quán", "Giờ mở cửa"];
   const LEGACY_MONEY = ["Tiền cả nhóm", "Khoản tuỳ chọn"];     // cột tiền cũ trong tab Lịch trình (chỉ đọc)
   const DAY_COLS = ["Ngày", "Tên ngày", "Thứ, ngày", "Chủ đề", "Về chỗ ở cuối ngày", "Không xuất phát từ chỗ ở", "Màu"];
-  const COST_COLS = ["Ngày", "Giờ", "Nhóm", "Tên", "Số tiền"];
+  const COST_COLS = ["Ngày", "Giờ", "Nhóm", "Tên", "Số tiền", "Chia cho", "Người chi"];
   const LEGACY_COST = ["Loại", "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn"];   // cột cũ (chỉ đọc)
   const COST_TYPES = { item: "Khoản", scenario: "Phương án" };
   // các dòng thiết lập chi phí trong tab Chung → trường của COSTS
@@ -127,11 +129,11 @@
         const sl = dayByNo(it.day)?.slots.find(s => hhmm(s.time) === hhmm(it.time));
         if (!sl) {
           errors.push(`Chi phí dòng ${it.row}: không thấy khung giờ ${it.time} ngày ${it.day} — tính như khoản cố định`);
-          costs.items.push(put({ group: it.group || "Khác", label: it.label, amount: it.amount }, "optional", it.optional));
+          costs.items.push(put(put(put({ group: it.group || "Khác", label: it.label, amount: it.amount }, "split", it.split), "payer", it.payer), "optional", it.optional));
           return;
         }
         sl.amount = (sl.amount || 0) + it.amount;
-        put(sl, "optional", it.optional); put(sl, "costGroup", it.group);
+        put(sl, "optional", it.optional); put(sl, "costGroup", it.group); put(sl, "split", it.split); put(sl, "payer", it.payer);
       });
     }
     if (costs) { delete costs.linked; if (!costs.scenarios.length) delete costs.scenarios; }
@@ -149,8 +151,9 @@
       } else {
         const amount = parseMoney(r["Số tiền"]);
         if (amount === undefined) { errors.push(`Chi phí dòng ${i + 2}: thiếu số tiền`); return; }
-        if (r["Ngày"] || r["Giờ"]) costs.linked.push({ row: i + 2, day: r["Ngày"], time: r["Giờ"], group: r["Nhóm"], label: r["Tên"], amount, optional: flag(r["Khoản tuỳ chọn"]) });
-        else costs.items.push(put({ group: r["Nhóm"] || "Khác", label: r["Tên"], amount }, "optional", flag(r["Khoản tuỳ chọn"])));
+        const split = parseMoney(r["Chia cho"]), payer = r["Người chi"];
+        if (r["Ngày"] || r["Giờ"]) costs.linked.push({ row: i + 2, day: r["Ngày"], time: r["Giờ"], group: r["Nhóm"], label: r["Tên"], amount, split, payer, optional: flag(r["Khoản tuỳ chọn"]) });
+        else costs.items.push(put(put(put({ group: r["Nhóm"] || "Khác", label: r["Tên"], amount }, "split", split), "payer", payer), "optional", flag(r["Khoản tuỳ chọn"])));
       }
     });
     for (const [k, label] of Object.entries(COST_SETTINGS)) {
@@ -191,8 +194,8 @@
     // tiền theo khung giờ → dòng có Ngày + Giờ; sau đó khoản cố định
     const costRows = [COST_COLS]
       .concat(itinerary.flatMap((d, di) => d.slots.filter(sl => sl.amount).map(sl =>
-        [String(di + 1), sl.time, sl.costGroup || costs.itineraryGroup || "", sl.title, String(sl.amount)])))
-      .concat((costs.items || []).map(it => ["", "", it.group, it.label, String(it.amount)]));
+        [String(di + 1), sl.time, sl.costGroup || costs.itineraryGroup || "", sl.title, String(sl.amount), sl.split ? String(sl.split) : "", sl.payer || ""])))
+      .concat((costs.items || []).map(it => ["", "", it.group, it.label, String(it.amount), it.split ? String(it.split) : "", it.payer || ""]));
     return { general, days, itinerary: rows, costs: costRows };
   }
 

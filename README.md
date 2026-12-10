@@ -132,6 +132,9 @@ https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4
     - Dòng **có Ngày + Giờ** (vd `2` · `11:30`): gắn vào khung giờ đó — trang hiện "💰 Ước tính cả nhóm" ngay trong lịch trình,
       tab Chi phí xếp vào nhóm "<Nhóm> · Ngày 2". Ngày/Giờ phải trùng với một khung giờ ở tab Lịch trình (sai thì có cảnh báo, vẫn được cộng).
     - Dòng **không có Ngày**: khoản cố định (phòng, xăng, vé...), xếp theo cột Nhóm.
+    - Cột **Chia cho**: số người góp khoản đó (vd xăng `6`); để trống = chia đều cả nhóm. Web hiện số mỗi người góp đủ,
+      và thêm dòng "Người không góp …" cho người được miễn.
+    - Cột **Người chi**: ai trả khoản đó — hiện "👤 Tên chi" dưới khoản đó ở tab Chi phí trên web (trống thì không hiện).
     - Cột Ngày phải **tăng dần** từ trên xuống (trên là 2 thì dưới chỉ 2 trở lên; ô trống được) — Sheet từ chối nếu gõ sai.
     - Khoản có thể không làm (vd jeep) thì để nhóm riêng, vd `Tuỳ chọn` — vẫn được cộng vào tổng, có tổng nhóm riêng trên web.
     - Cột F–G (nền vàng) là ô **tự tính bằng công thức** để xem nhanh: tổng, + dự phòng, **mỗi người**, ăn uống theo ngày, nhóm Tuỳ chọn.

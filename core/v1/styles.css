@@ -278,6 +278,7 @@
 .costtable td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
 .costtable td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .costtable tr.opt td:first-child { color: var(--muted); }
+.costtable .payer { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .costtable tr.sum td { font-weight: 700; }
 /* ===== Lịch trình: thiết kế cho điện thoại ===== */
 /* Chọn ngày */

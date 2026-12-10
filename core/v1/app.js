@@ -550,17 +550,23 @@ function renderCosts() {
   $("cost-intro").textContent = COSTS.intro || "";
   const items = [...COSTS.items];
   ITINERARY.forEach(day => day.slots.forEach(sl => {
-    if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title, amount: sl.amount, optional: !!sl.optional });
+    if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title, amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer });
   }));
   const sum = arr => arr.reduce((t, i) => t + i.amount, 0);
   const pct = Math.round((COSTS.reserve || 0) * 100);
   const scenarios = COSTS.scenarios?.length ? COSTS.scenarios : [{ label: "Tổng dự kiến", includeOptional: true }];
+  // Khoản có "split" (vd xăng chia 6) chỉ chia cho ngần ấy người; người không góp trả phần còn lại chia đều cả nhóm
+  const people = TRIP.people, shared = i => i.split > 0 && i.split < people;
+  const perHead = (list, all) => list.reduce((t, i) => t + (shared(i) ? (all ? i.amount / i.split : 0) : i.amount / people), 0);
+  const fmtTr = n => (n / 1e6).toFixed(2).replace(".", ",");
   const card = sc => {
-    const base = sum(items.filter(i => sc.includeOptional || !i.optional));
-    const res = base * (COSTS.reserve || 0), total = base + res;
+    const list = items.filter(i => sc.includeOptional || !i.optional), r = 1 + (COSTS.reserve || 0);
+    const base = sum(list), res = base * (COSTS.reserve || 0), total = base + res;
+    const partial = list.filter(shared);
     return `<div class="cost-card">
       <p class="cc-label">${esc(sc.label)}</p>
-      <p class="cc-pp"><b>${(total / TRIP.people / 1e6).toFixed(2).replace(".", ",")}</b><span> triệu/người</span></p>
+      <p class="cc-pp"><b>${fmtTr(perHead(list, true) * r)}</b><span> triệu/người</span></p>
+      ${partial.length ? `<p class="cc-break">Người không góp ${partial.map(i => esc(i.label.split(" (")[0].toLowerCase())).join(", ")}: ${fmtTr(perHead(list, false) * r)} triệu</p>` : ""}
       <p class="cc-total">Cả nhóm: ${fmtM(total)}</p>
       ${pct ? `<p class="cc-break">${fmtM(base)} + dự phòng ${pct}% (${fmtM(res)})</p>` : ""}
     </div>`;
@@ -570,7 +576,7 @@ function renderCosts() {
     return `<details class="cost-group">
       <summary><span class="cg-name">${esc(g)}</span><span class="cg-sum">${fmtVnd(sum(list))}</span></summary>
       <table class="costtable"><tbody>${list.map(i => `
-        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : ""}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
+        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : ""}${shared(i) ? ` <span class="badge opt">chia ${i.split}</span>` : ""}${i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : ""}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
       </tbody></table>
     </details>`;
   }).join("");
