@@ -591,47 +591,78 @@ function memberTables(items, members) {
     ${reserve ? row(`Dự phòng ${pct}%`, reserve, `Chia ${n} người`) : ""}
     ${row("Tổng chi phí", total, "", "sum")}
   </tbody></table>`;
-  // 2. từng thành viên — Còn lại = Phải đóng − Đã cọc − Đã chi hộ (âm = được nhận lại).
-  //    Tiền cọc nộp vào quỹ chung (TRIP.fundHolder giữ); khoản có Người chi = "Quỹ chung" trả từ quỹ, không tính cho ai.
+  // 2. từng thành viên — Còn lại = Tổng/người − Đã cọc − Ứng trước + Giữ tiền nhóm (âm = được nhận lại).
+  //    Tiền cọc của cả nhóm nằm ở người giữ (TRIP.fundHolder), nên người đó "giữ tiền nhóm" = tổng cọc → tổng Còn lại khép về 0
+  //    khi mọi khoản đều có người chi. Tổng/người làm tròn đến 1.000đ, phần lẻ dồn vào người giữ tiền để tổng khớp tuyệt đối.
   const deposits = TRIP.deposits || {}, num = v => Math.round(v).toLocaleString("vi-VN");
-  const isFund = p => /^quỹ(\s|$)/i.test((p || "").trim());   // "Quỹ chung" / "Quỹ" (\b không hiểu chữ có dấu)
   const memberOf = p => members.find(m => key(m) === key(p || ""));
   const spentItems = m => items.filter(i => i.payer && memberOf(i.payer) === m);
   const paidBy = m => sumOf(spentItems(m));
-  // ghi chú dưới cột "Thanh toán hộ": tên khoản + số tiền
   const spentNote = (m, amt) => spentItems(m).map(i => esc(shortLabel(i)) + (amt ? ` ${num(i.amount)}` : "")).join(", ");
-  const unknownPayers = items.filter(i => i.payer && !isFund(i.payer) && !memberOf(i.payer));
+  const unknownPayers = items.filter(i => i.payer && !memberOf(i.payer));
+  const unpaid = items.filter(i => !memberOf(i.payer));                 // khoản chưa ghi người chi (hoặc tên không khớp)
+  const unpaidTotal = sumOf(unpaid) + reserve;                          // dự phòng cũng chưa ai trả
   const commonEach = (common + reserve) / n;
+  const holderM = memberOf(TRIP.fundHolder) || null;
+  const totalDep = members.reduce((a, m) => a + (deposits[m] || 0), 0);
+  const ROUND = 1000;
   const rows = members.map(m => {
     const s = partial.map(i => (payers(i).includes(m) ? i.amount / payers(i).length : 0));
-    const due = commonEach + s.reduce((a, b) => a + b, 0), dep = deposits[m] || 0, spent = paidBy(m);
-    return { m, s, due, dep, spent, paid: dep + spent, left: due - dep - spent };
+    const raw = commonEach + s.reduce((a, b) => a + b, 0);
+    return { m, s, due: Math.round(raw / ROUND) * ROUND, dep: deposits[m] || 0, spent: paidBy(m), held: m === holderM ? totalDep : 0 };
   });
+  const drift = Math.round(total) - rows.reduce((a, r) => a + r.due, 0);    // phần lẻ do làm tròn
+  (rows.find(r => r.m === holderM) || rows[0]).due += drift;
+  rows.forEach(r => { r.paid = r.dep + r.spent; r.left = r.due - r.dep - r.spent + r.held; });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
-  const settle = tot("paid") > 0;              // đã có người cọc / chi hộ → hiện cột góp + còn lại
-  // trên điện thoại ẩn các cột chi tiết (.detail): chi phí chung + từng khoản
+  const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
+  const showHeld = settle && holderM && totalDep > 0;
+  // trên điện thoại ẩn các cột chi tiết (.detail): chia đều, từng khoản, giữ tiền nhóm
   const d = settle ? " detail" : "";
-  const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";   // người giữ tiền cọc (để ghi "nộp thêm cho …")
+  const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b><small>nhận lại</small></td>` : `<td class="num"><b>${num(v)}</b></td>`);
   const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
-    ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
+    ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th>${showHeld ? `<th class="num${d}">Giữ tiền nhóm</th>` : ""}<th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}${r.held ? `<small>giữ ${num(r.held)} tiền cọc</small>` : ""}</td>
       <td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
-      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, true)}</small>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, true)}</small>` : ""}</td>${showHeld ? `<td class="num${d}${r.held ? "" : " zero"}">${num(r.held)}</td>` : ""}${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
-      ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("left"))}</td>`
+      ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("spent"))}</td>${showHeld ? `<td class="num${d}">${num(tot("held"))}</td>` : ""}<td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
+  // kiểm tra cân: tổng Còn lại phải bằng đúng số tiền chưa ghi người chi (= 0 khi đã ghi đủ)
+  const balanced = unpaidTotal < 1 && Math.abs(tot("left")) < 1;
+  const check = !settle ? "" : balanced
+    ? `<p class="settle-check ok">✓ Đã cân: tổng Còn lại = 0đ</p>`
+    : `<p class="settle-check warn">Còn <b>${fmtVnd(unpaidTotal)}</b> chưa ghi người chi (${unpaid.length} khoản${reserve ? ", gồm dự phòng" : ""}). Tổng Còn lại bằng đúng số này. Ghi người chi cho mọi khoản để có danh sách chuyển tiền.</p>`;
+  // danh sách chuyển tiền: người còn thiếu → người được nhận lại, ghép số lớn nhất trước để ít lần chuyển
+  let moves = "";
+  if (settle && balanced) {
+    const debt = rows.filter(r => r.left > 0.5).map(r => ({ m: r.m, v: Math.round(r.left) })).sort((x, y) => y.v - x.v);
+    const cred = rows.filter(r => r.left < -0.5).map(r => ({ m: r.m, v: Math.round(-r.left) })).sort((x, y) => y.v - x.v);
+    const list = [];
+    while (debt.length && cred.length) {
+      const x = Math.min(debt[0].v, cred[0].v);
+      list.push(`<li><span><b>${esc(debt[0].m)}</b> → <b>${esc(cred[0].m)}</b></span><b class="amt">${fmtVnd(x)}</b></li>`);
+      debt[0].v -= x; cred[0].v -= x;
+      if (debt[0].v < 1) debt.shift();
+      if (cred[0].v < 1) cred.shift();
+    }
+    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>
+      ${list.length ? `<ul class="settle-list">${list.join("")}</ul>` : `<p>Không ai cần chuyển tiền.</p>`}</section>`;
+  }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
-  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${tot("dep") ? ` · đã cọc ${fmtVnd(tot("dep"))}` : ""}</div>
+  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${totalDep ? ` · đã cọc ${fmtVnd(totalDep)}` : ""}</div>
     <h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
     <h3 class="cost-h">2. Bảng quyết toán ${n} thành viên</h3>
     ${settle ? `<div class="how-note">
-      <p><b class="ok">Còn lại</b> (số thường): còn thiếu, nộp thêm${holder ? ` cho ${holder}` : " vào quỹ"}.</p>
-      <p><b class="ok">+ nhận lại</b>: đã ứng nhiều hơn phần mình phải chịu, được trả lại từ quỹ.</p></div>` : ""}
-    <div class="table-wrap">${people}</div>${warn}`;
+      <p><b class="ok">Còn lại</b> (số thường): còn thiếu, cần chuyển thêm.</p>
+      <p><b class="ok">+ nhận lại</b>: đã ứng nhiều hơn phần mình phải chịu, được trả lại.</p>
+      ${holder && totalDep ? `<p><b class="ok">Giữ tiền nhóm</b>: tiền cọc cả nhóm đang ở ${holder}, nên tính vào phần ${holder} phải trả lại.</p>` : ""}
+      <p>Tổng/người làm tròn đến 1.000đ${holder ? `, phần lẻ tính vào ${holder}` : ""}.</p></div>` : ""}
+    <div class="table-wrap">${people}</div>${check}${moves}${warn}`;
 }
 
 function costCards(items) {
@@ -762,6 +793,33 @@ function costDialog() {
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-dlg" class="cost-dlg"></dialog>`); dlg = $("cost-dlg"); }
   return dlg;
 }
+const uniq = list => [...new Set(list.filter(Boolean).map(v => String(v).trim()))].sort((a, b) => a.localeCompare(b, "vi"));
+// ô chọn có tìm kiếm: gõ để lọc (không phân biệt dấu), bấm để chọn; chữ chưa có thì mục đầu là "Dùng mới"
+const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+function pickField(name, label, options, value) {
+  return `<div class="pick"><label>${label}<input name="${name}" class="pick-input" value="${esc(value || "")}" placeholder="Tìm hoặc gõ mới…" autocomplete="off"></label>
+    <ul class="pick-list" hidden data-options="${esc(JSON.stringify(options))}"></ul></div>`;
+}
+function renderPick(box) {
+  const inp = box.querySelector(".pick-input"), ul = box.querySelector(".pick-list");
+  const opts = JSON.parse(ul.dataset.options), q = inp.value.trim();
+  const hits = opts.filter(o => fold(o).includes(fold(q)));
+  const isNew = q && !opts.some(o => fold(o) === fold(q));
+  ul.innerHTML = (isNew ? `<li class="pick-opt new" data-v="${esc(q)}">＋ Dùng mới: “${esc(q)}”</li>` : "") +
+    (hits.map(o => `<li class="pick-opt" data-v="${esc(o)}">${esc(o)}</li>`).join("") || (isNew ? "" : `<li class="pick-empty">Không có gợi ý</li>`));
+  ul.hidden = false;
+}
+document.addEventListener("input", e => { const box = e.target.closest?.(".pick"); if (box) renderPick(box); });
+document.addEventListener("focusin", e => { if (e.target.matches?.(".pick-input")) renderPick(e.target.closest(".pick")); });
+document.addEventListener("click", e => {   // bấm ra ngoài thì đóng danh sách
+  document.querySelectorAll(".pick-list").forEach(ul => { if (!ul.closest(".pick").contains(e.target)) ul.hidden = true; });
+});
+document.addEventListener("keydown", e => {  // Enter trong hộp sửa không đóng hộp; ở ô chọn thì lấy mục đầu
+  if (e.key !== "Enter" || !e.target.closest?.(".cost-form") || e.target.tagName !== "INPUT") return;
+  e.preventDefault();
+  const first = e.target.closest(".pick")?.querySelector(".pick-opt");
+  if (first) { e.target.value = first.dataset.v; first.parentElement.hidden = true; }
+});
 function openCostDialog(row) {
   editing = row || null;
   const kind = row ? row.kind : (costMode === "act" ? "actual" : "estimate");
@@ -771,8 +829,8 @@ function openCostDialog(row) {
   const linked = r.day_number ? `<p class="t-note">Gắn khung giờ: Ngày ${r.day_number} ${esc(r.time_label || "")}. Đổi ngày/giờ thì sửa trong Supabase.</p>` : "";
   costDialog().innerHTML = `<form method="dialog" class="cost-form">
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>${linked}
-    <label>Nhóm (vd: Ăn uống, Di chuyển)<input name="group" value="${esc(r.group_name)}"></label>
-    <label>Tên khoản<input name="label" value="${esc(r.label)}" required></label>
+    ${pickField("group", "Nhóm", uniq((TRIP.costRows || []).map(x => x.group_name)), r.group_name)}
+    ${pickField("label", "Tên khoản", uniq((TRIP.costRows || []).map(x => x.label)), r.label)}
     <label>Số tiền (VND)<input name="amount" type="number" min="0" step="1000" value="${r.amount_vnd ?? ""}" required></label>
     <label>Người chi<select name="payer"><option value="">— chưa chọn —</option>
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
@@ -1022,6 +1080,7 @@ const CLICKS = [
   [".cost-logout", () => { saveSession(null); isEditorNow = false; renderCosts(); }],
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-add", () => openCostDialog()],
+  [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; }],
   [".cost-dlg-cancel", () => costDialog().close()],
   [".cost-dlg-save", () => saveCost()],
   [".cost-dlg-del", () => askDelete()],
