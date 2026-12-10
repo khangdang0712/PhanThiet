@@ -425,8 +425,25 @@
 }
 .split-table .note-cell { font-size: 13px; color: var(--muted); }
 .split-table td.refund { color: var(--ok) !important; }
-.fund-line { margin: -8px 0 18px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; line-height: 1.6; }
-.fund-line small { display: block; color: var(--muted); }
+/* Khung quỹ chung (tiền cọc) */
+.fund-box { margin: -6px 0 20px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 12px; }
+.fund-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fund-head h4 { margin: 0; font-size: 15px; }
+.fund-holder { padding: 3px 10px; border-radius: 999px; background: var(--sea-soft); color: var(--text); font-size: 12px; font-weight: 600; }
+.fund-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fund-stats > div { padding: 10px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.fund-stats small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.fund-stats b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fund-stats .fund-left { background: var(--sea-soft); }
+.fund-stats .fund-left b { color: var(--sea); }
+.fund-stats .fund-left.neg b { color: var(--bad); }
+.fund-items, .fund-howto { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.fund-items li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.fund-items li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fund-howto { color: var(--muted); display: grid; gap: 3px; }
+.fund-howto b { color: var(--text); }
+.fund-howto b.ok { color: var(--ok); }
+@media (max-width: 380px) { .fund-stats b { font-size: 13px; } }
 #tab-chiphi table.costtable { min-width: 0; table-layout: fixed; }
 #tab-chiphi .costtable td:first-child { overflow-wrap: anywhere; }
 #tab-chiphi .costtable td.num { width: 112px; }

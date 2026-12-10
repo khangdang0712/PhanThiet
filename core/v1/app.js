@@ -582,7 +582,7 @@ function memberTables(items, members) {
   // 2. từng thành viên — Còn lại = Phải đóng − Đã cọc − Đã chi hộ (âm = được nhận lại).
   //    Tiền cọc nộp vào quỹ chung (TRIP.fundHolder giữ); khoản có Người chi = "Quỹ chung" trả từ quỹ, không tính cho ai.
   const deposits = TRIP.deposits || {}, num = v => Math.round(v).toLocaleString("vi-VN");
-  const isFund = p => /^quỹ\b/i.test((p || "").trim());
+  const isFund = p => /^quỹ(\s|$)/i.test((p || "").trim());   // "Quỹ chung" / "Quỹ" (\b không hiểu chữ có dấu)
   const memberOf = p => members.find(m => key(m) === key(p || ""));
   const paidBy = m => sumOf(items.filter(i => i.payer && memberOf(i.payer) === m));
   const unknownPayers = items.filter(i => i.payer && !isFund(i.payer) && !memberOf(i.payer));
@@ -610,10 +610,20 @@ function memberTables(items, members) {
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
   // quỹ chung: tiền cọc đã thu − các khoản chi từ quỹ
-  const fundIn = tot("dep"), fundOut = sumOf(items.filter(i => isFund(i.payer)));
-  const fund = fundIn || fundOut ? `<p class="fund-line">💰 Quỹ chung${TRIP.fundHolder ? ` (${esc(TRIP.fundHolder)} giữ)` : ""}: thu cọc <b>${fmtVnd(fundIn)}</b>
-    · đã chi từ quỹ <b>${fmtVnd(fundOut)}</b> · còn <b>${fmtVnd(fundIn - fundOut)}</b>
-    ${settle ? `<small>Ai còn lại số dương thì nộp${TRIP.fundHolder ? ` cho ${esc(TRIP.fundHolder)}` : " vào quỹ"}; ai “nhận lại” thì được trả từ quỹ.</small>` : ""}</p>` : "";
+  const fundItems = items.filter(i => isFund(i.payer)), fundIn = tot("dep"), fundOut = sumOf(fundItems);
+  const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
+  const fund = fundIn || fundOut ? `<section class="fund-box">
+    <div class="fund-head"><h4>💰 Quỹ chung</h4>${holder ? `<span class="fund-holder">${holder} giữ</span>` : ""}</div>
+    <div class="fund-stats">
+      <div><small>Thu cọc</small><b>${fmtVnd(fundIn)}</b></div>
+      <div><small>Đã chi</small><b>${fmtVnd(fundOut)}</b></div>
+      <div class="fund-left${fundIn - fundOut < 0 ? " neg" : ""}"><small>Còn trong quỹ</small><b>${fmtVnd(fundIn - fundOut)}</b></div>
+    </div>
+    ${fundItems.length ? `<ul class="fund-items">${fundItems.map(i => `<li><span>${esc(shortLabel(i))}</span><span>${fmtVnd(i.amount)}</span></li>`).join("")}</ul>` : ""}
+    ${settle ? `<ul class="fund-howto">
+      <li><b>Còn lại</b> là số dương → nộp thêm${holder ? ` cho ${holder}` : " vào quỹ"}.</li>
+      <li><b class="ok">+ nhận lại</b> → được trả lại từ quỹ.</li></ul>` : ""}
+  </section>` : "";
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${fundIn ? ` · đã cọc ${fmtVnd(fundIn)}` : ""}</div>
     <h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
