@@ -611,38 +611,27 @@ function memberTables(items, members) {
   const settle = tot("paid") > 0;              // đã có người cọc / chi hộ → hiện cột góp + còn lại
   // trên điện thoại ẩn các cột chi tiết (.detail): chi phí chung + từng khoản
   const d = settle ? " detail" : "";
+  const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";   // người giữ tiền cọc (để ghi "nộp thêm cho …")
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b><small>nhận lại</small></td>` : `<td class="num"><b>${num(v)}</b></td>`);
   const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
     ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}${key(r.m) === key(TRIP.fundHolder || "") ? `<small>giữ quỹ</small>` : ""}</td>
+    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
       <td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
       ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, true)}</small>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
       ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
-  // quỹ chung: tiền cọc đã thu − các khoản chi từ quỹ
-  const fundItems = items.filter(i => isFund(i.payer)), fundIn = tot("dep"), fundOut = sumOf(fundItems);
-  const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
-  const fund = fundIn || fundOut ? `<section class="fund-box">
-    <div class="fund-head"><h4>💰 Quỹ chung</h4>${holder ? `<span class="fund-holder">${holder} giữ</span>` : ""}</div>
-    <div class="fund-stats">
-      <div><small>Thu cọc</small><b>${fmtVnd(fundIn)}</b></div>
-      <div><small>Đã chi</small><b>${fmtVnd(fundOut)}</b></div>
-      <div class="fund-left${fundIn - fundOut < 0 ? " neg" : ""}"><small>Còn trong quỹ</small><b>${fmtVnd(fundIn - fundOut)}</b></div>
-    </div>
-    ${fundItems.length ? `<ul class="fund-items">${fundItems.map(i => `<li><span>${esc(shortLabel(i))}</span><span>${fmtVnd(i.amount)}</span></li>`).join("")}</ul>` : ""}
-  </section>` : "";
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
-  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${fundIn ? ` · đã cọc ${fmtVnd(fundIn)}` : ""}</div>
+  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${tot("dep") ? ` · đã cọc ${fmtVnd(tot("dep"))}` : ""}</div>
     <h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
     <h3 class="cost-h">2. Bảng quyết toán ${n} thành viên</h3>
     ${settle ? `<div class="how-note">
       <p><b class="ok">Còn lại</b> (số thường): còn thiếu, nộp thêm${holder ? ` cho ${holder}` : " vào quỹ"}.</p>
       <p><b class="ok">+ nhận lại</b>: đã ứng nhiều hơn phần mình phải chịu, được trả lại từ quỹ.</p></div>` : ""}
-    <div class="table-wrap">${people}</div>${fund}${warn}`;
+    <div class="table-wrap">${people}</div>${warn}`;
 }
 
 function costCards(items) {
@@ -778,7 +767,7 @@ function openCostDialog(row) {
   const kind = row ? row.kind : (costMode === "act" ? "actual" : "estimate");
   const r = row || { group_name: "", label: "", amount_vnd: "", payer_member_id: null, is_fund_payment: false, is_optional: false, excluded: [] };
   const ids = TRIP.memberIds || {}, names = TRIP.members || [];
-  const payer = r.is_fund_payment ? "__fund" : (r.payer_member_id || "");
+  const payer = r.payer_member_id || "";
   const linked = r.day_number ? `<p class="t-note">Gắn khung giờ: Ngày ${r.day_number} ${esc(r.time_label || "")}. Đổi ngày/giờ thì sửa trong Supabase.</p>` : "";
   costDialog().innerHTML = `<form method="dialog" class="cost-form">
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>${linked}
@@ -787,7 +776,7 @@ function openCostDialog(row) {
     <label>Số tiền (VND)<input name="amount" type="number" min="0" step="1000" value="${r.amount_vnd ?? ""}" required></label>
     <label>Người chi<select name="payer"><option value="">— chưa chọn —</option>
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
-      <option value="__fund" ${payer === "__fund" ? "selected" : ""}>Quỹ chung</option></select></label>
+      </select></label>
     <fieldset><legend>Không đóng</legend>${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</fieldset>
     ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
     <p class="ed-msg" id="cost-dlg-msg"></p>
@@ -812,7 +801,7 @@ async function saveCost() {
   const kind = editing ? editing.kind : (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
   const body = { trip_id: TRIP.tripId, kind, group_name: val("group") || "Khác", label: val("label"), amount_vnd: amount,
-    payer_member_id: payer && payer !== "__fund" ? payer : null, is_fund_payment: payer === "__fund",
+    payer_member_id: payer || null, is_fund_payment: false,
     is_optional: kind === "estimate" && !!f.elements.optional?.checked };
   const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
   try {
