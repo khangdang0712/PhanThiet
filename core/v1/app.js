@@ -826,8 +826,22 @@ async function saveCost() {
     await reloadAfterEdit();
   } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
 }
+// hộp xác nhận xoá (thay cho confirm() của trình duyệt)
+function askDelete() {
+  if (!editing) return;
+  let dlg = $("cost-confirm");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-confirm" class="cost-dlg"></dialog>`); dlg = $("cost-confirm"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>Xoá khoản này?</h3>
+    <p>“${esc(editing.label)}” (${fmtVnd(editing.amount_vnd)}) sẽ bị xoá khỏi dữ liệu. Không khôi phục được.</p>
+    <div class="cost-dlg-btns"><span class="grow"></span>
+      <button type="button" class="cost-confirm-no">Giữ lại</button>
+      <button type="button" class="cost-confirm-yes">Xoá</button></div></div>`;
+  dlg.showModal();
+}
 async function deleteCost() {
-  if (!editing || !confirm(`Xoá khoản "${editing.label}"? Không khôi phục được.`)) return;
+  if (!editing) return;
+  $("cost-confirm")?.close();
   await checkEditor();
   if (!canEdit()) { $("cost-dlg-msg").textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   try {
@@ -1021,7 +1035,9 @@ const CLICKS = [
   [".cost-add", () => openCostDialog()],
   [".cost-dlg-cancel", () => costDialog().close()],
   [".cost-dlg-save", () => saveCost()],
-  [".cost-dlg-del", () => deleteCost()],
+  [".cost-dlg-del", () => askDelete()],
+  [".cost-confirm-no", () => $("cost-confirm").close()],
+  [".cost-confirm-yes", () => deleteCost()],
   [".cg-toggle-all", el => {
     const groups = [...document.querySelectorAll(".cost-group")], open = groups.some(g => !g.open);
     groups.forEach(g => { g.open = open; });

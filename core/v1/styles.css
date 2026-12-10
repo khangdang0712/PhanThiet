@@ -425,6 +425,10 @@
 .cost-dlg-btns .grow { flex: 1; }
 .cost-dlg-save { background: var(--sea) !important; color: var(--surface) !important; border-color: var(--sea) !important; }
 .cost-dlg-del { color: var(--warn) !important; }
+.cost-cfm { display: grid; gap: 12px; }
+.cost-cfm h3 { margin: 0; }
+.cost-cfm p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.cost-confirm-yes { background: var(--warn) !important; color: var(--surface) !important; border-color: var(--warn) !important; }
 .cost-sum-line { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--sea-soft); font-size: 14px; color: var(--text); }
 .cost-sum-line b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
