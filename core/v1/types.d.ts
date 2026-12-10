@@ -162,6 +162,8 @@ interface CostItem { group: string; label: string; amount: number; optional?: bo
 
 interface Costs {
   intro?: string;
+  /** Khoản chi thực tế (tab "Thực tế" của Sheet), tính riêng với khoản ước tính; không gắn khung giờ. */
+  actual?: CostItem[];
   /** Dự phòng, vd 0.1 = 10%. */
   reserve?: number;
   /** Tên nhóm cho các khoản lấy từ lịch trình, vd "Ăn uống". */

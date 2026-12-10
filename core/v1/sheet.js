@@ -8,6 +8,7 @@
 //      Điểm dừng   → thuộc lựa chọn gần nhất phía trên (tuyến nhiều điểm trên bản đồ)
 //      Ảnh         → thuộc khung giờ / lựa chọn gần nhất phía trên
 //   "Chi phí"    (không bắt buộc) Ngày | Giờ | Nhóm | Tên | Số tiền | Chia cho | Người chi | Không đóng   (Ngày tăng dần từ trên xuống — Sheet có kiểm tra)
+//   "Thực tế"    (không bắt buộc) cùng cột với "Chi phí" — khoản chi thực tế, tính riêng (Ngày/Giờ bỏ qua); web có nút chuyển Ước tính | Thực tế
 //      Chia cho  → số người góp khoản này (vd xăng chia 6); để trống = chia đều cả nhóm
 //      Người chi → ai trả khoản này (hiện dưới khoản đó ở tab Chi phí trên web)
 //      Không đóng → tên thành viên không góp khoản này (vd xăng: Hồ), cách nhau dấu phẩy; cần dòng "Thành viên" ở tab Chung
@@ -127,6 +128,7 @@
       }
     });
     const costs = costsFrom(tabs.costs, general, errors);
+    const actual = actualsFrom(tabs.actuals, errors);
     if (costs?.linked.length) {                      // tiền theo khung giờ lấy từ tab Chi phí (bỏ cột tiền cũ của tab Lịch trình)
       days.forEach(x => x.d.slots.forEach(sl => { delete sl.amount; delete sl.optional; }));
       const hhmm = t => String(t || "").trim().replace(/^0(?=\d:)/, "");
@@ -153,7 +155,7 @@
       const all = (costs?.items || []).concat(days.flatMap(x => x.d.slots));
       all.forEach(o => (o.exclude || []).forEach(n => { if (!known.has(norm(n))) errors.push(`Chi phí "${o.label || o.title}": "${n}" không có trong dòng Thành viên (tab Chung)`); }));
     }
-    return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs,
+    return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs, actual,
       members: members.length ? members : undefined, deposits, fundHolder: general[norm("Người giữ quỹ")] || undefined, errors };
   }
 
@@ -181,6 +183,21 @@
       else costs[k] = v;
     }
     return costs;
+  }
+
+  // tab "Thực tế" (cùng cột với "Chi phí") → danh sách khoản chi thực tế; không gắn vào khung giờ, không cộng vào ước tính
+  function actualsFrom(rows, errors) {
+    if (!rows || !hasCols(rows, ["Tên", "Số tiền"])) return [];
+    const out = [];
+    toRecords(rows, COST_COLS).forEach((r, i) => {
+      if (!r["Tên"] && !r["Số tiền"]) return;
+      const amount = parseMoney(r["Số tiền"]);
+      if (amount === undefined) { errors.push(`Thực tế dòng ${i + 2}: thiếu số tiền`); return; }
+      const exclude = names(r["Không đóng"]);
+      out.push(put(put(put({ group: r["Nhóm"] || "Khác", label: r["Tên"] || "", amount }, "split", parseMoney(r["Chia cho"])),
+        "payer", r["Người chi"]), "exclude", exclude.length ? exclude : undefined));
+    });
+    return out;
   }
 
   /* ITINERARY + COSTS (data.js) → 4 tab dạng mảng dòng — dùng để chuyển dữ liệu cũ lên Sheet (không xuất khoản tuỳ chọn / phương án) */
@@ -218,7 +235,7 @@
     return { general, days, itinerary: rows, costs: costRows };
   }
 
-  const TAB_NAMES = { general: "Chung", days: "Ngày", itinerary: "Lịch trình", costs: "Chi phí", members: "Thành viên" };
+  const TAB_NAMES = { general: "Chung", days: "Ngày", itinerary: "Lịch trình", costs: "Chi phí", actuals: "Thực tế", members: "Thành viên" };
   const REQUIRED = { general: ["Mục"], days: ["Thứ, ngày"], itinerary: ["Loại", "Giờ"] };   // tab tuỳ chọn: costs, members
   const csvUrl = (sheetId, tab) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`;
   // Tải 3 tab của Sheet (cần chia sẻ "Bất kỳ ai có đường liên kết: Người xem") → { title, intro, days, errors }
@@ -229,7 +246,7 @@
       const text = await res.text();
       if (/^\s*<!doctype html|^\s*<html/i.test(text)) throw new Error("Sheet chưa chia sẻ công khai");
       const rows = parseCsv(text);
-      const OPTIONAL = { costs: ["Tên", "Số tiền"], members: ["Tên"] };
+      const OPTIONAL = { costs: ["Tên", "Số tiền"], actuals: ["Tên", "Số tiền"], members: ["Tên"] };
       if (!hasCols(rows, REQUIRED[k] || OPTIONAL[k] || [])) {
         if (REQUIRED[k]) throw new Error(`Không thấy tab "${name}" (hoặc dòng tiêu đề bị đổi)`);
         return [k, null];                              // tab tuỳ chọn chưa có

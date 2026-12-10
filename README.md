@@ -4,8 +4,7 @@ Trang tổng hợp **lịch trình, bản đồ, chi phí, chỗ ở và ảnh**
 Xem tại: https://khangdang0712.github.io/PhanThiet/ (mở thẳng chuyến mặc định; thêm `?all` để xem danh sách chuyến).
 
 - Viết bằng **HTML + CSS + JavaScript thuần**: không framework, không `npm install`, không bước build.
-- Tài nguyên ngoài: [Leaflet](https://leafletjs.com/) 1.9.4 (vẽ bản đồ) từ CDN, và font chữ [Lexend](https://fonts.google.com/specimen/Lexend) từ Google Fonts
-  (khai báo trong `<head>` của các `index.html`; mạng chậm thì trang tạm dùng font hệ thống).
+- Thư viện ngoài duy nhất: [Leaflet](https://leafletjs.com/) 1.9.4 (vẽ bản đồ), nạp từ CDN. Font chữ: Arial (có sẵn trên máy; Android dùng Roboto thay thế).
 - Mọi nội dung của một chuyến nằm trong **một file dữ liệu** `trips/<chuyến>/data.js`. Code giao diện dùng chung cho mọi chuyến.
 - Quy ước dành cho AI agent / người sửa code: xem [AGENTS.md](AGENTS.md).
 
@@ -129,6 +128,7 @@ https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4
   - **Chung**: tiêu đề lịch trình, đoạn giới thiệu, và các dòng thiết lập chi phí
     (`Chi phí: giới thiệu`, `Chi phí: dự phòng (%)` — vd `10%`, `Chi phí: nhóm khoản theo lịch trình`, `Chi phí: ghi chú`).
   - **Chi phí**: **mọi khoản tiền** nằm ở đây — cột Ngày · Giờ · Nhóm · Tên · Số tiền.
+  - **Thực tế**: cùng cột với Chi phí, dùng để ghi chi tiêu thật trong/sau chuyến. Tính riêng, không gắn khung giờ và không cộng vào ước tính. Web có nút **Thực tế | Ước tính** ở tab Chi phí (mặc định Thực tế).
     - Dòng **có Ngày + Giờ** (vd `2` · `11:30`): gắn vào khung giờ đó — trang hiện "💰 Ước tính cả nhóm" ngay trong lịch trình,
       tab Chi phí xếp vào nhóm "<Nhóm> · Ngày 2". Ngày/Giờ phải trùng với một khung giờ ở tab Lịch trình (sai thì có cảnh báo, vẫn được cộng).
     - Dòng **không có Ngày**: khoản cố định (phòng, xăng, vé...), xếp theo cột Nhóm.

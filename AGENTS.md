@@ -33,8 +33,8 @@ template/                     khung để tạo chuyến mới
 
 ## Quy tắc code
 
-- **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài: Leaflet 1.9.4 từ cdnjs và font
-  **Lexend** (400–700) từ Google Fonts, nạp trong các `index.html`. Không thêm thư viện nếu không thật cần.
+- **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài duy nhất: Leaflet 1.9.4 từ cdnjs.
+  Font chữ cả trang (kể cả bản đồ): **Arial** — không nạp web font. Không thêm thư viện nếu không thật cần.
 - **Hướng dữ liệu:** giao diện dựng từ `data.js`. Không viết cứng tên địa điểm / chuyến trong `core/` — code phải dùng được
   cho chuyến khác (Phú Quốc...). Trường mới trong dữ liệu → thêm vào `core/v1/types.d.ts` và chú thích trong `template/data.js`.
 - **Phiên bản core:** chuyến đã đi phải không bị hỏng. Sửa lỗi nhỏ / thêm tính năng tương thích ngược thì sửa `core/v1/`;
@@ -55,10 +55,10 @@ template/                     khung để tạo chuyến mới
 
 ## Dữ liệu và ảnh
 
-- **Lịch trình và chi phí Phan Thiết nằm trên Google Sheet** (`TRIP.sheet`, tab Lịch trình / Ngày / Chi phí / Chung), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
+- **Lịch trình và chi phí Phan Thiết nằm trên Google Sheet** (`TRIP.sheet`, tab Lịch trình / Ngày / Chi phí / Thực tế / Chung / Thành viên), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
   thì sửa trên Sheet (connector Google Sheets) theo đúng cột / thứ tự dòng mô tả trong README, không sửa `ITINERARY` / `COSTS` trong data.js.
   Google Sheets trả về tab đầu tiên nếu tên tab sai → sheet.js luôn kiểm tra dòng tiêu đề; giữ nguyên tên tab và tiêu đề cột.
-  Mọi khoản tiền ở tab Chi phí; khoản có Ngày + Giờ gắn vào khung giờ tương ứng. Sheet để vùng Việt Nam: công thức dùng `;`.
+  Mọi khoản tiền ở tab Chi phí (ước tính); khoản có Ngày + Giờ gắn vào khung giờ tương ứng. Tab Thực tế cùng cột với Chi phí nhưng tính riêng, không gắn khung giờ (web có nút Thực tế | Ước tính). Sheet để vùng Việt Nam: công thức dùng `;`.
   Đổi cấu trúc cột → sửa `core/v1/sheet.js` (cả `fromSheet` lẫn `toSheet`) và kiểm tra vòng: toSheet → CSV → fromSheet phải ra y hệt.
 
 - **Ảnh địa điểm / quán / khách sạn: dùng link trên mạng, không lưu vào repo** (repo phải nhẹ). Chỉ ảnh sau chuyến đi mới

@@ -234,6 +234,7 @@ function applyItinerary(d, src, at) {
   if (d.title) TRIP.itineraryTitle = d.title;
   if (d.intro != null) itinIntro = d.intro;
   if (d.costs) Object.assign(COSTS, d.costs);       // tab "Chi phí" của Sheet (nếu có) thay phần chi phí trong data.js
+  COSTS.actual = d.actual || [];                     // tab "Thực tế" (có thể trống)
   if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
@@ -553,7 +554,9 @@ function initMap() {
    Khoản có "exclude" (vd xăng: Hồ không đóng) chỉ chia cho những người còn lại; dự phòng chia đều cả nhóm.
    Không có danh sách thành viên → thẻ tổng mỗi người như cũ. */
 const fmtTr = n => (n / 1e6).toFixed(2).replace(".", ",");
-function costItems() {
+let costMode = "act";                                // "act" = Thực tế (tab Thực tế, mặc định), "est" = Ước tính (tab Chi phí)
+function costItems(mode = costMode) {
+  if (mode === "act") return COSTS.actual.map(i => ({ ...i }));
   const items = [...COSTS.items];
   ITINERARY.forEach(day => day.slots.forEach(sl => {
     if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title,
@@ -584,7 +587,10 @@ function memberTables(items, members) {
   const deposits = TRIP.deposits || {}, num = v => Math.round(v).toLocaleString("vi-VN");
   const isFund = p => /^quỹ(\s|$)/i.test((p || "").trim());   // "Quỹ chung" / "Quỹ" (\b không hiểu chữ có dấu)
   const memberOf = p => members.find(m => key(m) === key(p || ""));
-  const paidBy = m => sumOf(items.filter(i => i.payer && memberOf(i.payer) === m));
+  const spentItems = m => items.filter(i => i.payer && memberOf(i.payer) === m);
+  const paidBy = m => sumOf(spentItems(m));
+  // ghi chú khoản chi hộ: máy tính dưới cột "Chi hộ" (chỉ tên, thêm số tiền nếu nhiều khoản); điện thoại dưới "Đã góp"
+  const spentNote = (m, amt) => spentItems(m).map(i => esc(shortLabel(i)) + (amt ? ` ${num(i.amount)}` : "")).join(", ");
   const unknownPayers = items.filter(i => i.payer && !isFund(i.payer) && !memberOf(i.payer));
   const commonEach = (common + reserve) / n;
   const rows = members.map(m => {
@@ -603,8 +609,8 @@ function memberTables(items, members) {
     ${settle ? `<th class="num due">Phải đóng</th><th class="num${d}">Đã cọc</th><th class="num${d}">Chi hộ</th><th class="num due">Đã góp</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}${key(r.m) === key(TRIP.fundHolder || "") ? `<small>giữ quỹ</small>` : ""}</td>
       <td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
-      ${settle ? `<td class="num due">${num(r.due)}</td><td class="num${d}${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${d}${r.spent ? "" : " zero"}">${num(r.spent)}</td>
-        <td class="num due${r.paid ? "" : " zero"}">${num(r.paid)}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+      ${settle ? `<td class="num due">${num(r.due)}</td><td class="num${d}${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${d}${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, spentItems(r.m).length > 1)}</small>` : ""}</td>
+        <td class="num due${r.paid ? "" : " zero"}">${num(r.paid)}${r.spent ? `<small>chi hộ ${spentNote(r.m, true)}</small>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
       ${settle ? `<td class="num due">${num(tot("due"))}</td><td class="num${d}">${num(tot("dep"))}</td><td class="num${d}">${num(tot("spent"))}</td><td class="num due">${num(tot("paid"))}</td><td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
@@ -651,8 +657,14 @@ function costCards(items) {
 
 function renderCosts() {
   $("cost-intro").textContent = COSTS.intro || "";
-  const items = costItems(), pct = Math.round((COSTS.reserve || 0) * 100);
+  const mode = costMode, items = costItems(mode), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
+  const estTotal = sumOf(costItems("est")), actTotal = sumOf(costItems("act")), gap = actTotal - estTotal;
+  const modeBar = `<div class="cost-mode" role="tablist">
+      <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button>
+      <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Ước tính</button></div>
+    <p class="cost-compare">Ước tính <b>${fmtVnd(estTotal)}</b> · Thực tế <b>${fmtVnd(actTotal)}</b>${actTotal && gap ? ` <span class="${gap > 0 ? "over" : "under"}">(${gap > 0 ? "+" : "−"}${fmtVnd(Math.abs(gap))})</span>` : ""}</p>
+    ${mode === "act" && !items.length ? `<p class="data-src">Chưa có khoản thực tế nào. Điền vào tab "Thực tế" trên Sheet, bảng bên dưới sẽ tự cập nhật.</p>` : ""}`;
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
     (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
     (i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : "");
@@ -666,12 +678,13 @@ function renderCosts() {
     </details>`;
   }).join("");
   $("costs").innerHTML = `
+    ${modeBar}
     ${members ? memberTables(items, members) : costCards(items)}
     <h3 class="cost-h">${members ? "3. " : ""}Chi tiết từng khoản</h3>
     <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
     <div class="cost-groups">${groupHtml}</div>
     <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>
-    <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh${members ? ", chia đều cả nhóm" : ""}. ` : ""}Các khoản theo lịch trình tự cập nhật khi sửa lịch trình.${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
+    <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh${members ? ", chia đều cả nhóm" : ""}. ` : ""}${mode === "est" ? "Các khoản theo lịch trình tự cập nhật khi sửa lịch trình." : "Khoản thực tế nhập ở tab Thực tế trên Sheet."}${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
 }
 
 /* ---------- Phòng ---------- */
@@ -832,6 +845,7 @@ const CLICKS = [
     box.querySelectorAll(".gs-btn").forEach(b => b.setAttribute("aria-selected", b === el));
     box.querySelectorAll(".room-gal").forEach(g => { g.hidden = !g.classList.contains("set-" + el.dataset.set); });
   }],
+  [".cost-mode button", el => { costMode = el.dataset.costMode; renderCosts(); }],
   [".cg-toggle-all", el => {
     const groups = [...document.querySelectorAll(".cost-group")], open = groups.some(g => !g.open);
     groups.forEach(g => { g.open = open; });
