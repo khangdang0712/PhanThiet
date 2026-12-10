@@ -400,8 +400,14 @@
 .settle-box { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .settle-box h4 { margin: 0 0 8px; font-size: 15px; }
 .settle-box p { margin: 0; font-size: 14px; color: var(--muted); }
-.settle-box .settle-sub { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.settle-box .settle-sub:first-of-type { margin-top: 0; }
+.settle-groups { display: grid; gap: 12px; }
+@media (min-width: 640px) { .settle-groups { grid-template-columns: 1fr 1fr; align-items: start; } }
+.settle-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.settle-head { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
+.settle-head b { font-variant-numeric: tabular-nums; }
+.settle-group.pay .settle-head { background: var(--warn-soft); color: var(--warn); }
+.settle-group.back .settle-head { background: var(--ok-soft); color: var(--ok); }
+.settle-group .settle-list { padding: 4px 12px; }
 .settle-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .settle-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .settle-list li:last-child { border-bottom: 0; }
@@ -463,7 +469,7 @@
 .split-table tr.sum td { font-weight: 700; background: var(--surface-2); }
 .split-table td.zero { color: var(--muted); }
 .split-table.members td:last-child { color: var(--sea); }
-.split-table.members td:first-child { overflow-wrap: anywhere; }
+.split-table.members th:first-child, .split-table.members td:first-child { white-space: nowrap; width: 1%; }   /* cột tên vừa đủ chữ */
 .split-table th { white-space: normal; }
 /* bảng thành viên: lề trái/phải luôn rộng; trên điện thoại khi có cột cọc thì ô giữa hẹp lại cho vừa */
 .split-table.members th, .split-table.members td { padding: 8px 8px; font-size: 13px; }

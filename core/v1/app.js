@@ -622,10 +622,10 @@ function memberTables(items, members) {
   const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b><small>nhận lại</small></td>` : `<td class="num"><b>${num(v)}</b></td>`);
-  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>
+  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th aria-label="Thành viên"></th><th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
     ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th>${showHeld ? `<th class="num${d}">Giữ tiền nhóm</th>` : ""}<th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}${r.held ? `<small>giữ ${num(r.held)} tiền cọc</small>` : ""}</td>
+    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
       <td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
       ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, true)}</small>` : ""}</td>${showHeld ? `<td class="num${d}${r.held ? "" : " zero"}">${num(r.held)}</td>` : ""}${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
@@ -646,8 +646,12 @@ function memberTables(items, members) {
     const cred = rows.filter(r => r.left < -0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(-r.left) })).sort((x, y) => y.v - x.v);
     let body;
     if (holderM) {
-      body = (debt.length ? `<p class="settle-sub">Nộp cho ${esc(holderM)}</p><ul class="settle-list">${debt.map(x => item(x.m, holderM, x.v)).join("")}</ul>` : "") +
-        (cred.length ? `<p class="settle-sub">${esc(holderM)} trả lại</p><ul class="settle-list">${cred.map(x => item(holderM, x.m, x.v)).join("")}</ul>` : "");
+      const group = (cls, title, list, line) => list.length ? `<div class="settle-group ${cls}">
+          <div class="settle-head"><span>${title}</span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></div>
+          <ul class="settle-list">${list.map(line).join("")}</ul></div>` : "";
+      const g = group("pay", `Nộp cho ${esc(holderM)}`, debt, x => item(x.m, holderM, x.v)) +
+        group("back", `${esc(holderM)} trả lại`, cred, x => item(holderM, x.m, x.v));
+      body = g ? `<div class="settle-groups">${g}</div>` : "";
     } else {
       const list = [];
       while (debt.length && cred.length) {
