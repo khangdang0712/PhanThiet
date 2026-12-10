@@ -1,5 +1,6 @@
 // Giao diện dùng chung cho mọi chuyến đi (core v1).
 // Dữ liệu từng chuyến nằm trong trips/<chuyến>/data.js, photos.js, routes.js — không cần sửa file này.
+// Nếu TRIP.sheet có ID Google Sheet thì lịch trình đọc từ Sheet (core/v1/sheet.js), data.js chỉ còn là bản dự phòng.
 // Kiểu dữ liệu (TRIP, PLACES, ITINERARY, COSTS...) mô tả trong core/v1/types.d.ts.
 
 /* ---------- Tiện ích ---------- */
@@ -59,6 +60,8 @@ const variantOf = (di, si) => mapVariant[di + "-" + si] || 0;
 let tripMap = null, mapLayer = null, mapDay = 0, mapBounds = null;
 const picked = new Map();           // điểm tự chọn để mở trên Google Maps: id -> điểm
 let pickFromHere = true;
+let itinIntro = typeof ITINERARY_INTRO !== "undefined" ? ITINERARY_INTRO : "";
+let dataSource = { src: "file" };   // lịch trình đang hiện lấy từ: "sheet" | "cache" (bản lưu trên máy) | "file" (data.js)
 
 /* ---------- Giá chỗ ở ---------- */
 function priceText(p) {
@@ -86,7 +89,6 @@ function renderHeader() {
   const facts = [`<b>${TRIP.people}</b> người`, `<b>${TRIP.nights}</b> đêm`];
   if (TRIP.checkIn) facts.push(`${esc(TRIP.checkIn)} → ${esc(TRIP.checkOut)}`);
   $("trip-facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
-  $("itin-title").textContent = TRIP.itineraryTitle || "Lịch trình";
 }
 function renderFooter() {
   $("footer").textContent = `Cập nhật: ${TRIP.updated || ""}` + (TRIP.author ? ` · Người tổng hợp: ${TRIP.author}` : "") +
@@ -168,8 +170,7 @@ function panelBody(o, title) {
     ${o.map ? btnMap(mapsUrl(o.map)) : ""}`;
 }
 function slotHtml(it, si) {
-  const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : "";   // "rest" không có nhãn, chỉ làm nhạt dòng
-  const isRest = it.kind === "rest" && !it.choices && !it.images?.length;
+  const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : "";
   const sel = variantOf(currentDay, si);
   const body = it.choices ? `
       ${it.note ? noteBlock(it.note) : ""}
@@ -179,7 +180,7 @@ function slotHtml(it, si) {
       </div>
       ${it.choices.map((c, i) => `<div class="opt-panel" data-slot="${si}" data-opt="${i}"${i !== sel ? " hidden" : ""}>${panelBody(c, c.name)}</div>`).join("")}`
     : panelBody(it, it.title);
-  return `<li class="tl${isRest ? " tl-rest" : ""}">
+  return `<li class="tl">
     <span class="tl-dot" aria-hidden="true"></span>
     <div class="tl-body">
       <div class="tl-head"><span class="tl-time">${esc(it.time)}</span><h4 class="tl-title">${esc(it.title)}</h4></div>
@@ -202,7 +203,9 @@ function renderDay(i) {
   if (tripMap) setMapDay(i);
 }
 function renderItinerary() {
-  $("itin-intro").textContent = typeof ITINERARY_INTRO !== "undefined" ? ITINERARY_INTRO : "";
+  $("itin-title").textContent = TRIP.itineraryTitle || "Lịch trình";
+  $("itin-intro").textContent = itinIntro;
+  $("itin-intro").insertAdjacentHTML("afterend", dataSourceNote());
   $("day-nav").innerHTML = ITINERARY.map((d, i) => `
     <button type="button" class="day-btn" role="tab" aria-selected="${i === currentDay}" data-day="${i}">
       <span>${esc(d.day)}</span><small>${esc(shortDate(d.date))}</small>
@@ -221,6 +224,43 @@ function selectOption(si, k, fromMap) {
   if (!hasRoutes(ITINERARY[di].slots[si])) return;
   mapVariant[di + "-" + si] = k;
   if (tripMap) setMapDay(di);
+}
+
+/* ---------- Lịch trình từ Google Sheets ----------
+   Tải Sheet khi mở trang; lỗi / quá 8 giây thì dùng bản lưu lần trước trên máy, không có nữa thì dùng data.js. */
+const SHEET_CACHE_KEY = "trip-sheet-" + (TRIP.slug || TRIP.title);
+function applyItinerary(d, src, at) {
+  ITINERARY.splice(0, ITINERARY.length, ...d.days);
+  if (d.title) TRIP.itineraryTitle = d.title;
+  if (d.intro != null) itinIntro = d.intro;
+  dataSource = { src, at, errors: d.errors || [] };
+  if (currentDay >= ITINERARY.length) currentDay = 0;
+  pointsCache.clear();
+}
+async function loadItinerary() {
+  if (!TRIP.sheet || typeof TripSheet === "undefined") return;
+  $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
+  try {
+    const timeout = new Promise((_, no) => setTimeout(() => no(new Error("quá thời gian chờ")), 8000));
+    const d = await Promise.race([TripSheet.load(TRIP.sheet), timeout]);
+    applyItinerary(d, "sheet");
+    store(() => localStorage.setItem(SHEET_CACHE_KEY, JSON.stringify({ at: Date.now(), d })));
+  } catch (e) {
+    console.warn("Không tải được Google Sheets:", e);
+    const cached = store(() => JSON.parse(localStorage.getItem(SHEET_CACHE_KEY)), null);
+    if (cached?.d) applyItinerary(cached.d, "cache", cached.at);
+    dataSource.failed = true;
+  }
+}
+// Chỉ hiện khi có vấn đề: không tải được Sheet, hoặc Sheet có dòng điền sai
+function dataSourceNote() {
+  document.querySelectorAll(".data-src").forEach(el => el.remove());
+  const msgs = [];
+  if (dataSource.failed) msgs.push(dataSource.src === "cache"
+    ? `Không tải được Google Sheets — đang hiện bản lưu lúc ${new Date(dataSource.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.`
+    : "Không tải được Google Sheets — đang hiện bản dự phòng.");
+  (dataSource.errors || []).forEach(m => msgs.push("Sheet: " + m));
+  return msgs.length ? `<p class="data-src warn">⚠️ ${msgs.map(esc).join("<br>")}</p>` : "";
 }
 
 /* ---------- Điểm trên bản đồ ----------
@@ -427,7 +467,35 @@ function togglePick(id) {
   renderPicker();
 }
 
-function setMapDay(i) { mapDay = i; renderMapControls(); drawMap(); renderGmapsLinks(); renderPicker(); }
+/* Chặng chưa có trong routes.js (vd vừa thêm trên Google Sheets): tra OSRM ngay trên trình duyệt, nhớ trong localStorage.
+   Chạy tools/build_routes.py để ghi hẳn vào routes.js. */
+const ROUTE_CACHE_KEY = "trip-routes-" + (TRIP.slug || TRIP.title);
+const routeCache = store(() => JSON.parse(localStorage.getItem(ROUTE_CACHE_KEY)) || {}, {});
+for (const [k, v] of Object.entries(routeCache)) if (!ROUTE_LIST[k]) ROUTE_LIST[k] = v;
+const routeTried = new Set();
+async function fetchMissingRoutes(di) {
+  const legs = dayPoints(di).main.slice(1).filter(p => !p.leg).map(p => [p.prev.ll, p.ll])
+    .filter(([a, b]) => !routeTried.has(llKey(a) + "|" + llKey(b)));
+  for (const [a, b] of legs) {
+    const k = llKey(a) + "|" + llKey(b);
+    routeTried.add(k);
+    try {
+      const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=polyline`);
+      const r = (await res.json()).routes?.[0];
+      if (!r) continue;
+      ROUTE_LIST[k] = routeCache[k] = { km: Math.round(r.distance / 100) / 10, min: Math.max(1, Math.round(r.duration / 60)), path: r.geometry };
+    } catch (e) { console.warn("Không tra được đường đi", k, e); }
+  }
+  if (!legs.length) return;
+  store(() => localStorage.setItem(ROUTE_CACHE_KEY, JSON.stringify(routeCache)));
+  pointsCache.clear();
+  if (mapDay === di) setMapDay(di, true);
+}
+
+function setMapDay(i, fromRoutes) {
+  mapDay = i; renderMapControls(); drawMap(); renderGmapsLinks(); renderPicker();
+  if (!fromRoutes) fetchMissingRoutes(i);
+}
 
 /* Nền bản đồ: Google Maps (tiếng Việt); nếu tải lỗi liên tiếp thì tự chuyển sang Esri. */
 const MAP_TILES = [
@@ -698,9 +766,11 @@ toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smoot
 /* ---------- Khởi động ---------- */
 renderHeader();
 renderFooter();
-renderItinerary();
-initMap();
-renderCosts();
 renderRooms();
 renderPhotos();
 showTab(tabFromHash(location.hash.slice(1)) || "lichtrinh", false);
+loadItinerary().finally(() => {     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
+  renderItinerary();
+  initMap();
+  renderCosts();
+});

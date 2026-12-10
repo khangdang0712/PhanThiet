@@ -22,6 +22,7 @@ const TRIP = {
   "author": "",
   "footerNote": "Giá lấy từ Booking.com, Trip.com và báo giá trực tiếp — có thể thay đổi theo thời điểm đặt.",
   "albumUrl": "",
+  "sheet": "1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k",
   "base": { "name": "Hiệp Hòa Resort", "map": "Resort Hiệp Hoà 80 Nguyễn Đình Chiểu Mũi Né", "ll": [10.95131, 108.21085] }
 };
 

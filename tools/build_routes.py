@@ -1,7 +1,9 @@
 """Tra đường xe chạy thật cho từng chặng trên bản đồ lộ trình, lưu vào trips/<slug>/routes.js.
 
 Cách dùng:  python3 tools/build_routes.py <slug>
-Chạy lại mỗi khi sửa toạ độ / thứ tự trong lịch trình. Cần node (để đọc data.js) và mạng.
+Chạy lại mỗi khi sửa toạ độ / thứ tự trong lịch trình. Cần node (để đọc data.js / Google Sheet) và mạng.
+Nếu TRIP.sheet có ID thì đọc lịch trình từ Google Sheet. Chặng chưa có ở đây thì trang web tự tra khi mở bản đồ;
+chạy tool này để ghi hẳn vào routes.js (nhanh hơn, không phụ thuộc OSRM).
 Dữ liệu đường lấy từ OSRM (router.project-osrm.org, dữ liệu OpenStreetMap) — dịch vụ demo miễn phí,
 nên tool chỉ gọi những chặng chưa có trong routes.js và nghỉ 1 giây giữa các lần gọi.
 """
@@ -12,9 +14,23 @@ root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "trips", s
 data_js = os.path.join(root, "data.js")
 out_js = os.path.join(root, "routes.js")
 
-dump = subprocess.run(["node", "-e", "eval(require('fs').readFileSync(process.argv[1],'utf8')+';process.stdout.write(JSON.stringify({TRIP,ITINERARY}))')", data_js],
-                      capture_output=True, text=True, check=True).stdout
-d = json.loads(dump)
+# Đọc data.js bằng node; nếu TRIP.sheet có ID Google Sheet thì lấy lịch trình từ Sheet (core/v1/sheet.js) như trang web
+NODE = """
+const fs = require('fs'), path = require('path');
+eval(fs.readFileSync(process.argv[1], 'utf8') + ';global.D = { TRIP, ITINERARY }');
+(async () => {
+  if (D.TRIP.sheet) {
+    try { D.ITINERARY = (await require(path.resolve(process.argv[2])).load(D.TRIP.sheet)).days; D.fromSheet = true; }
+    catch (e) { console.error('Không đọc được Google Sheet, dùng data.js:', e.message); }
+  }
+  process.stdout.write(JSON.stringify(D));
+})();
+"""
+sheet_js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core", "v1", "sheet.js")
+dump = subprocess.run(["node", "-e", NODE, data_js, sheet_js], capture_output=True, text=True, check=True)
+if dump.stderr: print(dump.stderr.strip())
+d = json.loads(dump.stdout)
+print("Lịch trình lấy từ", "Google Sheets" if d.get("fromSheet") else "data.js")
 base = (d["TRIP"].get("base") or {}).get("ll")
 res = lambda ll: base if ll == "base" else ll
 key = lambda a, b: f"{a[0]:.5f},{a[1]:.5f}|{b[0]:.5f},{b[1]:.5f}"

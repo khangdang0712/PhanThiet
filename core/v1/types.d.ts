@@ -30,6 +30,8 @@ interface Trip {
   footerNote?: string;
   /** Link album ảnh đầy đủ (Google Photos...). */
   albumUrl?: string;
+  /** ID Google Sheet chứa lịch trình (phần giữa /d/ và /edit trong link). Có thì lịch trình đọc từ Sheet, ITINERARY chỉ là dự phòng. */
+  sheet?: string;
   /** Chỗ ở — mốc 🏨 trên bản đồ. */
   base?: { name: string; /** Tên + địa chỉ để Google Maps tìm. */ map?: string; ll: LatLng };
 }
@@ -119,7 +121,7 @@ interface Choice extends ItineraryItem {
 interface Slot extends ItineraryItem {
   time: string;
   title: string;
-  /** "opt" = tuỳ chọn (chấm rỗng trên bản đồ, không nằm trên đường đi), "rest" = nghỉ ngơi. */
+  /** "opt" = tuỳ chọn (nhãn "Tuỳ chọn", chấm rỗng trên bản đồ, không nằm trên đường đi); "rest" = nghỉ ngơi (chỉ để ghi nhớ, hiện như khung thường). */
   kind?: "opt" | "rest";
   /** Số tiền cả nhóm — tự cộng vào tab Chi phí. */
   amount?: number;

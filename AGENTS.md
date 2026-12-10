@@ -24,7 +24,8 @@ core/v1/app.js                toàn bộ logic giao diện, JS thuần, dùng ch
 core/v1/styles.css            CSS thuần, màu là biến CSS, có giao diện sáng/tối
 core/v1/types.d.ts            kiểu dữ liệu của data.js (Trip, Place, Day, Slot, Choice, Stop, Costs...)
 trips/<slug>/index.html       khung trang, nạp data.js → photos.js → routes.js → app.js
-trips/<slug>/data.js          TRIP, PLACES, ITINERARY_INTRO, ITINERARY, COSTS — nội dung chỉ sửa ở đây
+trips/<slug>/data.js          TRIP, PLACES, ITINERARY_INTRO, ITINERARY, COSTS (ITINERARY là bản dự phòng nếu có TRIP.sheet)
+core/v1/sheet.js              đọc/ghi lịch trình dạng bảng Google Sheets (trình duyệt + Node)
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)
 trips/<slug>/routes.js        đường xe chạy thật từng chặng (tools/build_routes.py sinh ra — không sửa tay)
 template/                     khung để tạo chuyến mới
@@ -53,6 +54,10 @@ template/                     khung để tạo chuyến mới
   Màu luôn dùng biến (`var(--...)`), phải đẹp ở cả nền sáng và tối.
 
 ## Dữ liệu và ảnh
+
+- **Lịch trình Phan Thiết nằm trên Google Sheet** (`TRIP.sheet`), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
+  thì sửa trên Sheet (connector Google Sheets) theo đúng cột / thứ tự dòng mô tả trong README, không sửa `ITINERARY` trong data.js.
+  Đổi cấu trúc cột → sửa `core/v1/sheet.js` (cả `fromSheet` lẫn `toSheet`) và kiểm tra vòng: toSheet → CSV → fromSheet phải ra y hệt.
 
 - **Ảnh địa điểm / quán / khách sạn: dùng link trên mạng, không lưu vào repo** (repo phải nhẹ). Chỉ ảnh sau chuyến đi mới
   lưu trong repo, qua `tools/add_photos.py` (tự nén, xoá GPS).

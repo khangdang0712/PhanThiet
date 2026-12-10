@@ -39,6 +39,7 @@ trips/phan-thiet-2026/
   data.js               ★ Nội dung chuyến: thông tin chung, chỗ ở, lịch trình, chi phí
   photos.js             Ảnh sau chuyến (do tools/add_photos.py tạo)
   routes.js             Đường xe chạy thật cho bản đồ (do tools/build_routes.py tạo, không sửa tay)
+core/v1/sheet.js       Đọc lịch trình từ Google Sheets (dùng chung cho trang web và tools/)
 template/               Bộ khung để tạo chuyến mới (copy cả thư mục)
 tools/
   add_photos.py         Thêm ảnh sau chuyến: nén, xoá GPS, ghi photos.js
@@ -57,10 +58,11 @@ flowchart LR
   E --> F["Dựng 4 tab:<br/>Lịch trình · Chi phí · Phòng · Ảnh"]
 ```
 
-1. `index.html` của chuyến nạp lần lượt bằng thẻ `<script>`: **data.js → photos.js → routes.js → app.js**.
+1. `index.html` của chuyến nạp lần lượt bằng thẻ `<script>`: **data.js → photos.js → routes.js → sheet.js → app.js**.
    Mỗi file dữ liệu chỉ khai báo biến toàn cục (`const TRIP = {...}`), `app.js` đọc các biến đó.
 2. Cuối `app.js` là phần **Khởi động**, gọi theo thứ tự:
-   `renderHeader()` → `renderFooter()` → `renderItinerary()` → `initMap()` → `renderCosts()` → `renderRooms()` → `renderPhotos()` → `showTab(...)`.
+   `renderHeader()` → `renderFooter()` → `renderRooms()` → `renderPhotos()` → `showTab(...)`, rồi `loadItinerary()` (tải Google Sheet nếu có)
+   → `renderItinerary()` → `initMap()` → `renderCosts()` (3 phần này phụ thuộc lịch trình nên chạy sau khi tải xong).
 3. Mỗi hàm `render...` dựng HTML bằng **template string** rồi gán vào một vùng có `id` sẵn trong `index.html`
    (vd `#itinerary`, `#costs`, `#chosen`). Mọi chữ lấy từ dữ liệu đều đi qua `esc()` để không vỡ HTML.
 4. Bấm nút ở đâu cũng đi qua **một** bộ xử lý click duy nhất (mảng `CLICKS`, xem mục 5.7).
@@ -115,6 +117,33 @@ Một số trường hay dùng của khung giờ:
 `kind: "opt"` (tuỳ chọn — chấm rỗng, không nằm trên đường đi) · `kind: "rest"` (nghỉ ngơi) ·
 `ll: "base"` (điểm này là chỗ ở) · `approx: true` (ghim gần đúng) · `price` (giá tham khảo dạng chữ) ·
 `cost` (chi phí phát sinh, hiện màu cam) · `optional: true` (khoản tuỳ chọn ở tab Chi phí).
+
+### Sửa lịch trình bằng Google Sheets (không cần deploy)
+
+Nếu `TRIP.sheet` có ID một Google Sheet, trang đọc lịch trình **từ Sheet mỗi lần mở**; `ITINERARY` trong `data.js` chỉ còn là bản dự phòng.
+Sửa Sheet xong → tải lại trang là thấy (bản đồ, km, tab Chi phí tự cập nhật). Sheet của chuyến Phan Thiết:
+https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k/edit
+
+- Sheet phải chia sẻ **"Bất kỳ ai có đường liên kết — Người xem"** (chỉ bạn có quyền sửa).
+- 3 tab, giữ nguyên tên tab và dòng tiêu đề:
+  - **Chung**: tiêu đề lịch trình, đoạn giới thiệu.
+  - **Ngày**: mỗi dòng một ngày (số ngày, tên, "Thứ Sáu 18/12", chủ đề, `x` nếu cuối ngày về chỗ ở).
+  - **Lịch trình**: mỗi dòng một mục; cột **Loại** + **thứ tự dòng** quyết định mục nào thuộc mục nào:
+
+    | Loại | Thuộc về | Cột hay dùng |
+    |---|---|---|
+    | Khung giờ | ngày ở cột Ngày (trống = cùng ngày dòng trên) | Giờ, Tiêu đề, Ghi chú, Tìm trên Google Maps, Toạ độ, Tiền cả nhóm |
+    | Lựa chọn | khung giờ gần nhất phía trên (nút A/B/C) | Tiêu đề / Tên, Ghi chú, Toạ độ, Giá tham khảo |
+    | Điểm dừng | lựa chọn gần nhất phía trên (tuyến nhiều điểm) | Tiêu đề / Tên, Toạ độ |
+    | Ảnh | khung giờ / lựa chọn gần nhất phía trên | Link ảnh, Nguồn ảnh, Trang nguồn (+ Quán, Địa chỉ quán nếu là quán gợi ý) |
+
+- **Toạ độ**: trên Google Maps máy tính, nhấp chuột phải vào địa điểm → bấm dòng số đầu tiên để copy (vd `10.93809, 108.28538`), dán vào cột Toạ độ.
+  Điểm là chỗ ở thì ghi `chỗ ở`. Ô đánh dấu (Gần đúng, Khoản tuỳ chọn...) ghi `x`. Tiền ghi số, có dấu chấm cũng được (`1.200.000`).
+- Chặng mới chưa có trong `routes.js` thì trang tự tra đường (OSRM) khi mở bản đồ và nhớ trên máy. Thỉnh thoảng chạy
+  `python3 tools/build_routes.py phan-thiet-2026` (đọc thẳng từ Sheet) rồi push để ghi hẳn vào `routes.js`.
+- Sheet lỗi / mất mạng: trang dùng bản Sheet tải được lần trước trên máy đó, không có thì dùng `data.js`, và hiện dòng cảnh báo vàng.
+  Dòng nào điền sai (vd "Lựa chọn" không nằm dưới "Khung giờ") cũng được liệt kê trong cảnh báo đó.
+- Code đọc / ghi Sheet: [core/v1/sheet.js](core/v1/sheet.js) (`fromSheet` đọc, `toSheet` xuất `ITINERARY` ra dạng bảng — dùng khi tạo Sheet cho chuyến mới).
 
 ## 5. Đọc `core/v1/app.js`
 
@@ -187,7 +216,7 @@ flowchart LR
 
 | Muốn | Làm |
 |---|---|
-| Sửa giờ, tên, ghi chú, giá một mục | Sửa trong `ITINERARY` ở `data.js`, tăng `data.js?v=` trong `index.html` của chuyến |
+| Sửa giờ, tên, ghi chú, giá một mục | Sửa trên **Google Sheet** (mục 4), tải lại trang. Chuyến không dùng Sheet thì sửa `ITINERARY` trong `data.js` và tăng `data.js?v=` |
 | Thêm khung giờ / lựa chọn | Thêm object vào `slots` / `choices` (xem mục 4). Có `ll` thì hiện trên bản đồ |
 | Thêm / sửa toạ độ, đổi thứ tự điểm | Sửa `ll`, rồi chạy `python3 tools/build_routes.py phan-thiet-2026` để tra lại đường đi; tăng `routes.js?v=` |
 | Lấy toạ độ | Mở địa điểm trên Google Maps; trong link, số sau `!3d` là vĩ độ, sau `!4d` là kinh độ |
