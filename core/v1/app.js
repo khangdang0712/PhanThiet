@@ -236,6 +236,7 @@ function applyItinerary(d, src, at) {
   if (d.costs) Object.assign(COSTS, d.costs);       // tab "Chi phí" của Sheet (nếu có) thay phần chi phí trong data.js
   COSTS.actual = d.actual || [];                     // tab "Thực tế" (có thể trống)
   if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
+  TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || [];   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
   dataSource = { src, at, errors: d.errors || [] };
@@ -684,12 +685,148 @@ function renderCosts() {
   $("cost-mode").innerHTML = modeBar;
   $("cost-intro").textContent = mode === "est" ? COSTS.intro || "" : "";   // giới thiệu ước tính chỉ hiện ở tab Ước tính
   $("costs").innerHTML = `
+    ${editorBar()}
+    ${editorList()}
     ${members ? memberTables(items, members) : costCards(items)}
     <h3 class="cost-h">${members ? "3. " : ""}Chi tiết từng khoản</h3>
     <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
     <div class="cost-groups">${groupHtml}</div>
     <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>
     <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh${members ? ", chia đều cả nhóm" : ""}. ` : ""}${mode === "est" ? "Các khoản theo lịch trình tự cập nhật khi sửa lịch trình." : "Khoản thực tế nhập ở tab Thực tế trên Sheet."}${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
+}
+
+/* ---------- Đăng nhập + sửa chi phí (chỉ khi dữ liệu lấy từ Supabase) ----------
+   Đăng nhập bằng magic link: Supabase gửi email, bấm link → trang nhận token trên URL (#access_token).
+   Ai có trong bảng editors (db/002_editors.sql) mới ghi được; RLS kiểm tra, trang chỉ ẩn/hiện nút cho dễ dùng. */
+const AUTH_KEY = "trip-auth-" + (TRIP.slug || TRIP.title);
+let session = null, isEditorNow = false, editing = null;
+const pageUrl = () => location.origin + location.pathname;
+const canEdit = () => dataSource.src === "supabase" && isEditorNow;
+function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
+function saveSession(s) { session = s; store(() => (s ? localStorage.setItem(AUTH_KEY, JSON.stringify(s)) : localStorage.removeItem(AUTH_KEY))); }
+function captureSessionFromHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const access = h.get("access_token");
+  if (!access) return;
+  saveSession({ access_token: access, refresh_token: h.get("refresh_token"), expires_at: Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600) });
+  history.replaceState(null, "", location.pathname + location.search + "#chiphi");
+}
+// gọi REST / Auth của Supabase với token người dùng (hoặc khoá publishable nếu chưa đăng nhập)
+async function sbFetch(path, opts = {}) {
+  const cfg = TRIP.supabase;
+  const res = await fetch(cfg.url + path, { ...opts, headers: { apikey: cfg.anonKey, Authorization: "Bearer " + (session?.access_token || cfg.anonKey),
+    "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 160)}`);
+  return text ? JSON.parse(text) : null;
+}
+async function refreshSession() {
+  if (!session || session.expires_at - Date.now() / 1000 > 60) return;
+  const cfg = TRIP.supabase;
+  const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST",
+    headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
+  if (!res.ok) return saveSession(null);
+  const j = await res.json();
+  saveSession({ ...session, access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at });
+}
+async function checkEditor() {
+  isEditorNow = false;
+  if (!session || dataSource.src !== "supabase") return;
+  try {
+    await refreshSession(); if (!session) return;
+    if (!session.email) saveSession({ ...session, email: (await sbFetch("/auth/v1/user")).email });
+    isEditorNow = (await sbFetch("/rest/v1/rpc/is_editor", { method: "POST", body: "{}" })) === true;
+  } catch (e) { console.warn("Không kiểm tra được quyền sửa:", e); }
+}
+async function sendMagicLink(email) {
+  const cfg = TRIP.supabase;
+  const res = await fetch(`${cfg.url}/auth/v1/otp?redirect_to=${encodeURIComponent(pageUrl())}`, { method: "POST",
+    headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email, create_user: true }) });
+  if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
+}
+function editorBar() {
+  if (dataSource.src !== "supabase") return "";
+  if (!session) return `<div class="ed-bar"><p>Đăng nhập để sửa chi phí.</p>
+    <div class="ed-login"><input type="email" id="ed-email" placeholder="Email đăng nhập" autocomplete="email">
+    <button type="button" class="cost-login">Gửi link đăng nhập</button></div>
+    <small id="ed-msg" class="ed-msg"></small></div>`;
+  if (!isEditorNow) return `<div class="ed-bar"><p>${esc(session.email || "")} chưa có quyền sửa.</p>
+    <button type="button" class="cost-logout">Đăng xuất</button></div>`;
+  return `<div class="ed-bar"><p>Đang sửa với tư cách <b>${esc(session.email || "")}</b></p>
+    <button type="button" class="cost-logout">Đăng xuất</button></div>`;
+}
+function editorList() {
+  if (!canEdit()) return "";
+  const rows = (TRIP.costRows || []).filter(r => r.kind === (costMode === "act" ? "actual" : "estimate"));
+  return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
+    <div class="cost-tools"><button type="button" class="cost-add">+ Thêm khoản</button></div>
+    <ul class="ed-list">${rows.map(r => `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
+      <span>${esc(r.label)}${r.day_number ? ` <small>Ngày ${r.day_number}${r.time_label ? " " + esc(r.time_label) : ""}</small>` : ""}</span>
+      <b>${fmtVnd(r.amount_vnd)}</b></button></li>`).join("") || `<li class="ed-empty">Chưa có khoản nào.</li>`}</ul>`;
+}
+function costDialog() {
+  let dlg = $("cost-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-dlg" class="cost-dlg"></dialog>`); dlg = $("cost-dlg"); }
+  return dlg;
+}
+function openCostDialog(row) {
+  editing = row || null;
+  const kind = row ? row.kind : (costMode === "act" ? "actual" : "estimate");
+  const r = row || { group_name: "", label: "", amount_vnd: "", payer_member_id: null, is_fund_payment: false, is_optional: false, excluded: [] };
+  const ids = TRIP.memberIds || {}, names = TRIP.members || [];
+  const payer = r.is_fund_payment ? "__fund" : (r.payer_member_id || "");
+  const linked = r.day_number ? `<p class="t-note">Gắn khung giờ: Ngày ${r.day_number} ${esc(r.time_label || "")}. Đổi ngày/giờ thì sửa trong Supabase.</p>` : "";
+  costDialog().innerHTML = `<form method="dialog" class="cost-form">
+    <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>${linked}
+    <label>Nhóm<input name="group" value="${esc(r.group_name)}"></label>
+    <label>Tên khoản<input name="label" value="${esc(r.label)}" required></label>
+    <label>Số tiền (VND)<input name="amount" type="number" min="0" step="1000" value="${r.amount_vnd ?? ""}" required></label>
+    <label>Người chi<select name="payer"><option value="">— chưa chọn —</option>
+      ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
+      <option value="__fund" ${payer === "__fund" ? "selected" : ""}>Quỹ chung</option></select></label>
+    <fieldset><legend>Không đóng</legend>${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</fieldset>
+    ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
+    <p class="ed-msg" id="cost-dlg-msg"></p>
+    <div class="cost-dlg-btns">${row ? `<button type="button" class="cost-dlg-del">Xoá</button>` : ""}<span class="grow"></span>
+      <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save">Lưu</button></div>
+  </form>`;
+  costDialog().showModal();
+}
+async function reloadAfterEdit() {
+  await loadItinerary();
+  await checkEditor();
+  renderItinerary();
+  renderCosts();
+}
+async function saveCost() {
+  const dlg = costDialog(), f = dlg.querySelector("form"), msg = $("cost-dlg-msg");
+  const val = n => f.elements[n].value.trim();
+  const amount = Math.round(Number(val("amount")));
+  if (!val("label") || !Number.isFinite(amount) || amount < 0) { msg.textContent = "Điền tên khoản và số tiền hợp lệ."; return; }
+  const kind = editing ? editing.kind : (costMode === "act" ? "actual" : "estimate");
+  const payer = val("payer");
+  const body = { trip_id: TRIP.tripId, kind, group_name: val("group") || "Khác", label: val("label"), amount_vnd: amount,
+    payer_member_id: payer && payer !== "__fund" ? payer : null, is_fund_payment: payer === "__fund",
+    is_optional: kind === "estimate" && !!f.elements.optional?.checked };
+  const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
+  try {
+    let id = editing?.id;
+    if (editing) await sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+    else id = (await sbFetch(`/rest/v1/costs?select=id`, { method: "POST", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }))[0].id;
+    await sbFetch(`/rest/v1/cost_excluded_members?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    if (excluded.length) await sbFetch(`/rest/v1/cost_excluded_members`, { method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(excluded.map(m => ({ cost_id: id, member_id: m }))) });
+    dlg.close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+async function deleteCost() {
+  if (!editing || !confirm(`Xoá khoản "${editing.label}"? Không khôi phục được.`)) return;
+  try {
+    await sbFetch(`/rest/v1/costs?id=eq.${editing.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    costDialog().close();
+    await reloadAfterEdit();
+  } catch (e) { $("cost-dlg-msg").textContent = "Không xoá được: " + e.message; }
 }
 
 /* ---------- Phòng ---------- */
@@ -851,6 +988,18 @@ const CLICKS = [
     box.querySelectorAll(".room-gal").forEach(g => { g.hidden = !g.classList.contains("set-" + el.dataset.set); });
   }],
   [".cost-mode button", el => { costMode = el.dataset.costMode; renderCosts(); }],
+  [".cost-login", async () => {
+    const email = $("ed-email").value.trim(), msg = $("ed-msg");
+    if (!email.includes("@")) { msg.textContent = "Nhập email hợp lệ."; return; }
+    try { await sendMagicLink(email); msg.textContent = "Đã gửi link. Mở thư và bấm link để đăng nhập (xem cả mục Spam)."; }
+    catch (e) { msg.textContent = "Không gửi được link (" + e.message + ")."; }
+  }],
+  [".cost-logout", () => { saveSession(null); isEditorNow = false; renderCosts(); }],
+  [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
+  [".cost-add", () => openCostDialog()],
+  [".cost-dlg-cancel", () => costDialog().close()],
+  [".cost-dlg-save", () => saveCost()],
+  [".cost-dlg-del", () => deleteCost()],
   [".cg-toggle-all", el => {
     const groups = [...document.querySelectorAll(".cost-group")], open = groups.some(g => !g.open);
     groups.forEach(g => { g.open = open; });
@@ -880,7 +1029,9 @@ renderFooter();
 renderRooms();
 renderPhotos();
 showTab(tabFromHash(location.hash.slice(1)) || "lichtrinh", false);
-loadItinerary().finally(() => {     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
+captureSessionFromHash(); loadSession();
+loadItinerary().finally(async () => {     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
+  await checkEditor();
   renderItinerary();
   initMap();
   renderCosts();

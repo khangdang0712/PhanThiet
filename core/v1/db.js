@@ -92,6 +92,12 @@
       costs: cost, actual,
       members: members.map(m => m.name), deposits,
       fundHolder: nameOf(trip.fund_holder_id), errors: [],
+      // để trang sửa được: id chuyến, id thành viên theo tên, và từng dòng chi phí gốc (có id)
+      tripId: trip.id,
+      memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
+      costRows: costs.map(c => ({ id: c.id, kind: c.kind, day_number: c.day_number, time_label: c.time_label,
+        group_name: c.group_name, label: c.label, amount_vnd: c.amount_vnd, payer_member_id: c.payer_member_id,
+        is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean) })),
     };
   }
 
