@@ -253,7 +253,7 @@
   .itin-gal .gallery img { object-fit: contain; background: var(--surface-2); }
   .itin-gal.with-info .gallery { aspect-ratio: auto; align-items: flex-start; }
   .itin-gal.with-info figure { display: flex; flex-direction: column; }
-  .itin-gal .ph { position: relative; height: 100%; }
+  .gallery .ph { position: relative; height: 100%; }   /* khung ảnh cao bằng khung 4:3 để ảnh phủ kín (object-fit: cover) */
   .itin-gal.with-info .ph { height: auto; }
   .itin-gal.with-info figure img { aspect-ratio: 4 / 3; height: auto; }
   .itin-gal.with-info .gal-btn { top: 0; transform: none; margin-top: calc(37.5% - 15px); }

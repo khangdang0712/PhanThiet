@@ -472,19 +472,9 @@ const ITINERARY = [
       },
       {
         "time": "12:00",
-        "title": "Ăn trưa trên đường",
-        "note": "Chọn một trong hai cách dưới đây.",
+        "title": "Đến Mũi Né, ăn trưa",
         "amount": 560000,
-        "choices": [
-          {
-            "name": "Nghỉ ăn trưa sớm nếu đói",
-            "note": "Khoảng 12:00, dừng ở trạm nghỉ hoặc quán dọc cao tốc, nghỉ 30–45 phút rồi đi tiếp đến Mũi Né."
-          },
-          {
-            "name": "Đến Mũi Né, ăn trưa",
-            "note": "Khoảng 13:00, ăn ở quán gần đường vào Mũi Né, sau đó mới đi nhận phòng."
-          }
-        ]
+        "note": "Khoảng 13:00, ăn ở quán gần đường vào Mũi Né, sau đó mới đi nhận phòng."
       },
       {
         "time": "14:00",
@@ -1154,7 +1144,7 @@ const ITINERARY = [
 
 /** @type {Costs} */
 const COSTS = {
-  "intro": "Ước tính cho 7 người, 2 đêm. Giá xăng 20.000đ/lít, jeep 1 xe. Các khoản ăn uống lấy từ lịch trình. Chưa kiểm tra giá hiện tại, nên xem lại trước khi chốt.",
+  "intro": "Ước tính cho 7 người, 2 đêm. Giá xăng 20.000đ/lít, jeep 1 xe. Các khoản ăn uống lấy từ lịch trình.",
   "reserve": 0.1,
   "items": [
     {
