@@ -576,6 +576,18 @@ function costItems(mode = costMode) {
 const sumOf = arr => arr.reduce((t, i) => t + i.amount, 0);
 const shortLabel = i => i.label.replace(/^\d{1,2}:\d{2}\s+/, "").split(" (")[0];
 
+let spentByMember = {};   // khoản ứng trước của từng người (bảng quyết toán đang hiện) — cho hộp "n khoản ›"
+function openSpent(m) {
+  const list = spentByMember[m] || [];
+  let dlg = $("spent-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="spent-dlg" class="cost-dlg"></dialog>`); dlg = $("spent-dlg"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>${esc(m)} đã ứng trước</h3>
+    <ul class="settle-list">${list.map(i => `<li><span>${esc(i.label)}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
+      <li class="spent-total"><span>Tổng</span><b class="amt">${fmtVnd(sumOf(list))}</b></li></ul>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
+  dlg.showModal();
+}
 function memberTables(items, members) {
   const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
   const key = s => s.trim().toLowerCase();
@@ -598,7 +610,7 @@ function memberTables(items, members) {
   const memberOf = p => members.find(m => key(m) === key(p || ""));
   const spentItems = m => items.filter(i => i.payer && memberOf(i.payer) === m);
   const paidBy = m => sumOf(spentItems(m));
-  const spentNote = (m, amt) => spentItems(m).map(i => esc(shortLabel(i)) + (amt ? ` ${num(i.amount)}` : "")).join(", ");
+  spentByMember = Object.fromEntries(members.map(m => [m, spentItems(m).map(i => ({ label: shortLabel(i), amount: i.amount }))]));
   const unknownPayers = items.filter(i => i.payer && !memberOf(i.payer));
   const unpaid = items.filter(i => !memberOf(i.payer));                 // khoản chưa ghi người chi (hoặc tên không khớp)
   const unpaidTotal = sumOf(unpaid) + reserve;                          // dự phòng cũng chưa ai trả
@@ -617,18 +629,20 @@ function memberTables(items, members) {
   rows.forEach(r => { r.paid = r.dep + r.spent; r.left = r.due - r.dep - r.spent + r.held; });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
   const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
-  // trên điện thoại ẩn các cột chi tiết (.detail): chia đều, từng khoản, giữ tiền nhóm
+  // cột Chia đều chỉ hiện khi có khoản miễn cho ai đó (không có thì Chia đều = Tổng/người)
   const d = settle ? " detail" : "";
   const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
-  const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b><small>nhận lại</small></td>` : `<td class="num"><b>${num(v)}</b></td>`);
-  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th aria-label="Thành viên"></th><th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>
+  // Còn lại theo góc nhìn ví mỗi người: − phải đóng thêm, + được trả lại
+  const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b></td>`
+    : v > 0.5 ? `<td class="num owe"><b>−${num(v)}</b></td>` : `<td class="num zero"><b>0</b></td>`);
+  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th aria-label="Thành viên"></th>${partial.length ? `<th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
     ${settle ? `<th class="num">Tổng/người</th><th class="num">Ứng trước</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
-      <td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
-      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, true)}</small>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
-    <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
+      ${partial.length ? `<td class="num${d}">${num(commonEach)}</td>` : ""}${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
+      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<button type="button" class="spent-more" data-m="${esc(r.m)}">${spentItems(r.m).length} khoản ›</button>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+    <tr class="sum"><td>Tổng</td>${partial.length ? `<td class="num${d}">${num(commonEach * n)}</td>` : ""}${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
       ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
@@ -669,8 +683,9 @@ function memberTables(items, members) {
   return `<h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
     <h3 class="cost-h">2. Bảng quyết toán ${n} thành viên</h3>
     ${settle ? `<div class="how-note">
-      <p><b class="ok">Còn lại</b> (số thường): còn thiếu, cần chuyển thêm.</p>
-      <p><b class="ok">+ nhận lại</b>: đã ứng nhiều hơn phần mình phải chịu, được trả lại.</p>
+      <p><b class="ok">Tổng/người</b>: chi phí tổng chuyến đi của mỗi người.</p>
+      <p><b class="ok">Còn lại</b> (đã trừ tiền cọc và tiền ứng trước):</p>
+      <ul class="how-list"><li><b class="owe">−</b> còn phải đóng thêm</li><li><b class="ok">+</b> được trả lại</li></ul>
       ${totalDep ? `<p><b class="ok">Tiền đã cọc</b>: ${depEach ? `mỗi người ${num(depEach)}đ` : "theo từng người"}, đã trừ vào Còn lại.</p>` : ""}</div>` : ""}
     <div class="table-wrap">${people}</div>${check}${moves}${warn}`;
 }
@@ -1091,6 +1106,8 @@ const CLICKS = [
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-add", () => openCostDialog()],
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; }],
+  [".spent-more", el => openSpent(el.dataset.m)],
+  [".spent-close", () => $("spent-dlg").close()],
   [".cost-dlg-cancel", () => costDialog().close()],
   [".cost-dlg-save", () => saveCost()],
   [".cost-dlg-del", () => askDelete()],
