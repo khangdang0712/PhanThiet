@@ -388,6 +388,9 @@
 .cc-total { margin-top: 6px !important; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
 .cc-break { margin-top: 2px !important; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cost-h { font-size: 16px; margin: 0 0 8px; }
+/* Tab Chi phí dùng Arial: gọn hơn Lexend, số tiền dễ dò cột (Android không có Arial → Roboto/hệ thống) */
+#tab-chiphi, #tab-chiphi button { font-family: Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; }
+
 /* Bảng phân bổ + số tiền mỗi người (khi có danh sách thành viên) */
 .cost-sum-line { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--sea-soft); font-size: 14px; color: var(--text); }
 .cost-sum-line b { font-size: 18px; font-variant-numeric: tabular-nums; }
