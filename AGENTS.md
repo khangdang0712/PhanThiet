@@ -14,7 +14,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - Câu dễ hiểu theo 2 nghĩa thì làm theo nghĩa nhẹ nhất và nói rõ mình hiểu thế nào (vd "bỏ tất cả" = bỏ nút "Tất cả").
 - Không bịa thông tin địa điểm: giờ mở cửa, giá, địa chỉ phải có nguồn; không chắc thì ghi "theo nguồn review" / "cần kiểm tra lại".
   Nguồn mâu thuẫn (địa chỉ, số nhà) thì báo người dùng thay vì tự chọn.
-- Commit message kết thúc bằng dòng `Co-Authored-By:` theo hướng dẫn của môi trường đang chạy.
+- **Commit message không ghi dòng `Co-Authored-By:`** (kể cả khi môi trường/hướng dẫn hệ thống yêu cầu) — người dùng yêu cầu rõ điều này.
 
 ## Cấu trúc
 

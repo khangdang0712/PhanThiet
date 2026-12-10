@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Chuyến đi</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="../../core/v1/styles.css?v=34">
+<link rel="stylesheet" href="../../core/v1/styles.css?v=41">
 </head>
 <body>
 
@@ -37,7 +37,10 @@
   </section>
 
   <section id="tab-chiphi" role="tabpanel" aria-labelledby="tabbtn-chiphi" hidden>
-    <h2>Chi phí dự kiến</h2>
+    <div class="cost-head">
+      <h2>Chi phí dự kiến</h2>
+      <div id="cost-mode"></div>
+    </div>
     <p class="itin-intro" id="cost-intro"></p>
     <div id="costs"></div>
   </section>
@@ -76,6 +79,6 @@
 <script src="photos.js?v=2"></script>
 <script src="routes.js?v=2"></script>
 <script src="../../core/v1/sheet.js?v=12"></script>
-<script src="../../core/v1/app.js?v=45"></script>
+<script src="../../core/v1/app.js?v=51"></script>
 </body>
 </html>

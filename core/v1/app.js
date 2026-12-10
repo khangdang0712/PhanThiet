@@ -626,14 +626,15 @@ function memberTables(items, members) {
       <div class="fund-left${fundIn - fundOut < 0 ? " neg" : ""}"><small>Còn trong quỹ</small><b>${fmtVnd(fundIn - fundOut)}</b></div>
     </div>
     ${fundItems.length ? `<ul class="fund-items">${fundItems.map(i => `<li><span>${esc(shortLabel(i))}</span><span>${fmtVnd(i.amount)}</span></li>`).join("")}</ul>` : ""}
-    ${settle ? `<ul class="fund-howto">
-      <li><b>Còn lại</b> là số dương → nộp thêm${holder ? ` cho ${holder}` : " vào quỹ"}.</li>
-      <li><b class="ok">+ nhận lại</b> → được trả lại từ quỹ.</li></ul>` : ""}
   </section>` : "";
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${fundIn ? ` · đã cọc ${fmtVnd(fundIn)}` : ""}</div>
     <h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
-    <h3 class="cost-h">2. Bảng chi tiết từng thành viên</h3><div class="table-wrap">${people}</div>${fund}${warn}`;
+    <h3 class="cost-h">2. Bảng chi tiết từng thành viên</h3>
+    ${settle ? `<div class="how-note">
+      <p><b class="ok">Còn lại</b> (số thường): còn thiếu, nộp thêm${holder ? ` cho ${holder}` : " vào quỹ"}.</p>
+      <p><b class="ok">+ nhận lại</b>: đã chi hộ nhiều hơn phần mình phải chịu, được trả lại từ quỹ.</p></div>` : ""}
+    <div class="table-wrap">${people}</div>${fund}${warn}`;
 }
 
 function costCards(items) {
@@ -656,15 +657,11 @@ function costCards(items) {
 }
 
 function renderCosts() {
-  $("cost-intro").textContent = COSTS.intro || "";
   const mode = costMode, items = costItems(mode), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
-  const estTotal = sumOf(costItems("est")), actTotal = sumOf(costItems("act")), gap = actTotal - estTotal;
   const modeBar = `<div class="cost-mode" role="tablist">
       <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button>
-      <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Ước tính</button></div>
-    <p class="cost-compare">Ước tính <b>${fmtVnd(estTotal)}</b> · Thực tế <b>${fmtVnd(actTotal)}</b>${actTotal && gap ? ` <span class="${gap > 0 ? "over" : "under"}">(${gap > 0 ? "+" : "−"}${fmtVnd(Math.abs(gap))})</span>` : ""}</p>
-    ${mode === "act" && !items.length ? `<p class="data-src">Chưa có khoản thực tế nào. Điền vào tab "Thực tế" trên Sheet, bảng bên dưới sẽ tự cập nhật.</p>` : ""}`;
+      <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Ước tính</button></div>`;
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
     (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
     (i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : "");
@@ -677,8 +674,9 @@ function renderCosts() {
       </tbody></table>
     </details>`;
   }).join("");
+  $("cost-mode").innerHTML = modeBar;
+  $("cost-intro").textContent = mode === "est" ? COSTS.intro || "" : "";   // giới thiệu ước tính chỉ hiện ở tab Ước tính
   $("costs").innerHTML = `
-    ${modeBar}
     ${members ? memberTables(items, members) : costCards(items)}
     <h3 class="cost-h">${members ? "3. " : ""}Chi tiết từng khoản</h3>
     <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
