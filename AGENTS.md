@@ -55,7 +55,7 @@ template/                     khung để tạo chuyến mới
 
 ## Dữ liệu và ảnh
 
-- **Lịch trình và chi phí Phan Thiết nằm trên Google Sheet** (`TRIP.sheet`, tab Lịch trình / Ngày / Chi phí / Thực tế / Chung / Thành viên), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
+- **Nguồn dữ liệu chính: Supabase** (`TRIP.supabase`, đọc qua `core/v1/db.js`; schema trong `db/001_schema.sql`, quyền sửa `db/002_editors.sql`, `db/003_grants.sql`). Sheet vẫn là dự phòng (`TRIP.sheet`), và là nơi nhập liệu cũ: `tools/sheet_to_sql.js` sinh `db/seed_<slug>.sql` để nạp lại. Lịch trình và chi phí Phan Thiết hiện nằm trên Google Sheet (`TRIP.sheet`, tab Lịch trình / Ngày / Chi phí / Thực tế / Chung / Thành viên), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
   thì sửa trên Sheet (connector Google Sheets) theo đúng cột / thứ tự dòng mô tả trong README, không sửa `ITINERARY` / `COSTS` trong data.js.
   Google Sheets trả về tab đầu tiên nếu tên tab sai → sheet.js luôn kiểm tra dòng tiêu đề; giữ nguyên tên tab và tiêu đề cột.
   Mọi khoản tiền ở tab Chi phí (ước tính); khoản có Ngày + Giờ gắn vào khung giờ tương ứng. Tab Thực tế cùng cột với Chi phí nhưng tính riêng, không gắn khung giờ (web có nút Thực tế | Ước tính). Sheet để vùng Việt Nam: công thức dùng `;`.

@@ -32,6 +32,8 @@ interface Trip {
   albumUrl?: string;
   /** ID Google Sheet chứa lịch trình (phần giữa /d/ và /edit trong link). Có thì lịch trình (và chi phí nếu Sheet có tab "Chi phí") đọc từ Sheet; ITINERARY / COSTS chỉ là dự phòng. */
   sheet?: string;
+  /** Supabase (ưu tiên hơn Sheet nếu có): url = https://<ref>.supabase.co, anonKey = khoá publishable, slug = tên chuyến trong bảng trips. */
+  supabase?: { url: string; anonKey: string; slug: string };
   /** Tên thành viên — có thì tab Chi phí hiện bảng số tiền từng người (Sheet: dòng "Thành viên" ở tab Chung). */
   members?: string[];
   /** Số tiền mỗi thành viên đã cọc, theo tên (Sheet: tab "Thành viên", cột Đã cọc). */

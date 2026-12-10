@@ -242,17 +242,25 @@ function applyItinerary(d, src, at) {
   if (currentDay >= ITINERARY.length) currentDay = 0;
   pointsCache.clear();
 }
+// Thứ tự: Supabase (TRIP.supabase) → Google Sheet (TRIP.sheet) → bản lưu trên máy → data.js
+async function fetchTrip() {
+  const timeout = ms => new Promise((_, no) => setTimeout(() => no(new Error("quá thời gian chờ")), ms));
+  if (TRIP.supabase && typeof TripDb !== "undefined") {
+    try { return { d: await Promise.race([TripDb.load(TRIP.supabase), timeout(8000)]), src: "supabase" }; }
+    catch (e) { console.warn("Không tải được Supabase:", e); }
+  }
+  return { d: await Promise.race([TripSheet.load(TRIP.sheet), timeout(8000)]), src: "sheet" };
+}
 async function loadItinerary() {
-  if (!TRIP.sheet || typeof TripSheet === "undefined") return;
+  if (!(TRIP.supabase || TRIP.sheet)) return;
   $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
   $("costs").innerHTML = `<p class="data-src">Đang tải chi phí…</p>`;
   try {
-    const timeout = new Promise((_, no) => setTimeout(() => no(new Error("quá thời gian chờ")), 8000));
-    const d = await Promise.race([TripSheet.load(TRIP.sheet), timeout]);
-    applyItinerary(d, "sheet");
+    const { d, src } = await fetchTrip();
+    applyItinerary(d, src);
     store(() => localStorage.setItem(SHEET_CACHE_KEY, JSON.stringify({ at: Date.now(), d })));
   } catch (e) {
-    console.warn("Không tải được Google Sheets:", e);
+    console.warn("Không tải được dữ liệu:", e);
     const cached = store(() => JSON.parse(localStorage.getItem(SHEET_CACHE_KEY)), null);
     if (cached?.d) applyItinerary(cached.d, "cache", cached.at);
     dataSource.failed = true;
@@ -263,8 +271,8 @@ function dataSourceNote() {
   document.querySelectorAll(".data-src").forEach(el => el.remove());
   const msgs = [];
   if (dataSource.failed) msgs.push(dataSource.src === "cache"
-    ? `Không tải được Google Sheets — đang hiện bản lưu lúc ${new Date(dataSource.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.`
-    : "Không tải được Google Sheets — đang hiện bản dự phòng.");
+    ? `Không tải được dữ liệu mới nhất — đang hiện bản lưu lúc ${new Date(dataSource.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.`
+    : "Không tải được dữ liệu mới nhất — đang hiện bản dự phòng.");
   (dataSource.errors || []).forEach(m => msgs.push("Sheet: " + m));
   return msgs.length ? `<p class="data-src warn">⚠️ ${msgs.map(esc).join("<br>")}</p>` : "";
 }
