@@ -586,7 +586,7 @@ function memberTables(items, members) {
   // 1. tổng hợp: hạng mục · số tiền · ghi chú cách chia
   const row = (label, amount, note, cls = "") => `<tr class="${cls}"><td>${label}</td><td class="num">${fmtVnd(amount)}</td><td class="note-cell">${note}</td></tr>`;
   const alloc = `<table class="split-table"><thead><tr><th>Hạng mục</th><th class="num">Số tiền</th><th>Ghi chú</th></tr></thead><tbody>
-    ${row("Chi phí chung", common, `Chia ${n} người`)}
+    ${row("Chia đều", common, `Chia ${n} người`)}
     ${partial.map(i => row(esc(shortLabel(i)), i.amount, `Chia ${payers(i).length} người, ${esc(i.exclude.join(", "))} miễn`)).join("")}
     ${reserve ? row(`Dự phòng ${pct}%`, reserve, `Chia ${n} người`) : ""}
     ${row("Tổng chi phí", total, "", "sum")}
@@ -613,7 +613,7 @@ function memberTables(items, members) {
   const d = settle ? " detail" : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b><small>nhận lại</small></td>` : `<td class="num"><b>${num(v)}</b></td>`);
-  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>
+  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
     ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}${key(r.m) === key(TRIP.fundHolder || "") ? `<small>giữ quỹ</small>` : ""}</td>
