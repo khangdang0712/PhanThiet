@@ -835,6 +835,16 @@ function renderPick(box) {
   ul.hidden = false;
 }
 document.addEventListener("input", e => { const box = e.target.closest?.(".pick"); if (box) renderPick(box); });
+// ô số tiền: tự thêm dấu chấm phân cách hàng nghìn khi gõ (1000000 → 1.000.000)
+document.addEventListener("input", e => {
+  if (!e.target.matches?.(".money-input")) return;
+  const el = e.target, digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, "").length;
+  const digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  el.value = digits ? Number(digits).toLocaleString("vi-VN") : "";
+  let pos = 0, seen = 0;                                  // giữ con trỏ sau đúng số chữ số đã gõ
+  while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
+  el.setSelectionRange(pos, pos);
+});
 document.addEventListener("focusin", e => { if (e.target.matches?.(".pick-input")) renderPick(e.target.closest(".pick")); });
 document.addEventListener("click", e => {   // bấm ra ngoài thì đóng danh sách
   document.querySelectorAll(".pick-list").forEach(ul => { if (!ul.closest(".pick").contains(e.target)) ul.hidden = true; });
@@ -856,7 +866,7 @@ function openCostDialog(row) {
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>${linked}
     ${pickField("group", "Nhóm", uniq((TRIP.costRows || []).map(x => x.group_name)), r.group_name)}
     ${pickField("label", "Tên khoản", uniq((TRIP.costRows || []).map(x => x.label)), r.label)}
-    <label>Số tiền (VND)<input name="amount" type="number" min="0" step="1000" value="${r.amount_vnd ?? ""}" required></label>
+    <label>Số tiền (VND)<input name="amount" class="money-input" inputmode="numeric" autocomplete="off" value="${r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : ""}" placeholder="vd 1.000.000"></label>
     <label>Người chi<span class="sel"><select name="payer"><option value="">— chưa chọn —</option>
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
       </select></span></label>
@@ -879,7 +889,8 @@ async function saveCost() {
   await checkEditor();
   if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   const val = n => f.elements[n].value.trim();
-  const amount = Math.round(Number(val("amount")));
+  const digits = val("amount").replace(/\D/g, "");
+  const amount = digits ? Number(digits) : NaN;
   if (!val("label") || !Number.isFinite(amount) || amount < 0) { msg.textContent = "Điền tên khoản và số tiền hợp lệ."; return; }
   const kind = editing ? editing.kind : (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
