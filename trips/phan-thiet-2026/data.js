@@ -1187,12 +1187,10 @@ const COSTS = {
   "scenarios": [
     {
       "label": "Không đi jeep",
-      "icon": "🚗",
       "includeOptional": false
     },
     {
       "label": "Có đi jeep 1 xe",
-      "icon": "🏜️",
       "includeOptional": true
     }
   ],

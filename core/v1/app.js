@@ -1,6 +1,6 @@
 // Giao diện dùng chung cho mọi chuyến đi (core v1).
 // Dữ liệu từng chuyến nằm trong trips/<chuyến>/data.js, photos.js, routes.js — không cần sửa file này.
-// Nếu TRIP.sheet có ID Google Sheet thì lịch trình đọc từ Sheet (core/v1/sheet.js), data.js chỉ còn là bản dự phòng.
+// Nếu TRIP.sheet có ID Google Sheet thì lịch trình + chi phí đọc từ Sheet (core/v1/sheet.js), data.js chỉ còn là bản dự phòng.
 // Kiểu dữ liệu (TRIP, PLACES, ITINERARY, COSTS...) mô tả trong core/v1/types.d.ts.
 
 /* ---------- Tiện ích ---------- */
@@ -226,13 +226,14 @@ function selectOption(si, k, fromMap) {
   if (tripMap) setMapDay(di);
 }
 
-/* ---------- Lịch trình từ Google Sheets ----------
+/* ---------- Lịch trình + chi phí từ Google Sheets ----------
    Tải Sheet khi mở trang; lỗi / quá 8 giây thì dùng bản lưu lần trước trên máy, không có nữa thì dùng data.js. */
 const SHEET_CACHE_KEY = "trip-sheet-" + (TRIP.slug || TRIP.title);
 function applyItinerary(d, src, at) {
   ITINERARY.splice(0, ITINERARY.length, ...d.days);
   if (d.title) TRIP.itineraryTitle = d.title;
   if (d.intro != null) itinIntro = d.intro;
+  if (d.costs) Object.assign(COSTS, d.costs);       // tab "Chi phí" của Sheet (nếu có) thay phần chi phí trong data.js
   dataSource = { src, at, errors: d.errors || [] };
   if (currentDay >= ITINERARY.length) currentDay = 0;
   pointsCache.clear();
@@ -548,16 +549,16 @@ function renderCosts() {
   $("cost-intro").textContent = COSTS.intro || "";
   const items = [...COSTS.items];
   ITINERARY.forEach(day => day.slots.forEach(sl => {
-    if (sl.amount) items.push({ group: (COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title, amount: sl.amount, optional: !!sl.optional });
+    if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title, amount: sl.amount, optional: !!sl.optional });
   }));
   const sum = arr => arr.reduce((t, i) => t + i.amount, 0);
   const pct = Math.round((COSTS.reserve || 0) * 100);
-  const scenarios = COSTS.scenarios?.length ? COSTS.scenarios : [{ label: "Tổng dự kiến", icon: "💰", includeOptional: true }];
+  const scenarios = COSTS.scenarios?.length ? COSTS.scenarios : [{ label: "Tổng dự kiến", includeOptional: true }];
   const card = sc => {
     const base = sum(items.filter(i => sc.includeOptional || !i.optional));
     const res = base * (COSTS.reserve || 0), total = base + res;
     return `<div class="cost-card">
-      <p class="cc-label">${esc(sc.icon || "")} ${esc(sc.label)}</p>
+      <p class="cc-label">${esc(sc.label)}</p>
       <p class="cc-pp"><b>${(total / TRIP.people / 1e6).toFixed(2).replace(".", ",")}</b><span> triệu/người</span></p>
       <p class="cc-total">Cả nhóm: ${fmtM(total)}</p>
       ${pct ? `<p class="cc-break">${fmtM(base)} + dự phòng ${pct}% (${fmtM(res)})</p>` : ""}

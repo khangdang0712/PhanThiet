@@ -30,7 +30,7 @@ interface Trip {
   footerNote?: string;
   /** Link album ảnh đầy đủ (Google Photos...). */
   albumUrl?: string;
-  /** ID Google Sheet chứa lịch trình (phần giữa /d/ và /edit trong link). Có thì lịch trình đọc từ Sheet, ITINERARY chỉ là dự phòng. */
+  /** ID Google Sheet chứa lịch trình (phần giữa /d/ và /edit trong link). Có thì lịch trình (và chi phí nếu Sheet có tab "Chi phí") đọc từ Sheet; ITINERARY / COSTS chỉ là dự phòng. */
   sheet?: string;
   /** Chỗ ở — mốc 🏨 trên bản đồ. */
   base?: { name: string; /** Tên + địa chỉ để Google Maps tìm. */ map?: string; ll: LatLng };
@@ -127,6 +127,8 @@ interface Slot extends ItineraryItem {
   amount?: number;
   /** true = khoản tuỳ chọn trong tab Chi phí. */
   optional?: boolean;
+  /** Nhóm trong tab Chi phí (mặc định COSTS.itineraryGroup), luôn kèm " · Ngày N". */
+  costGroup?: string;
   choices?: Choice[];
 }
 
@@ -154,7 +156,7 @@ interface Costs {
   itineraryGroup?: string;
   note?: string;
   /** Mỗi phương án là một thẻ tổng ở tab Chi phí. */
-  scenarios?: { label: string; icon?: string; includeOptional: boolean }[];
+  scenarios?: { label: string; includeOptional: boolean }[];
   /** Chi phí cố định (phòng, xăng, vé...). */
   items: CostItem[];
 }

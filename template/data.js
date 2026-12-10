@@ -99,8 +99,8 @@ const COSTS = {
   itineraryGroup: "Ăn uống",
   note: "",
   scenarios: [                       // mỗi phương án là một thẻ tổng ở tab Chi phí
-    { label: "Không gồm mục tuỳ chọn", icon: "💰", includeOptional: false },
-    { label: "Gồm mục tuỳ chọn", icon: "✨", includeOptional: true }
+    { label: "Không gồm mục tuỳ chọn", includeOptional: false },
+    { label: "Gồm mục tuỳ chọn", includeOptional: true }
   ],
   items: [
     { group: "Phòng & di chuyển", label: "Phòng", amount: 3000000 },

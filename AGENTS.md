@@ -55,8 +55,10 @@ template/                     khung để tạo chuyến mới
 
 ## Dữ liệu và ảnh
 
-- **Lịch trình Phan Thiết nằm trên Google Sheet** (`TRIP.sheet`), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
-  thì sửa trên Sheet (connector Google Sheets) theo đúng cột / thứ tự dòng mô tả trong README, không sửa `ITINERARY` trong data.js.
+- **Lịch trình và chi phí Phan Thiết nằm trên Google Sheet** (`TRIP.sheet`, tab Lịch trình / Ngày / Chi phí / Chung), không phải `data.js`. Người dùng tự sửa Sheet; agent sửa lịch trình
+  thì sửa trên Sheet (connector Google Sheets) theo đúng cột / thứ tự dòng mô tả trong README, không sửa `ITINERARY` / `COSTS` trong data.js.
+  Google Sheets trả về tab đầu tiên nếu tên tab sai → sheet.js luôn kiểm tra dòng tiêu đề; giữ nguyên tên tab và tiêu đề cột.
+  Mọi khoản tiền ở tab Chi phí; khoản có Ngày + Giờ gắn vào khung giờ tương ứng. Sheet để vùng Việt Nam: công thức dùng `;`.
   Đổi cấu trúc cột → sửa `core/v1/sheet.js` (cả `fromSheet` lẫn `toSheet`) và kiểm tra vòng: toSheet → CSV → fromSheet phải ra y hệt.
 
 - **Ảnh địa điểm / quán / khách sạn: dùng link trên mạng, không lưu vào repo** (repo phải nhẹ). Chỉ ảnh sau chuyến đi mới

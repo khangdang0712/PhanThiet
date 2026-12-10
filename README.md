@@ -118,15 +118,24 @@ Một số trường hay dùng của khung giờ:
 `ll: "base"` (điểm này là chỗ ở) · `approx: true` (ghim gần đúng) · `price` (giá tham khảo dạng chữ) ·
 `cost` (chi phí phát sinh, hiện màu cam) · `optional: true` (khoản tuỳ chọn ở tab Chi phí).
 
-### Sửa lịch trình bằng Google Sheets (không cần deploy)
+### Sửa lịch trình và chi phí bằng Google Sheets (không cần deploy)
 
-Nếu `TRIP.sheet` có ID một Google Sheet, trang đọc lịch trình **từ Sheet mỗi lần mở**; `ITINERARY` trong `data.js` chỉ còn là bản dự phòng.
+Nếu `TRIP.sheet` có ID một Google Sheet, trang đọc lịch trình và chi phí **từ Sheet mỗi lần mở**; `ITINERARY` / `COSTS` trong `data.js` chỉ còn là bản dự phòng.
 Sửa Sheet xong → tải lại trang là thấy (bản đồ, km, tab Chi phí tự cập nhật). Sheet của chuyến Phan Thiết:
 https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k/edit
 
 - Sheet phải chia sẻ **"Bất kỳ ai có đường liên kết — Người xem"** (chỉ bạn có quyền sửa).
-- 3 tab, giữ nguyên tên tab và dòng tiêu đề:
-  - **Chung**: tiêu đề lịch trình, đoạn giới thiệu.
+- 4 tab, giữ nguyên tên tab và dòng tiêu đề:
+  - **Chung**: tiêu đề lịch trình, đoạn giới thiệu, và các dòng thiết lập chi phí
+    (`Chi phí: giới thiệu`, `Chi phí: dự phòng (%)` — vd `10%`, `Chi phí: nhóm khoản theo lịch trình`, `Chi phí: ghi chú`).
+  - **Chi phí**: **mọi khoản tiền** nằm ở đây.
+    - Loại `Khoản` **có Ngày + Giờ** (vd `2` · `11:30`): gắn vào khung giờ đó — trang hiện "💰 Ước tính cả nhóm" ngay trong lịch trình,
+      tab Chi phí xếp vào nhóm "<Nhóm> · Ngày 2". Ngày/Giờ phải trùng với một khung giờ ở tab Lịch trình (sai thì có cảnh báo, vẫn được cộng).
+    - Loại `Khoản` **không có Ngày**: khoản cố định (phòng, xăng, vé...), xếp theo cột Nhóm.
+    - `x` ở *Khoản tuỳ chọn*: khoản chỉ cộng ở thẻ tổng nào có `x` ở *Gồm khoản tuỳ chọn*.
+    - Loại `Phương án`: mỗi dòng là một thẻ tổng trên web (Tên, Gồm khoản tuỳ chọn).
+    - Cột I–J (nền vàng) là ô **tự tính bằng công thức** để xem nhanh: tổng, khoản tuỳ chọn, dự phòng, **mỗi người**, ăn uống theo ngày.
+      Trang web không đọc vùng này. Công thức trong Sheet tiếng Việt dùng dấu `;` (vd `=SUM(F2:F20;F25)`).
   - **Ngày**: mỗi dòng một ngày (số ngày, tên, "Thứ Sáu 18/12", chủ đề, `x` nếu cuối ngày về chỗ ở).
   - **Lịch trình**: mỗi dòng một mục; cột **Loại** + **thứ tự dòng** quyết định mục nào thuộc mục nào:
 
@@ -221,7 +230,7 @@ flowchart LR
 | Thêm / sửa toạ độ, đổi thứ tự điểm | Sửa `ll`, rồi chạy `python3 tools/build_routes.py phan-thiet-2026` để tra lại đường đi; tăng `routes.js?v=` |
 | Lấy toạ độ | Mở địa điểm trên Google Maps; trong link, số sau `!3d` là vĩ độ, sau `!4d` là kinh độ |
 | Thêm ảnh địa điểm / quán | Dán link ảnh trên mạng vào `images` (kèm `credit`, `page`). Không tải ảnh vào repo |
-| Đổi chi phí cố định | Sửa `COSTS.items`. Khoản theo lịch trình thì sửa `amount` của khung giờ |
+| Đổi chi phí, % dự phòng | Sửa tab **Chi phí** (bữa ăn ghi kèm Ngày + Giờ của khung giờ) / dòng `Chi phí: ...` trong tab **Chung** |
 | Đổi chỗ ở đã chọn | Sửa `TRIP.chosen` thành `id` của chỗ ở trong `PLACES` |
 | Thêm ảnh sau chuyến | `python3 tools/add_photos.py phan-thiet-2026 ~/Pictures/*.jpg` (tự nén 1600px + ảnh nhỏ, xoá GPS). Album đầy đủ: điền `TRIP.albumUrl` |
 | Tạo chuyến mới | Copy `template/` → `trips/<ten-chuyen-nam>/`, sửa `data.js`, thêm chuyến vào `trips.js` (và `DEFAULT_TRIP` nếu muốn mở mặc định) |

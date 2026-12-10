@@ -1,18 +1,29 @@
 // Đọc / ghi lịch trình dạng bảng (Google Sheets) — dùng chung cho trang web và tools/ (Node).
-// Sheet gồm 3 tab:
-//   "Chung"      2 cột: Mục | Nội dung  (dòng "Tiêu đề lịch trình", "Giới thiệu")
+// Sheet gồm 4 tab:
+//   "Chung"      2 cột: Mục | Nội dung  (dòng "Tiêu đề lịch trình", "Giới thiệu", và các dòng "Chi phí: ...")
 //   "Ngày"       mỗi dòng một ngày: Ngày | Tên ngày | Thứ, ngày | Chủ đề | Về chỗ ở cuối ngày | Không xuất phát từ chỗ ở | Màu
 //   "Lịch trình" mỗi dòng là một mục, THỨ TỰ DÒNG quyết định mục nào thuộc mục nào:
 //      Khung giờ   → một khung giờ của ngày ghi ở cột Ngày (bỏ trống = cùng ngày với dòng trên)
 //      Lựa chọn    → thuộc khung giờ gần nhất phía trên (nút A / B / C)
 //      Điểm dừng   → thuộc lựa chọn gần nhất phía trên (tuyến nhiều điểm trên bản đồ)
 //      Ảnh         → thuộc khung giờ / lựa chọn gần nhất phía trên
+//   "Chi phí"    (không bắt buộc) Loại | Ngày | Giờ | Nhóm | Tên | Số tiền | Khoản tuỳ chọn | Gồm khoản tuỳ chọn
+//      Khoản có Ngày + Giờ → gắn vào khung giờ đó (vd bữa ăn): hiện "Ước tính cả nhóm" trong lịch trình,
+//                            vào nhóm "<Nhóm hoặc 'Chi phí: nhóm khoản theo lịch trình'> · Ngày N"
+//      Khoản không Ngày    → khoản cố định (phòng, xăng, vé...), nhóm theo cột Nhóm
+//      Phương án           → một thẻ tổng ở tab Chi phí (vd "Không đi jeep" / "Có đi jeep")
+//   (Sheet cũ ghi tiền ở cột "Tiền cả nhóm" của tab Lịch trình vẫn đọc được, nếu tab Chi phí chưa có khoản nào ghi Ngày + Giờ.)
 // Ô đánh dấu (Gần đúng, Khoản tuỳ chọn, Về chỗ ở...) điền "x". Toạ độ: "10.93809, 108.28538" hoặc "chỗ ở".
 (function (root) {
   const COLS = ["Ngày", "Loại", "Giờ", "Tiêu đề / Tên", "Ghi chú", "Tìm trên Google Maps", "Toạ độ", "Tên trên bản đồ",
-    "Gần đúng", "Kiểu", "Tiền cả nhóm", "Khoản tuỳ chọn", "Giá tham khảo", "Chi phí phát sinh",
+    "Gần đúng", "Kiểu", "Giá tham khảo", "Chi phí phát sinh",
     "Link ảnh", "Nguồn ảnh", "Trang nguồn", "Quán", "Địa chỉ quán", "Giờ mở cửa"];
+  const LEGACY_MONEY = ["Tiền cả nhóm", "Khoản tuỳ chọn"];     // cột tiền cũ trong tab Lịch trình (chỉ đọc)
   const DAY_COLS = ["Ngày", "Tên ngày", "Thứ, ngày", "Chủ đề", "Về chỗ ở cuối ngày", "Không xuất phát từ chỗ ở", "Màu"];
+  const COST_COLS = ["Loại", "Ngày", "Giờ", "Nhóm", "Tên", "Số tiền", "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn"];
+  const COST_TYPES = { item: "Khoản", scenario: "Phương án" };
+  // các dòng thiết lập chi phí trong tab Chung → trường của COSTS
+  const COST_SETTINGS = { intro: "Chi phí: giới thiệu", reserve: "Chi phí: dự phòng (%)", itineraryGroup: "Chi phí: nhóm khoản theo lịch trình", note: "Chi phí: ghi chú" };
   const TYPES = { slot: "Khung giờ", choice: "Lựa chọn", stop: "Điểm dừng", image: "Ảnh" };
   const KINDS = { opt: "Tuỳ chọn", rest: "Nghỉ ngơi" };
 
@@ -40,6 +51,8 @@
     if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
     return rows;
   }
+  // Tab có đủ các cột cần thiết không — Google Sheets trả về tab ĐẦU TIÊN nếu tên tab không tồn tại, nên phải kiểm tra tiêu đề
+  const hasCols = (rows, cols) => { const head = (rows?.[0] || []).map(norm); return cols.every(c => head.includes(norm(c))); };
   // mảng dòng (dòng đầu là tiêu đề) → mảng object theo tên cột chuẩn; bỏ dòng trống
   function toRecords(rows, cols) {
     const head = (rows[0] || []).map(norm);
@@ -71,7 +84,7 @@
     const dayByNo = no => (days.find(x => norm(x.no) === norm(no)) || {}).d;
     let day = days[0]?.d, slot = null, choice = null;
     const errors = [];
-    toRecords(tabs.itinerary || [], COLS).forEach((r, i) => {
+    toRecords(tabs.itinerary || [], COLS.concat(LEGACY_MONEY)).forEach((r, i) => {
       const type = findKey(TYPES, r["Loại"]) || "slot";
       const common = o => {
         put(o, "note", r["Ghi chú"]); put(o, "map", r["Tìm trên Google Maps"]); put(o, "ll", parseLL(r["Toạ độ"]));
@@ -105,11 +118,51 @@
         (owner.images = owner.images || []).push(im);
       }
     });
-    return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), errors };
+    const costs = costsFrom(tabs.costs, general, errors);
+    if (costs?.linked.length) {                      // tiền theo khung giờ lấy từ tab Chi phí (bỏ cột tiền cũ của tab Lịch trình)
+      days.forEach(x => x.d.slots.forEach(sl => { delete sl.amount; delete sl.optional; }));
+      const hhmm = t => String(t || "").trim().replace(/^0(?=\d:)/, "");
+      costs.linked.forEach(it => {
+        const sl = dayByNo(it.day)?.slots.find(s => hhmm(s.time) === hhmm(it.time));
+        if (!sl) {
+          errors.push(`Chi phí dòng ${it.row}: không thấy khung giờ ${it.time} ngày ${it.day} — tính như khoản cố định`);
+          costs.items.push(put({ group: it.group || "Khác", label: it.label, amount: it.amount }, "optional", it.optional));
+          return;
+        }
+        sl.amount = (sl.amount || 0) + it.amount;
+        put(sl, "optional", it.optional); put(sl, "costGroup", it.group);
+      });
+    }
+    if (costs) delete costs.linked;
+    return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs, errors };
   }
 
-  /* ITINERARY (data.js) → 3 tab dạng mảng dòng — dùng để chuyển dữ liệu cũ lên Sheet */
-  function toSheet(itinerary, title, intro) {
+  // tab "Chi phí" + các dòng "Chi phí: ..." của tab Chung → COSTS (chỉ các trường có trong Sheet); không có tab thì undefined
+  function costsFrom(rows, general, errors) {
+    if (!rows || !hasCols(rows, ["Loại", "Tên", "Số tiền"])) return undefined;
+    const costs = { items: [], scenarios: [], linked: [] };
+    toRecords(rows, COST_COLS).forEach((r, i) => {
+      const type = findKey(COST_TYPES, r["Loại"]) || "item";
+      if (type === "scenario") {
+        costs.scenarios.push({ label: r["Tên"], includeOptional: flag(r["Gồm khoản tuỳ chọn"]) });
+      } else {
+        const amount = parseMoney(r["Số tiền"]);
+        if (amount === undefined) { errors.push(`Chi phí dòng ${i + 2}: thiếu số tiền`); return; }
+        if (r["Ngày"] || r["Giờ"]) costs.linked.push({ row: i + 2, day: r["Ngày"], time: r["Giờ"], group: r["Nhóm"], label: r["Tên"], amount, optional: flag(r["Khoản tuỳ chọn"]) });
+        else costs.items.push(put({ group: r["Nhóm"] || "Khác", label: r["Tên"], amount }, "optional", flag(r["Khoản tuỳ chọn"])));
+      }
+    });
+    for (const [k, label] of Object.entries(COST_SETTINGS)) {
+      const v = general[norm(label)];
+      if (v === undefined) continue;
+      if (k === "reserve") { const n = parseFloat(String(v).replace(",", ".")); costs.reserve = isNaN(n) ? 0 : n / 100; }
+      else costs[k] = v;
+    }
+    return costs;
+  }
+
+  /* ITINERARY + COSTS (data.js) → 4 tab dạng mảng dòng — dùng để chuyển dữ liệu cũ lên Sheet */
+  function toSheet(itinerary, title, intro, costs) {
     const ll = v => (v === "base" ? "chỗ ở" : v ? v[0] + ", " + v[1] : "");
     const x = b => (b ? "x" : "");
     const row = o => COLS.map(c => (o[c] === undefined || o[c] === null ? "" : String(o[c])));
@@ -120,8 +173,7 @@
       "Giờ mở cửa": im.place?.hours, "Ghi chú": im.place?.note, "Giá tham khảo": im.place?.price }));
     const rows = [COLS];
     itinerary.forEach((d, di) => d.slots.forEach(sl => {
-      rows.push(row({ ...common(sl), "Ngày": di + 1, "Loại": TYPES.slot, "Giờ": sl.time, "Tiêu đề / Tên": sl.title,
-        "Kiểu": KINDS[sl.kind], "Tiền cả nhóm": sl.amount, "Khoản tuỳ chọn": x(sl.optional) }));
+      rows.push(row({ ...common(sl), "Ngày": di + 1, "Loại": TYPES.slot, "Giờ": sl.time, "Tiêu đề / Tên": sl.title, "Kiểu": KINDS[sl.kind] }));
       rows.push(...imgs(sl.images));
       (sl.choices || []).forEach(c => {
         rows.push(row({ ...common(c), "Loại": TYPES.choice, "Tiêu đề / Tên": c.name }));
@@ -132,10 +184,20 @@
     }));
     const days = [DAY_COLS].concat(itinerary.map((d, di) => [String(di + 1), d.day, d.date, d.theme || "", x(d.mapEnd), x(d.mapStart === false), d.color || ""]));
     const general = [["Mục", "Nội dung"], ["Tiêu đề lịch trình", title || ""], ["Giới thiệu", intro || ""]];
-    return { general, days, itinerary: rows };
+    costs = costs || {};
+    for (const [k, label] of Object.entries(COST_SETTINGS))
+      general.push([label, k === "reserve" ? Math.round((costs.reserve || 0) * 100) + "%" : costs[k] || ""]);
+    // tiền theo khung giờ → dòng có Ngày + Giờ; sau đó khoản cố định, rồi phương án
+    const costRows = [COST_COLS]
+      .concat(itinerary.flatMap((d, di) => d.slots.filter(sl => sl.amount).map(sl =>
+        [COST_TYPES.item, String(di + 1), sl.time, sl.costGroup || "", sl.title, String(sl.amount), x(sl.optional), ""])))
+      .concat((costs.items || []).map(it => [COST_TYPES.item, "", "", it.group, it.label, String(it.amount), x(it.optional), ""]))
+      .concat((costs.scenarios || []).map(sc => [COST_TYPES.scenario, "", "", "", sc.label, "", "", x(sc.includeOptional)]));
+    return { general, days, itinerary: rows, costs: costRows };
   }
 
-  const TAB_NAMES = { general: "Chung", days: "Ngày", itinerary: "Lịch trình" };
+  const TAB_NAMES = { general: "Chung", days: "Ngày", itinerary: "Lịch trình", costs: "Chi phí" };
+  const REQUIRED = { general: ["Mục"], days: ["Thứ, ngày"], itinerary: ["Loại", "Giờ"] };   // tab tuỳ chọn: costs
   const csvUrl = (sheetId, tab) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`;
   // Tải 3 tab của Sheet (cần chia sẻ "Bất kỳ ai có đường liên kết: Người xem") → { title, intro, days, errors }
   async function load(sheetId, fetchFn = fetch) {
@@ -144,14 +206,19 @@
       if (!res.ok) throw new Error(`Không đọc được tab "${name}" (${res.status})`);
       const text = await res.text();
       if (/^\s*<!doctype html|^\s*<html/i.test(text)) throw new Error("Sheet chưa chia sẻ công khai");
-      return [k, parseCsv(text)];
+      const rows = parseCsv(text);
+      if (!hasCols(rows, REQUIRED[k] || [])) {
+        if (REQUIRED[k]) throw new Error(`Không thấy tab "${name}" (hoặc dòng tiêu đề bị đổi)`);
+        return [k, null];                              // tab tuỳ chọn chưa có
+      }
+      return [k, rows];
     }));
     const out = fromSheet(Object.fromEntries(entries));
     if (!out.days.length || !out.days.some(d => d.slots.length)) throw new Error("Sheet không có lịch trình");
     return out;
   }
 
-  const api = { COLS, DAY_COLS, TAB_NAMES, parseCsv, fromSheet, toSheet, csvUrl, load };
+  const api = { COLS, DAY_COLS, COST_COLS, TAB_NAMES, parseCsv, fromSheet, toSheet, csvUrl, load };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripSheet = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
