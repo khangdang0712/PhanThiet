@@ -1178,20 +1178,9 @@ const COSTS = {
       "amount": 250000
     },
     {
-      "group": "Tham quan",
+      "group": "Tuỳ chọn",
       "label": "Jeep Đồi Cát Trắng, 1 xe",
-      "amount": 800000,
-      "optional": true
-    }
-  ],
-  "scenarios": [
-    {
-      "label": "Không đi jeep",
-      "includeOptional": false
-    },
-    {
-      "label": "Có đi jeep 1 xe",
-      "includeOptional": true
+      "amount": 800000
     }
   ],
   "itineraryGroup": "Ăn uống",

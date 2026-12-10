@@ -7,11 +7,11 @@
 //      Lựa chọn    → thuộc khung giờ gần nhất phía trên (nút A / B / C)
 //      Điểm dừng   → thuộc lựa chọn gần nhất phía trên (tuyến nhiều điểm trên bản đồ)
 //      Ảnh         → thuộc khung giờ / lựa chọn gần nhất phía trên
-//   "Chi phí"    (không bắt buộc) Loại | Ngày | Giờ | Nhóm | Tên | Số tiền | Khoản tuỳ chọn | Gồm khoản tuỳ chọn
+//   "Chi phí"    (không bắt buộc) Ngày | Giờ | Nhóm | Tên | Số tiền   (Ngày tăng dần từ trên xuống — Sheet có kiểm tra)
 //      Khoản có Ngày + Giờ → gắn vào khung giờ đó (vd bữa ăn): hiện "Ước tính cả nhóm" trong lịch trình,
 //                            vào nhóm "<Nhóm hoặc 'Chi phí: nhóm khoản theo lịch trình'> · Ngày N"
-//      Khoản không Ngày    → khoản cố định (phòng, xăng, vé...), nhóm theo cột Nhóm
-//      Phương án           → một thẻ tổng ở tab Chi phí (vd "Không đi jeep" / "Có đi jeep")
+//      Khoản không Ngày    → khoản cố định (phòng, xăng, vé...), nhóm theo cột Nhóm (vd "Tuỳ chọn" cho khoản có thể không đi)
+//   (Sheet cũ có cột "Loại" (dòng "Phương án"), "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn" vẫn đọc được.)
 //   (Sheet cũ ghi tiền ở cột "Tiền cả nhóm" của tab Lịch trình vẫn đọc được, nếu tab Chi phí chưa có khoản nào ghi Ngày + Giờ.)
 // Ô đánh dấu (Gần đúng, Khoản tuỳ chọn, Về chỗ ở...) điền "x". Toạ độ: "10.93809, 108.28538" hoặc "chỗ ở".
 (function (root) {
@@ -20,7 +20,8 @@
     "Link ảnh", "Nguồn ảnh", "Trang nguồn", "Quán", "Địa chỉ quán", "Giờ mở cửa"];
   const LEGACY_MONEY = ["Tiền cả nhóm", "Khoản tuỳ chọn"];     // cột tiền cũ trong tab Lịch trình (chỉ đọc)
   const DAY_COLS = ["Ngày", "Tên ngày", "Thứ, ngày", "Chủ đề", "Về chỗ ở cuối ngày", "Không xuất phát từ chỗ ở", "Màu"];
-  const COST_COLS = ["Loại", "Ngày", "Giờ", "Nhóm", "Tên", "Số tiền", "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn"];
+  const COST_COLS = ["Ngày", "Giờ", "Nhóm", "Tên", "Số tiền"];
+  const LEGACY_COST = ["Loại", "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn"];   // cột cũ (chỉ đọc)
   const COST_TYPES = { item: "Khoản", scenario: "Phương án" };
   // các dòng thiết lập chi phí trong tab Chung → trường của COSTS
   const COST_SETTINGS = { intro: "Chi phí: giới thiệu", reserve: "Chi phí: dự phòng (%)", itineraryGroup: "Chi phí: nhóm khoản theo lịch trình", note: "Chi phí: ghi chú" };
@@ -133,15 +134,15 @@
         put(sl, "optional", it.optional); put(sl, "costGroup", it.group);
       });
     }
-    if (costs) delete costs.linked;
+    if (costs) { delete costs.linked; if (!costs.scenarios.length) delete costs.scenarios; }
     return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs, errors };
   }
 
   // tab "Chi phí" + các dòng "Chi phí: ..." của tab Chung → COSTS (chỉ các trường có trong Sheet); không có tab thì undefined
   function costsFrom(rows, general, errors) {
-    if (!rows || !hasCols(rows, ["Loại", "Tên", "Số tiền"])) return undefined;
+    if (!rows || !hasCols(rows, ["Tên", "Số tiền"])) return undefined;
     const costs = { items: [], scenarios: [], linked: [] };
-    toRecords(rows, COST_COLS).forEach((r, i) => {
+    toRecords(rows, COST_COLS.concat(LEGACY_COST)).forEach((r, i) => {
       const type = findKey(COST_TYPES, r["Loại"]) || "item";
       if (type === "scenario") {
         costs.scenarios.push({ label: r["Tên"], includeOptional: flag(r["Gồm khoản tuỳ chọn"]) });
@@ -161,7 +162,7 @@
     return costs;
   }
 
-  /* ITINERARY + COSTS (data.js) → 4 tab dạng mảng dòng — dùng để chuyển dữ liệu cũ lên Sheet */
+  /* ITINERARY + COSTS (data.js) → 4 tab dạng mảng dòng — dùng để chuyển dữ liệu cũ lên Sheet (không xuất khoản tuỳ chọn / phương án) */
   function toSheet(itinerary, title, intro, costs) {
     const ll = v => (v === "base" ? "chỗ ở" : v ? v[0] + ", " + v[1] : "");
     const x = b => (b ? "x" : "");
@@ -187,12 +188,11 @@
     costs = costs || {};
     for (const [k, label] of Object.entries(COST_SETTINGS))
       general.push([label, k === "reserve" ? Math.round((costs.reserve || 0) * 100) + "%" : costs[k] || ""]);
-    // tiền theo khung giờ → dòng có Ngày + Giờ; sau đó khoản cố định, rồi phương án
+    // tiền theo khung giờ → dòng có Ngày + Giờ; sau đó khoản cố định
     const costRows = [COST_COLS]
       .concat(itinerary.flatMap((d, di) => d.slots.filter(sl => sl.amount).map(sl =>
-        [COST_TYPES.item, String(di + 1), sl.time, sl.costGroup || "", sl.title, String(sl.amount), x(sl.optional), ""])))
-      .concat((costs.items || []).map(it => [COST_TYPES.item, "", "", it.group, it.label, String(it.amount), x(it.optional), ""]))
-      .concat((costs.scenarios || []).map(sc => [COST_TYPES.scenario, "", "", "", sc.label, "", "", x(sc.includeOptional)]));
+        [String(di + 1), sl.time, sl.costGroup || costs.itineraryGroup || "", sl.title, String(sl.amount)])))
+      .concat((costs.items || []).map(it => ["", "", it.group, it.label, String(it.amount)]));
     return { general, days, itinerary: rows, costs: costRows };
   }
 

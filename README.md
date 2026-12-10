@@ -128,13 +128,13 @@ https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4
 - 4 tab, giữ nguyên tên tab và dòng tiêu đề:
   - **Chung**: tiêu đề lịch trình, đoạn giới thiệu, và các dòng thiết lập chi phí
     (`Chi phí: giới thiệu`, `Chi phí: dự phòng (%)` — vd `10%`, `Chi phí: nhóm khoản theo lịch trình`, `Chi phí: ghi chú`).
-  - **Chi phí**: **mọi khoản tiền** nằm ở đây.
-    - Loại `Khoản` **có Ngày + Giờ** (vd `2` · `11:30`): gắn vào khung giờ đó — trang hiện "💰 Ước tính cả nhóm" ngay trong lịch trình,
+  - **Chi phí**: **mọi khoản tiền** nằm ở đây — cột Ngày · Giờ · Nhóm · Tên · Số tiền.
+    - Dòng **có Ngày + Giờ** (vd `2` · `11:30`): gắn vào khung giờ đó — trang hiện "💰 Ước tính cả nhóm" ngay trong lịch trình,
       tab Chi phí xếp vào nhóm "<Nhóm> · Ngày 2". Ngày/Giờ phải trùng với một khung giờ ở tab Lịch trình (sai thì có cảnh báo, vẫn được cộng).
-    - Loại `Khoản` **không có Ngày**: khoản cố định (phòng, xăng, vé...), xếp theo cột Nhóm.
-    - `x` ở *Khoản tuỳ chọn*: khoản chỉ cộng ở thẻ tổng nào có `x` ở *Gồm khoản tuỳ chọn*.
-    - Loại `Phương án`: mỗi dòng là một thẻ tổng trên web (Tên, Gồm khoản tuỳ chọn).
-    - Cột I–J (nền vàng) là ô **tự tính bằng công thức** để xem nhanh: tổng, khoản tuỳ chọn, dự phòng, **mỗi người**, ăn uống theo ngày.
+    - Dòng **không có Ngày**: khoản cố định (phòng, xăng, vé...), xếp theo cột Nhóm.
+    - Cột Ngày phải **tăng dần** từ trên xuống (trên là 2 thì dưới chỉ 2 trở lên; ô trống được) — Sheet từ chối nếu gõ sai.
+    - Khoản có thể không làm (vd jeep) thì để nhóm riêng, vd `Tuỳ chọn` — vẫn được cộng vào tổng, có tổng nhóm riêng trên web.
+    - Cột F–G (nền vàng) là ô **tự tính bằng công thức** để xem nhanh: tổng, + dự phòng, **mỗi người**, ăn uống theo ngày, nhóm Tuỳ chọn.
       Trang web không đọc vùng này. Công thức trong Sheet tiếng Việt dùng dấu `;` (vd `=SUM(F2:F20;F25)`).
   - **Ngày**: mỗi dòng một ngày (số ngày, tên, "Thứ Sáu 18/12", chủ đề, `x` nếu cuối ngày về chỗ ở).
   - **Lịch trình**: mỗi dòng một mục; cột **Loại** + **thứ tự dòng** quyết định mục nào thuộc mục nào:

@@ -241,6 +241,7 @@ function applyItinerary(d, src, at) {
 async function loadItinerary() {
   if (!TRIP.sheet || typeof TripSheet === "undefined") return;
   $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
+  $("costs").innerHTML = `<p class="data-src">Đang tải chi phí…</p>`;
   try {
     const timeout = new Promise((_, no) => setTimeout(() => no(new Error("quá thời gian chờ")), 8000));
     const d = await Promise.race([TripSheet.load(TRIP.sheet), timeout]);
@@ -579,7 +580,7 @@ function renderCosts() {
     <h3 class="cost-h">Chi tiết từng khoản</h3>
     <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
     <div class="cost-groups">${groupHtml}</div>
-    <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng, gồm mục tuỳ chọn)</span><b>${fmtVnd(sum(items))}</b></div>
+    <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sum(items))}</b></div>
     <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh. ` : ""}Các khoản theo lịch trình tự cập nhật khi sửa lịch trình.${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
 }
 
