@@ -137,8 +137,8 @@ https://docs.google.com/spreadsheets/d/1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4
     - Cột **Người chi** (dropdown tên từ tab Thành viên): ai trả khoản đó — hiện "👤 Tên chi" dưới khoản đó ở tab Chi phí trên web.
     - Cột **Không đóng** (dropdown tên từ tab Thành viên): người không góp khoản đó (vd xăng: `Hồ`); nhiều người thì gõ tên
       cách nhau dấu phẩy, hoặc bật "Cho phép nhiều lựa chọn" trong cài đặt dropdown.
-  - **Thành viên**: Tên · Đã cọc (+ cột tự tính *Phải đóng*, *Đã chi hộ*, *Còn lại*, và ô *Quỹ chung*).
-    **Còn lại = Phải đóng − Đã cọc − Đã chi hộ** (Đã chi hộ = các khoản có Người chi là người đó); âm = được nhận lại.
+  - **Thành viên**: Tên · Đã cọc (+ cột tự tính *Tổng/người*, *Ứng trước*, *Còn lại*, và ô *Quỹ chung*).
+    **Còn lại = Tổng/người − Đã cọc − Ứng trước** (Ứng trước = các khoản có Người chi là người đó); âm = được nhận lại.
     Tiền cọc vào quỹ chung do người ở dòng **Người giữ quỹ** (tab Chung) giữ; khoản trả bằng tiền quỹ thì chọn Người chi = **Quỹ chung**.
     Web hiện thêm dòng "💰 Quỹ chung (… giữ): thu cọc · đã chi từ quỹ · còn". Có tab này thì tab Chi phí trên web hiện
     **1. Tổng hợp các khoản chi phí** (Hạng mục · Số tiền · Ghi chú cách chia) và **2. Bảng chi tiết từng thành viên**

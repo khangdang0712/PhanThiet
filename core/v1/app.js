@@ -589,7 +589,7 @@ function memberTables(items, members) {
   const memberOf = p => members.find(m => key(m) === key(p || ""));
   const spentItems = m => items.filter(i => i.payer && memberOf(i.payer) === m);
   const paidBy = m => sumOf(spentItems(m));
-  // ghi chú khoản chi hộ: máy tính dưới cột "Chi hộ" (chỉ tên, thêm số tiền nếu nhiều khoản); điện thoại dưới "Đã góp"
+  // ghi chú dưới cột "Thanh toán hộ": tên khoản + số tiền
   const spentNote = (m, amt) => spentItems(m).map(i => esc(shortLabel(i)) + (amt ? ` ${num(i.amount)}` : "")).join(", ");
   const unknownPayers = items.filter(i => i.payer && !isFund(i.payer) && !memberOf(i.payer));
   const commonEach = (common + reserve) / n;
@@ -600,19 +600,18 @@ function memberTables(items, members) {
   });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
   const settle = tot("paid") > 0;              // đã có người cọc / chi hộ → hiện cột góp + còn lại
-  // trên điện thoại ẩn các cột chi tiết (.detail), thay bằng "Phải đóng" + "Đã góp" (.due) cho vừa màn hình
+  // trên điện thoại ẩn các cột chi tiết (.detail): chi phí chung + từng khoản
   const d = settle ? " detail" : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b><small>nhận lại</small></td>` : `<td class="num"><b>${num(v)}</b></td>`);
   const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th><th class="num${d}">Chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
-    ${settle ? `<th class="num due">Phải đóng</th><th class="num${d}">Đã cọc</th><th class="num${d}">Chi hộ</th><th class="num due">Đã góp</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
+    ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}${key(r.m) === key(TRIP.fundHolder || "") ? `<small>giữ quỹ</small>` : ""}</td>
       <td class="num${d}">${num(commonEach)}</td>${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
-      ${settle ? `<td class="num due">${num(r.due)}</td><td class="num${d}${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${d}${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, spentItems(r.m).length > 1)}</small>` : ""}</td>
-        <td class="num due${r.paid ? "" : " zero"}">${num(r.paid)}${r.spent ? `<small>chi hộ ${spentNote(r.m, true)}</small>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<small>${spentNote(r.m, true)}</small>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td><td class="num${d}">${num(commonEach * n)}</td>${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
-      ${settle ? `<td class="num due">${num(tot("due"))}</td><td class="num${d}">${num(tot("dep"))}</td><td class="num${d}">${num(tot("spent"))}</td><td class="num due">${num(tot("paid"))}</td><td class="num">${num(tot("left"))}</td>`
+      ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
   // quỹ chung: tiền cọc đã thu − các khoản chi từ quỹ
@@ -630,10 +629,10 @@ function memberTables(items, members) {
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${fundIn ? ` · đã cọc ${fmtVnd(fundIn)}` : ""}</div>
     <h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
-    <h3 class="cost-h">2. Bảng chi tiết từng thành viên</h3>
+    <h3 class="cost-h">2. Bảng quyết toán ${n} thành viên</h3>
     ${settle ? `<div class="how-note">
       <p><b class="ok">Còn lại</b> (số thường): còn thiếu, nộp thêm${holder ? ` cho ${holder}` : " vào quỹ"}.</p>
-      <p><b class="ok">+ nhận lại</b>: đã chi hộ nhiều hơn phần mình phải chịu, được trả lại từ quỹ.</p></div>` : ""}
+      <p><b class="ok">+ nhận lại</b>: đã ứng nhiều hơn phần mình phải chịu, được trả lại từ quỹ.</p></div>` : ""}
     <div class="table-wrap">${people}</div>${fund}${warn}`;
 }
 
