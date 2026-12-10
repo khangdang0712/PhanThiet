@@ -400,6 +400,8 @@
 .settle-box { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .settle-box h4 { margin: 0 0 8px; font-size: 15px; }
 .settle-box p { margin: 0; font-size: 14px; color: var(--muted); }
+.settle-box .settle-sub { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.settle-box .settle-sub:first-of-type { margin-top: 0; }
 .settle-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .settle-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .settle-list li:last-child { border-bottom: 0; }

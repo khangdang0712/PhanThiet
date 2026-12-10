@@ -637,21 +637,29 @@ function memberTables(items, members) {
   const check = !settle ? "" : balanced
     ? `<p class="settle-check ok">✓ Đã cân: tổng Còn lại = 0đ</p>`
     : `<p class="settle-check warn">Còn <b>${fmtVnd(unpaidTotal)}</b> chưa ghi người chi (${unpaid.length} khoản${reserve ? ", gồm dự phòng" : ""}). Tổng Còn lại bằng đúng số này. Ghi người chi cho mọi khoản để có danh sách chuyển tiền.</p>`;
-  // danh sách chuyển tiền: người còn thiếu → người được nhận lại, ghép số lớn nhất trước để ít lần chuyển
+  // danh sách chuyển tiền: mọi tiền đi qua người giữ tiền (TRIP.fundHolder) — ai thiếu nộp cho người đó, ai dư thì người đó trả lại.
+  //   Không có người giữ tiền thì ghép trực tiếp người thiếu → người dư (số lớn trước, ít lần chuyển).
   let moves = "";
   if (settle && balanced) {
-    const debt = rows.filter(r => r.left > 0.5).map(r => ({ m: r.m, v: Math.round(r.left) })).sort((x, y) => y.v - x.v);
-    const cred = rows.filter(r => r.left < -0.5).map(r => ({ m: r.m, v: Math.round(-r.left) })).sort((x, y) => y.v - x.v);
-    const list = [];
-    while (debt.length && cred.length) {
-      const x = Math.min(debt[0].v, cred[0].v);
-      list.push(`<li><span><b>${esc(debt[0].m)}</b> → <b>${esc(cred[0].m)}</b></span><b class="amt">${fmtVnd(x)}</b></li>`);
-      debt[0].v -= x; cred[0].v -= x;
-      if (debt[0].v < 1) debt.shift();
-      if (cred[0].v < 1) cred.shift();
+    const item = (from, to, v) => `<li><span><b>${esc(from)}</b> → <b>${esc(to)}</b></span><b class="amt">${fmtVnd(v)}</b></li>`;
+    const debt = rows.filter(r => r.left > 0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(r.left) })).sort((x, y) => y.v - x.v);
+    const cred = rows.filter(r => r.left < -0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(-r.left) })).sort((x, y) => y.v - x.v);
+    let body;
+    if (holderM) {
+      body = (debt.length ? `<p class="settle-sub">Nộp cho ${esc(holderM)}</p><ul class="settle-list">${debt.map(x => item(x.m, holderM, x.v)).join("")}</ul>` : "") +
+        (cred.length ? `<p class="settle-sub">${esc(holderM)} trả lại</p><ul class="settle-list">${cred.map(x => item(holderM, x.m, x.v)).join("")}</ul>` : "");
+    } else {
+      const list = [];
+      while (debt.length && cred.length) {
+        const x = Math.min(debt[0].v, cred[0].v);
+        list.push(item(debt[0].m, cred[0].m, x));
+        debt[0].v -= x; cred[0].v -= x;
+        if (debt[0].v < 1) debt.shift();
+        if (cred[0].v < 1) cred.shift();
+      }
+      body = list.length ? `<ul class="settle-list">${list.join("")}</ul>` : "";
     }
-    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>
-      ${list.length ? `<ul class="settle-list">${list.join("")}</ul>` : `<p>Không ai cần chuyển tiền.</p>`}</section>`;
+    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>${body || `<p>Không ai cần chuyển tiền.</p>`}</section>`;
   }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}${totalDep ? ` · đã cọc ${fmtVnd(totalDep)}` : ""}</div>
