@@ -7,9 +7,10 @@
 //      Lựa chọn    → thuộc khung giờ gần nhất phía trên (nút A / B / C)
 //      Điểm dừng   → thuộc lựa chọn gần nhất phía trên (tuyến nhiều điểm trên bản đồ)
 //      Ảnh         → thuộc khung giờ / lựa chọn gần nhất phía trên
-//   "Chi phí"    (không bắt buộc) Ngày | Giờ | Nhóm | Tên | Số tiền | Chia cho | Người chi   (Ngày tăng dần từ trên xuống — Sheet có kiểm tra)
+//   "Chi phí"    (không bắt buộc) Ngày | Giờ | Nhóm | Tên | Số tiền | Chia cho | Người chi | Không đóng   (Ngày tăng dần từ trên xuống — Sheet có kiểm tra)
 //      Chia cho  → số người góp khoản này (vd xăng chia 6); để trống = chia đều cả nhóm
 //      Người chi → ai trả khoản này (hiện dưới khoản đó ở tab Chi phí trên web)
+//      Không đóng → tên thành viên không góp khoản này (vd xăng: Hồ), cách nhau dấu phẩy; cần dòng "Thành viên" ở tab Chung
 //      Khoản có Ngày + Giờ → gắn vào khung giờ đó (vd bữa ăn): hiện "Ước tính cả nhóm" trong lịch trình,
 //                            vào nhóm "<Nhóm hoặc 'Chi phí: nhóm khoản theo lịch trình'> · Ngày N"
 //      Khoản không Ngày    → khoản cố định (phòng, xăng, vé...), nhóm theo cột Nhóm (vd "Tuỳ chọn" cho khoản có thể không đi)
@@ -22,7 +23,8 @@
     "Link ảnh", "Nguồn ảnh", "Trang nguồn", "Quán", "Địa chỉ quán", "Giờ mở cửa"];
   const LEGACY_MONEY = ["Tiền cả nhóm", "Khoản tuỳ chọn"];     // cột tiền cũ trong tab Lịch trình (chỉ đọc)
   const DAY_COLS = ["Ngày", "Tên ngày", "Thứ, ngày", "Chủ đề", "Về chỗ ở cuối ngày", "Không xuất phát từ chỗ ở", "Màu"];
-  const COST_COLS = ["Ngày", "Giờ", "Nhóm", "Tên", "Số tiền", "Chia cho", "Người chi"];
+  const COST_COLS = ["Ngày", "Giờ", "Nhóm", "Tên", "Số tiền", "Chia cho", "Người chi", "Không đóng"];
+  const names = s => String(s || "").split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
   const LEGACY_COST = ["Loại", "Khoản tuỳ chọn", "Gồm khoản tuỳ chọn"];   // cột cũ (chỉ đọc)
   const COST_TYPES = { item: "Khoản", scenario: "Phương án" };
   // các dòng thiết lập chi phí trong tab Chung → trường của COSTS
@@ -129,15 +131,24 @@
         const sl = dayByNo(it.day)?.slots.find(s => hhmm(s.time) === hhmm(it.time));
         if (!sl) {
           errors.push(`Chi phí dòng ${it.row}: không thấy khung giờ ${it.time} ngày ${it.day} — tính như khoản cố định`);
-          costs.items.push(put(put(put({ group: it.group || "Khác", label: it.label, amount: it.amount }, "split", it.split), "payer", it.payer), "optional", it.optional));
+          const { row, day, time, ...item } = it;
+          costs.items.push({ ...item, group: it.group || "Khác" });
           return;
         }
         sl.amount = (sl.amount || 0) + it.amount;
-        put(sl, "optional", it.optional); put(sl, "costGroup", it.group); put(sl, "split", it.split); put(sl, "payer", it.payer);
+        for (const k of ["optional", "split", "payer", "exclude"]) put(sl, k, it[k]);
+        put(sl, "costGroup", it.group);
       });
     }
     if (costs) { delete costs.linked; if (!costs.scenarios.length) delete costs.scenarios; }
-    return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs, errors };
+    const members = names(general[norm("Thành viên")]);
+    if (members.length) {
+      const known = new Set(members.map(norm));
+      const all = (costs?.items || []).concat(days.flatMap(x => x.d.slots));
+      all.forEach(o => (o.exclude || []).forEach(n => { if (!known.has(norm(n))) errors.push(`Chi phí "${o.label || o.title}": "${n}" không có trong dòng Thành viên (tab Chung)`); }));
+    }
+    return { title: general[norm("Tiêu đề lịch trình")], intro: general[norm("Giới thiệu")], days: days.map(x => x.d), costs,
+      members: members.length ? members : undefined, errors };
   }
 
   // tab "Chi phí" + các dòng "Chi phí: ..." của tab Chung → COSTS (chỉ các trường có trong Sheet); không có tab thì undefined
@@ -151,9 +162,10 @@
       } else {
         const amount = parseMoney(r["Số tiền"]);
         if (amount === undefined) { errors.push(`Chi phí dòng ${i + 2}: thiếu số tiền`); return; }
-        const split = parseMoney(r["Chia cho"]), payer = r["Người chi"];
-        if (r["Ngày"] || r["Giờ"]) costs.linked.push({ row: i + 2, day: r["Ngày"], time: r["Giờ"], group: r["Nhóm"], label: r["Tên"], amount, split, payer, optional: flag(r["Khoản tuỳ chọn"]) });
-        else costs.items.push(put(put(put({ group: r["Nhóm"] || "Khác", label: r["Tên"], amount }, "split", split), "payer", payer), "optional", flag(r["Khoản tuỳ chọn"])));
+        const split = parseMoney(r["Chia cho"]), payer = r["Người chi"], exclude = names(r["Không đóng"]);
+        const extra = o => put(put(put(put(o, "split", split), "payer", payer), "exclude", exclude.length ? exclude : undefined), "optional", flag(r["Khoản tuỳ chọn"]));
+        if (r["Ngày"] || r["Giờ"]) costs.linked.push(extra({ row: i + 2, day: r["Ngày"], time: r["Giờ"], group: r["Nhóm"], label: r["Tên"], amount }));
+        else costs.items.push(extra({ group: r["Nhóm"] || "Khác", label: r["Tên"], amount }));
       }
     });
     for (const [k, label] of Object.entries(COST_SETTINGS)) {
@@ -166,7 +178,7 @@
   }
 
   /* ITINERARY + COSTS (data.js) → 4 tab dạng mảng dòng — dùng để chuyển dữ liệu cũ lên Sheet (không xuất khoản tuỳ chọn / phương án) */
-  function toSheet(itinerary, title, intro, costs) {
+  function toSheet(itinerary, title, intro, costs, members) {
     const ll = v => (v === "base" ? "chỗ ở" : v ? v[0] + ", " + v[1] : "");
     const x = b => (b ? "x" : "");
     const row = o => COLS.map(c => (o[c] === undefined || o[c] === null ? "" : String(o[c])));
@@ -188,14 +200,15 @@
     }));
     const days = [DAY_COLS].concat(itinerary.map((d, di) => [String(di + 1), d.day, d.date, d.theme || "", x(d.mapEnd), x(d.mapStart === false), d.color || ""]));
     const general = [["Mục", "Nội dung"], ["Tiêu đề lịch trình", title || ""], ["Giới thiệu", intro || ""]];
+    if (members?.length) general.push(["Thành viên", members.join(", ")]);
     costs = costs || {};
     for (const [k, label] of Object.entries(COST_SETTINGS))
       general.push([label, k === "reserve" ? Math.round((costs.reserve || 0) * 100) + "%" : costs[k] || ""]);
     // tiền theo khung giờ → dòng có Ngày + Giờ; sau đó khoản cố định
     const costRows = [COST_COLS]
       .concat(itinerary.flatMap((d, di) => d.slots.filter(sl => sl.amount).map(sl =>
-        [String(di + 1), sl.time, sl.costGroup || costs.itineraryGroup || "", sl.title, String(sl.amount), sl.split ? String(sl.split) : "", sl.payer || ""])))
-      .concat((costs.items || []).map(it => ["", "", it.group, it.label, String(it.amount), it.split ? String(it.split) : "", it.payer || ""]));
+        [String(di + 1), sl.time, sl.costGroup || costs.itineraryGroup || "", sl.title, String(sl.amount), sl.split ? String(sl.split) : "", sl.payer || "", (sl.exclude || []).join(", ")])))
+      .concat((costs.items || []).map(it => ["", "", it.group, it.label, String(it.amount), it.split ? String(it.split) : "", it.payer || "", (it.exclude || []).join(", ")]));
     return { general, days, itinerary: rows, costs: costRows };
   }
 

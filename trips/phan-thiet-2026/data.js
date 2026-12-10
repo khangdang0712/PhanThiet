@@ -23,6 +23,7 @@ const TRIP = {
   "footerNote": "Giá lấy từ Booking.com, Trip.com và báo giá trực tiếp — có thể thay đổi theo thời điểm đặt.",
   "albumUrl": "",
   "sheet": "1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k",
+  "members": ["Quỳnh", "Khang", "Hồ", "Trúc", "Hạnh Trinh", "Đạt", "Hoàng Anh"],
   "base": { "name": "Hiệp Hòa Resort", "map": "Resort Hiệp Hoà 80 Nguyễn Đình Chiểu Mũi Né", "ll": [10.95131, 108.21085] }
 };
 
@@ -1145,7 +1146,7 @@ const ITINERARY = [
 /** @type {Costs} */
 const COSTS = {
   "intro": "Ước tính cho 7 người, 2 đêm. Giá xăng 20.000đ/lít, jeep 1 xe. Các khoản ăn uống lấy từ lịch trình.",
-  "reserve": 0.1,
+  "reserve": 0,
   "items": [
     {
       "group": "Phòng & di chuyển",
@@ -1156,7 +1157,8 @@ const COSTS = {
       "group": "Phòng & di chuyển",
       "label": "Xăng đi và về (~45 lít × 20.000đ)",
       "amount": 900000,
-      "split": 6
+      "payer": "Siu phính",
+      "exclude": ["Hồ"]
     },
     {
       "group": "Phòng & di chuyển",

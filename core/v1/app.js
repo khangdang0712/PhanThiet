@@ -234,6 +234,7 @@ function applyItinerary(d, src, at) {
   if (d.title) TRIP.itineraryTitle = d.title;
   if (d.intro != null) itinIntro = d.intro;
   if (d.costs) Object.assign(COSTS, d.costs);       // tab "Chi phí" của Sheet (nếu có) thay phần chi phí trong data.js
+  if (d.members) TRIP.members = d.members;           // dòng "Thành viên" ở tab Chung
   dataSource = { src, at, errors: d.errors || [] };
   if (currentDay >= ITINERARY.length) currentDay = 0;
   pointsCache.clear();
@@ -545,49 +546,93 @@ function initMap() {
   setMapDay(currentDay);
 }
 
-/* ---------- Chi phí (tự tính từ lịch trình) ---------- */
-function renderCosts() {
-  $("cost-intro").textContent = COSTS.intro || "";
+/* ---------- Chi phí (tự tính từ lịch trình) ----------
+   Có danh sách thành viên (TRIP.members) → 2 bảng: phân bổ từng loại chi phí và số tiền từng người cần đóng.
+   Khoản có "exclude" (vd xăng: Hồ không đóng) chỉ chia cho những người còn lại; dự phòng chia đều cả nhóm.
+   Không có danh sách thành viên → thẻ tổng mỗi người như cũ. */
+const fmtTr = n => (n / 1e6).toFixed(2).replace(".", ",");
+function costItems() {
   const items = [...COSTS.items];
   ITINERARY.forEach(day => day.slots.forEach(sl => {
-    if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title, amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer });
+    if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title,
+      amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer, exclude: sl.exclude });
   }));
-  const sum = arr => arr.reduce((t, i) => t + i.amount, 0);
-  const pct = Math.round((COSTS.reserve || 0) * 100);
-  const scenarios = COSTS.scenarios?.length ? COSTS.scenarios : [{ label: "Tổng dự kiến", includeOptional: true }];
+  return items;
+}
+const sumOf = arr => arr.reduce((t, i) => t + i.amount, 0);
+const shortLabel = i => i.label.replace(/^\d{1,2}:\d{2}\s+/, "").split(" (")[0];
+
+function memberTables(items, members) {
+  const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
+  const key = s => s.trim().toLowerCase();
+  const payers = i => members.filter(m => !(i.exclude || []).some(x => key(x) === key(m)));
+  const partial = items.filter(i => i.exclude?.length && payers(i).length < n);
+  const common = sumOf(items.filter(i => !partial.includes(i)));
+  const total = common + sumOf(partial) + reserve;
+  const row = (label, amount, count, cls = "") => `<tr class="${cls}"><td>${label}</td><td class="num">${fmtVnd(amount)}</td>
+    <td class="num">${count ? `${fmtVnd(amount / count)}<small> / ${count} người</small>` : ""}</td></tr>`;
+  const alloc = `<table class="split-table"><thead><tr><th>Khoản chi</th><th class="num">Tổng tiền</th><th class="num">Mỗi người</th></tr></thead><tbody>
+    ${row("Chi phí chung", common, n)}
+    ${partial.map(i => row(`${esc(shortLabel(i))} <small>(${esc(i.exclude.join(", "))} không đóng)</small>`, i.amount, payers(i).length)).join("")}
+    ${reserve ? row(`Dự phòng ${pct}%`, reserve, n) : ""}
+    ${row("Tổng cộng", total, 0, "sum")}
+  </tbody></table>`;
+  // bảng từng người: số không kèm "đ" và tiêu đề ngắn (chữ đầu của khoản) để vừa màn hình điện thoại
+  const share = m => partial.map(i => (payers(i).includes(m) ? i.amount / payers(i).length : 0));
+  const commonEach = (common + reserve) / n, num = v => Math.round(v).toLocaleString("vi-VN");
+  const rows = members.map(m => { const s = share(m); return { m, s, t: commonEach + s.reduce((a, b) => a + b, 0) }; });
+  const people = `<table class="split-table members"><thead><tr><th>Thành viên</th><th class="num">Chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>
+    ${partial.map(i => `<th class="num">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}<th class="num">Tổng</th></tr></thead><tbody>
+    ${rows.map(({ m, s, t }) => `<tr><td>${esc(m)}</td><td class="num">${num(commonEach)}</td>${s.map(v => `<td class="num${v ? "" : " zero"}">${num(v)}</td>`).join("")}<td class="num"><b>${num(t)}</b></td></tr>`).join("")}
+    <tr class="sum"><td>Cả nhóm</td><td class="num">${num(commonEach * n)}</td>${partial.map(i => `<td class="num">${num(i.amount)}</td>`).join("")}<td class="num">${num(rows.reduce((a, r) => a + r.t, 0))}</td></tr>
+  </tbody></table>`;
+  return `<div class="cost-sum-line">Cả nhóm <b>${fmtVnd(total)}</b> · ${n} người${reserve ? ` · đã gồm dự phòng ${pct}%` : ""}</div>
+    <h3 class="cost-h">1. Phân bổ chi phí</h3><div class="table-wrap">${alloc}</div>
+    <h3 class="cost-h">2. Số tiền mỗi người cần đóng</h3><div class="table-wrap">${people}</div>`;
+}
+
+function costCards(items) {
   // Khoản có "split" (vd xăng chia 6) chỉ chia cho ngần ấy người; người không góp trả phần còn lại chia đều cả nhóm
-  const people = TRIP.people, shared = i => i.split > 0 && i.split < people;
+  const people = TRIP.people, shared = i => i.split > 0 && i.split < people, pct = Math.round((COSTS.reserve || 0) * 100);
   const perHead = (list, all) => list.reduce((t, i) => t + (shared(i) ? (all ? i.amount / i.split : 0) : i.amount / people), 0);
-  const fmtTr = n => (n / 1e6).toFixed(2).replace(".", ",");
+  const scenarios = COSTS.scenarios?.length ? COSTS.scenarios : [{ label: "Tổng dự kiến", includeOptional: true }];
   const card = sc => {
     const list = items.filter(i => sc.includeOptional || !i.optional), r = 1 + (COSTS.reserve || 0);
-    const base = sum(list), res = base * (COSTS.reserve || 0), total = base + res;
-    const partial = list.filter(shared);
+    const base = sumOf(list), res = base * (COSTS.reserve || 0), total = base + res, partial = list.filter(shared);
     return `<div class="cost-card">
       <p class="cc-label">${esc(sc.label)}</p>
       <p class="cc-pp"><b>${fmtTr(perHead(list, true) * r)}</b><span> triệu/người</span></p>
-      ${partial.length ? `<p class="cc-break">Người không góp ${partial.map(i => esc(i.label.split(" (")[0].toLowerCase())).join(", ")}: ${fmtTr(perHead(list, false) * r)} triệu</p>` : ""}
+      ${partial.length ? `<p class="cc-break">Người không góp ${partial.map(i => esc(shortLabel(i).toLowerCase())).join(", ")}: ${fmtTr(perHead(list, false) * r)} triệu</p>` : ""}
       <p class="cc-total">Cả nhóm: ${fmtM(total)}</p>
       ${pct ? `<p class="cc-break">${fmtM(base)} + dự phòng ${pct}% (${fmtM(res)})</p>` : ""}
     </div>`;
   };
+  return `<p class="cost-caption">Mỗi người${pct ? `, đã cộng dự phòng ${pct}%` : ""}</p><div class="cost-cards">${scenarios.map(card).join("")}</div>`;
+}
+
+function renderCosts() {
+  $("cost-intro").textContent = COSTS.intro || "";
+  const items = costItems(), pct = Math.round((COSTS.reserve || 0) * 100);
+  const members = TRIP.members?.length ? TRIP.members : null;
+  const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
+    (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
+    (i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : "");
   const groupHtml = [...new Set(items.map(i => i.group))].map(g => {
     const list = items.filter(i => i.group === g);
     return `<details class="cost-group">
-      <summary><span class="cg-name">${esc(g)}</span><span class="cg-sum">${fmtVnd(sum(list))}</span></summary>
+      <summary><span class="cg-name">${esc(g)}</span><span class="cg-sum">${fmtVnd(sumOf(list))}</span></summary>
       <table class="costtable"><tbody>${list.map(i => `
-        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : ""}${shared(i) ? ` <span class="badge opt">chia ${i.split}</span>` : ""}${i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : ""}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
+        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${badges(i)}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
       </tbody></table>
     </details>`;
   }).join("");
   $("costs").innerHTML = `
-    <p class="cost-caption">Mỗi người${pct ? `, đã cộng dự phòng ${pct}%` : ""}</p>
-    <div class="cost-cards">${scenarios.map(card).join("")}</div>
-    <h3 class="cost-h">Chi tiết từng khoản</h3>
+    ${members ? memberTables(items, members) : costCards(items)}
+    <h3 class="cost-h">${members ? "3. " : ""}Chi tiết từng khoản</h3>
     <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
     <div class="cost-groups">${groupHtml}</div>
-    <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sum(items))}</b></div>
-    <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh. ` : ""}Các khoản theo lịch trình tự cập nhật khi sửa lịch trình.${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
+    <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>
+    <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh${members ? ", chia đều cả nhóm" : ""}. ` : ""}Các khoản theo lịch trình tự cập nhật khi sửa lịch trình.${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
 }
 
 /* ---------- Phòng ---------- */

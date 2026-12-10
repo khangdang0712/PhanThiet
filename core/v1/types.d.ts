@@ -32,6 +32,8 @@ interface Trip {
   albumUrl?: string;
   /** ID Google Sheet chứa lịch trình (phần giữa /d/ và /edit trong link). Có thì lịch trình (và chi phí nếu Sheet có tab "Chi phí") đọc từ Sheet; ITINERARY / COSTS chỉ là dự phòng. */
   sheet?: string;
+  /** Tên thành viên — có thì tab Chi phí hiện bảng số tiền từng người (Sheet: dòng "Thành viên" ở tab Chung). */
+  members?: string[];
   /** Chỗ ở — mốc 🏨 trên bản đồ. */
   base?: { name: string; /** Tên + địa chỉ để Google Maps tìm. */ map?: string; ll: LatLng };
 }
@@ -133,6 +135,8 @@ interface Slot extends ItineraryItem {
   split?: number;
   /** Ai trả khoản tiền của khung giờ này. */
   payer?: string;
+  /** Thành viên không góp khoản tiền của khung giờ này. */
+  exclude?: string[];
   choices?: Choice[];
 }
 
@@ -150,7 +154,7 @@ interface Day {
   slots: Slot[];
 }
 
-interface CostItem { group: string; label: string; amount: number; optional?: boolean; /** Số người góp khoản này (vd xăng chia 6); trống = cả nhóm. */ split?: number; /** Ai trả khoản này. */ payer?: string }
+interface CostItem { group: string; label: string; amount: number; optional?: boolean; /** Số người góp khoản này (vd xăng chia 6); trống = cả nhóm. */ split?: number; /** Ai trả khoản này. */ payer?: string; /** Thành viên không góp khoản này (vd xăng: ["Hồ"]). */ exclude?: string[] }
 
 interface Costs {
   intro?: string;
