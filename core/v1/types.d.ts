@@ -34,6 +34,8 @@ interface Trip {
   sheet?: string;
   /** Supabase (ưu tiên hơn Sheet nếu có): url = https://<ref>.supabase.co, anonKey = khoá publishable, slug = tên chuyến trong bảng trips. */
   supabase?: { url: string; anonKey: string; slug: string };
+  /** Người được sửa chi phí (đăng nhập bằng email + mật khẩu). Phải trùng với bảng editors trong Supabase. */
+  editors?: { email: string; name?: string }[];
   /** Tên thành viên — có thì tab Chi phí hiện bảng số tiền từng người (Sheet: dòng "Thành viên" ở tab Chung). */
   members?: string[];
   /** Số tiền mỗi thành viên đã cọc, theo tên (Sheet: tab "Thành viên", cột Đã cọc). */

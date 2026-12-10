@@ -24,6 +24,7 @@ const TRIP = {
   "albumUrl": "",
   "sheet": "1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k",
   supabase: { url: "https://rjwtmbokpucqsjwzolnn.supabase.co", anonKey: "sb_publishable_1QYLaHTnobNc7U0dDyzouA_h7lxOKL3", slug: "phan-thiet-2026" },
+  editors: [{ email: "baokhangdang712@gmail.com", name: "Khang" }, { email: "quynhphuongd123@gmail.com", name: "Quỳnh" }],
   "members": ["Quỳnh", "Khang", "Hồ", "Trúc", "Hạnh Trinh", "Đạt", "Hoàng Anh"],
   "base": { "name": "Hiệp Hòa Resort", "map": "Resort Hiệp Hoà 80 Nguyễn Đình Chiểu Mũi Né", "ll": [10.95131, 108.21085] }
 };

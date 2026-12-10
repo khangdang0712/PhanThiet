@@ -714,6 +714,7 @@ function captureSessionFromHash() {
 // gọi REST / Auth của Supabase với token người dùng (hoặc khoá publishable nếu chưa đăng nhập)
 async function sbFetch(path, opts = {}) {
   const cfg = TRIP.supabase;
+  if (opts.method && opts.method !== "GET" && !session) throw new Error("chưa đăng nhập — đăng nhập lại rồi thử lưu");
   const res = await fetch(cfg.url + path, { ...opts, headers: { apikey: cfg.anonKey, Authorization: "Bearer " + (session?.access_token || cfg.anonKey),
     "Content-Type": "application/json", ...(opts.headers || {}) } });
   const text = await res.text();
@@ -747,8 +748,11 @@ async function sendMagicLink(email) {
 function editorBar() {
   if (dataSource.src !== "supabase") return "";
   if (!session) return `<div class="ed-bar"><p>Đăng nhập để sửa chi phí.</p>
-    <div class="ed-login"><input type="email" id="ed-email" placeholder="Email đăng nhập" autocomplete="email">
-    <button type="button" class="cost-login">Gửi link đăng nhập</button></div>
+    <div class="ed-login"><select id="ed-email">${(TRIP.editors || []).map(e => `<option value="${esc(e.email)}">${esc(e.name || e.email)}</option>`).join("")}</select>
+    <input type="password" id="ed-pass" placeholder="Mật khẩu" autocomplete="current-password">
+    <button type="button" class="cost-pwlogin">Đăng nhập</button></div>
+    <details class="ed-magic"><summary>Không nhớ mật khẩu? Gửi link qua email</summary>
+    <div class="ed-login"><button type="button" class="cost-login">Gửi link đăng nhập</button></div></details>
     <small id="ed-msg" class="ed-msg"></small></div>`;
   if (!isEditorNow) return `<div class="ed-bar"><p>${esc(session.email || "")} chưa có quyền sửa.</p>
     <button type="button" class="cost-logout">Đăng xuất</button></div>`;
@@ -778,7 +782,7 @@ function openCostDialog(row) {
   const linked = r.day_number ? `<p class="t-note">Gắn khung giờ: Ngày ${r.day_number} ${esc(r.time_label || "")}. Đổi ngày/giờ thì sửa trong Supabase.</p>` : "";
   costDialog().innerHTML = `<form method="dialog" class="cost-form">
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>${linked}
-    <label>Nhóm<input name="group" value="${esc(r.group_name)}"></label>
+    <label>Nhóm (vd: Ăn uống, Di chuyển)<input name="group" value="${esc(r.group_name)}"></label>
     <label>Tên khoản<input name="label" value="${esc(r.label)}" required></label>
     <label>Số tiền (VND)<input name="amount" type="number" min="0" step="1000" value="${r.amount_vnd ?? ""}" required></label>
     <label>Người chi<select name="payer"><option value="">— chưa chọn —</option>
@@ -800,6 +804,8 @@ async function reloadAfterEdit() {
 }
 async function saveCost() {
   const dlg = costDialog(), f = dlg.querySelector("form"), msg = $("cost-dlg-msg");
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   const val = n => f.elements[n].value.trim();
   const amount = Math.round(Number(val("amount")));
   if (!val("label") || !Number.isFinite(amount) || amount < 0) { msg.textContent = "Điền tên khoản và số tiền hợp lệ."; return; }
@@ -822,6 +828,8 @@ async function saveCost() {
 }
 async function deleteCost() {
   if (!editing || !confirm(`Xoá khoản "${editing.label}"? Không khôi phục được.`)) return;
+  await checkEditor();
+  if (!canEdit()) { $("cost-dlg-msg").textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   try {
     await sbFetch(`/rest/v1/costs?id=eq.${editing.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     costDialog().close();
@@ -988,6 +996,20 @@ const CLICKS = [
     box.querySelectorAll(".room-gal").forEach(g => { g.hidden = !g.classList.contains("set-" + el.dataset.set); });
   }],
   [".cost-mode button", el => { costMode = el.dataset.costMode; renderCosts(); }],
+  [".cost-pwlogin", async () => {
+    const email = $("ed-email").value.trim(), pass = $("ed-pass").value, msg = $("ed-msg");
+    if (!email || !pass) { msg.textContent = "Nhập email và mật khẩu."; return; }
+    try {
+      const cfg = TRIP.supabase;
+      const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: "POST",
+        headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pass }) });
+      if (!res.ok) { msg.textContent = res.status === 400 ? "Sai email hoặc mật khẩu." : "Không đăng nhập được (" + res.status + ")."; return; }
+      const j = await res.json();
+      saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email: j.user?.email || email });
+      await checkEditor();
+      renderCosts();
+    } catch (e) { msg.textContent = "Không đăng nhập được: " + e.message; }
+  }],
   [".cost-login", async () => {
     const email = $("ed-email").value.trim(), msg = $("ed-msg");
     if (!email.includes("@")) { msg.textContent = "Nhập email hợp lệ."; return; }
