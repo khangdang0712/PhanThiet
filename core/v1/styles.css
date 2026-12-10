@@ -474,9 +474,14 @@
   .split-table.members th:first-child, .split-table.members td:first-child { padding-left: 10px; }
   .split-table.members th:last-child, .split-table.members td:last-child { padding-right: 10px; }
 }
-@media (max-width: 560px) {   /* điện thoại: ẩn cột chi tiết (chi phí chung, từng khoản); còn Tổng/người, Đã cọc, Thanh toán hộ, Còn lại */
-  .split-table.members.wide .detail { display: none; }
-}
+/* bảng quyết toán: đủ cột, cuộn ngang khi hẹp; cột Thành viên ghim trái, cột Còn lại ghim phải */
+.split-table.members.wide { width: max-content; min-width: 100%; }
+.split-table.members th:first-child, .split-table.members td:first-child,
+.split-table.members th:last-child, .split-table.members td:last-child { position: sticky; z-index: 1; background: var(--surface); }
+.split-table.members th:first-child, .split-table.members td:first-child { left: 0; box-shadow: inset -1px 0 0 var(--line); }
+.split-table.members th:last-child, .split-table.members td:last-child { right: 0; box-shadow: inset 1px 0 0 var(--line); }
+.split-table.members th:first-child, .split-table.members th:last-child,
+.split-table.members tr.sum td:first-child, .split-table.members tr.sum td:last-child { background: var(--surface-2); }
 .split-table .note-cell { font-size: 13px; color: var(--muted); }
 .split-table td.refund { color: var(--ok) !important; }
 /* Khung quỹ chung (tiền cọc) */
