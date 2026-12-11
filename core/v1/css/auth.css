@@ -1,0 +1,14 @@
+/* auth.css — Đăng nhập: nút tài khoản, ô chọn tên, mật khẩu, link email.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/* đăng nhập + sửa chi phí */
+.ed-login { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+.ed-login input { flex: 1 1 180px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+.ed-msg { color: var(--muted); font-size: var(--fs-sm); }
+.ed-login input[type=password] { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+.ed-magic { width: 100%; font-size: var(--fs-sm); color: var(--muted); }
+.ed-magic summary { cursor: pointer; padding: 4px 0; }
+.acct-btn { position: absolute; top: 50%; right: 0; transform: translateY(-50%); z-index: 5; max-width: 44vw; padding: 5px 12px; border: 1px solid rgba(255,255,255,.4); border-radius: var(--r-pill); background: rgba(255,255,255,.14); color: var(--on-accent); font: inherit; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.acct-btn[hidden] { display: none; }
+.acct-btn.in { background: rgba(255,255,255,.22); }
+/* chừa chỗ cho nút tên ở góc trên bên phải, không đè lên tiêu đề */
+.eyebrow:has(.acct-btn:not([hidden])) { position: relative; padding-right: 35vw; }   /* nút tài khoản nằm cùng dòng, căn giữa theo chiều dọc */

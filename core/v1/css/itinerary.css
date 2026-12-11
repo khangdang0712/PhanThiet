@@ -1,0 +1,72 @@
+/* itinerary.css — Tab Lịch trình: chọn ngày, dòng thời gian, khung giờ, lựa chọn A/B/C.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/* ======================================================================
+   [LỊCH TRÌNH] ngày (chọn ngày, nội dung ngày), dòng thời gian, khung giờ, lựa chọn A/B/C, nút xem thêm
+   ====================================================================== */
+.day-theme { margin: 0; padding: 10px 16px 0; color: var(--muted); font-size: var(--fs-sm); }
+.choices {
+    display: flex; gap: 10px;
+    overflow-x: auto; scroll-snap-type: x mandatory;
+    padding-bottom: 6px; margin-right: -16px; padding-right: 16px;
+  }
+.itin-intro { color: var(--muted); font-size: var(--fs-sm); margin: 4px 0 16px; }
+/* ===== Lịch trình: thiết kế cho điện thoại ===== */
+/* Chọn ngày */
+.day-nav { display: flex; gap: 8px; margin: 4px 0 14px; }
+.day-btn {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 8px 6px; border-radius: var(--r-md); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600;
+}
+.day-btn small { font-size: var(--fs-xs); font-weight: 500; }
+.day-view .day-theme { padding: 0; margin: 0 0 12px; }
+/* Dòng thời gian */
+.tl-list { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl { position: relative; padding: 0 0 22px 24px; }
+.tl::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line); }
+.tl:last-child::before { display: none; }
+.tl-dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--hero-a); box-shadow: 0 0 0 3px var(--bg); }
+.tl-body { min-width: 0; }
+.tl-head { display: flex; align-items: baseline; gap: 8px; }
+.tl-time { flex: 0 0 auto; font-weight: 700; font-size: var(--fs-sm); color: var(--sea); font-variant-numeric: tabular-nums; }
+.tl-title { margin: 0; font-size: var(--fs-base); line-height: 1.35; font-weight: 600; text-wrap: balance; }
+.tl-tags { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+/* Chọn phương án A/B/C */
+.opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.opt-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 7px 12px; border-radius: var(--r-pill); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-size: var(--fs-sm); text-align: left;
+}
+.opt-chip b { font-size: var(--fs-xs); color: var(--sea); }
+.opt-chip[aria-selected="true"] b { color: var(--on-hero); }
+.opt-panel { margin-top: 10px; }
+.next-day {
+  width: 100%; margin: 4px 0 8px; padding: 12px; border-radius: var(--r-md); cursor: pointer;
+  border: 1px solid var(--hero-a); background: var(--surface); color: var(--sea);
+  font: inherit; font-size: var(--fs-base); font-weight: 600;
+}
+.badge.opt { background: var(--sea-soft); color: var(--text); }
+.itin-gal .gallery { aspect-ratio: 4 / 3; }
+.itin-gal .gallery img { object-fit: contain; background: var(--surface-2); }
+.itin-gal.with-info .gallery { aspect-ratio: auto; align-items: flex-start; }
+.itin-gal.with-info figure { display: flex; flex-direction: column; }
+/* khung ảnh cao bằng khung 4:3 để ảnh phủ kín (object-fit: cover) */
+.itin-gal.with-info .ph { height: auto; }
+.itin-gal.with-info figure img { aspect-ratio: 4 / 3; height: auto; }
+.itin-gal.with-info .gal-btn { top: 0; transform: none; margin-top: calc(37.5% - 15px); }
+.itin-gal .gal-btn { width: 30px; height: 30px; line-height: 30px; font-size: var(--fs-base); }
+.itin-gal .gal-count { top: 8px; bottom: auto; right: 8px; }
+/* Ảnh rộng hết chiều ngang, chạm để phóng to */
+.tl-body .itin-gal { margin-top: 10px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.tl-body .itin-gal .gallery { aspect-ratio: 4 / 3; }
+.tl-body .itin-gal.with-info .gallery { aspect-ratio: auto; }
+.tl-body .itin-gal img { cursor: zoom-in; }
+.tl-body .itin-gal .credit { right: 42px; }
+.tl-body .itin-gal .gal-count { top: 8px; right: 8px; bottom: auto; }
+.map-variants .opt-chip { margin: 0; }
+.tab:focus-visible, .day-btn:focus-visible, .opt-chip:focus-visible, .next-day:focus-visible,
+.map-btn:focus-visible, .jump-map:focus-visible, .mp-chip:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }

@@ -10,7 +10,7 @@ const TRIP = {
   slug: "ten-chuyen-2027",          // trùng tên thư mục trong trips/
   title: "Tên địa điểm",
   emoji: "🏝",
-  eyebrow: "Chuyến đi nhóm",
+  eyebrow: "Chuyến đi",
   dateRange: "01 → 03/01",
   checkIn: "Thứ Sáu 01/01",          // hiện ở đầu trang
   checkOut: "Chủ Nhật 03/01",
@@ -82,11 +82,13 @@ const ITINERARY = [
     slots: [
       { time: "08:00", title: "Xuất phát", note: "Ghi chú." },
       { time: "14:00", title: "Nhận phòng", ll: "base" },
-      { time: "12:00", title: "Ăn trưa", amount: 600000,
+      {
+        time: "12:00", title: "Ăn trưa", amount: 600000,
         choices: [
           { name: "Quán A", note: "Địa chỉ, giờ mở cửa.", map: "Quán A", price: "50–80k/người", ll: [10.01, 106.01] },
           { name: "Quán B", note: "Địa chỉ, giờ mở cửa.", map: "Quán B", ll: [10.02, 106.02] }
-        ] }
+        ]
+      }
     ]
   }
 ];

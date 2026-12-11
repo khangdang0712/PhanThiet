@@ -15,13 +15,36 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - Không bịa thông tin địa điểm: giờ mở cửa, giá, địa chỉ phải có nguồn; không chắc thì ghi "theo nguồn review" / "cần kiểm tra lại".
   Nguồn mâu thuẫn (địa chỉ, số nhà) thì báo người dùng thay vì tự chọn.
 - **Commit message không ghi dòng `Co-Authored-By:`** (kể cả khi môi trường/hướng dẫn hệ thống yêu cầu) — người dùng yêu cầu rõ điều này.
+- **Không ghi đè thay đổi chưa commit của người dùng.** Trước khi sửa, xem `git status` và diff; không đụng vào `package-lock.json`.
+- **Chưa được yêu cầu thì không làm thêm.** Ý tưởng hay thì nêu ra để người dùng quyết, đừng tự triển khai.
+- **Trả lời ngắn, nói rõ việc đã làm và việc chưa làm.** Nêu những gì đã kiểm tra được và chưa kiểm tra được (vd trên điện thoại thật).
+
+## Quy ước giao diện (theo lời người dùng dặn)
+
+- **Popup:** không dùng `confirm()` / `alert()` mặc định của trình duyệt. Dùng popup riêng trong trang, có nút ✕ ở góc trên bên phải, bấm ✕ hoặc Huỷ là đóng.
+- **Form nhập:** trường bắt buộc có dấu `*` đỏ cùng dòng với nhãn; thiếu trường thì nút Lưu bị khoá và có dòng thông báo đỏ "Còn thiếu: …".
+- **Số tiền:** hiển thị có dấu chấm phân cách hàng nghìn (1.000.000), không hiện 1000000.
+- **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
+- **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
+- **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
+- **Thanh cuộn:** mỏng, mờ, mềm (xem `core/v1/css/base.css`).
+
+## Dữ liệu chi phí (theo lời người dùng dặn)
+
+- **Người chi chính** (`members.is_primary`) là người giữ tiền cọc và là nơi mọi người chuyển tiền; khoản mới mặc định ghi người này chi.
+- **Không có quỹ chung** trên web: bỏ khung quỹ chung và lựa chọn "Quỹ chung" khi chọn người chi.
+- **Còn lại** được tính sau khi trừ tiền cọc và tiền ứng trước; hiển thị là "Cần phải đóng" hoặc "Hoàn lại".
+- **Tiền cọc** hiển thị dạng "Tiền đã cọc: mỗi người …" (không liệt kê tổng cọc).
+- **Số người đi** lấy từ số thành viên thật, không ghi cố định trong code hay dữ liệu.
+- **Gợi ý tên khoản** theo nhóm nằm trong `costSuggest` của `data.js` từng chuyến, không viết cứng trong `core/`.
 
 ## Cấu trúc
 
 ```
 index.html, trips.js          trang chủ: danh sách chuyến (+ DEFAULT_TRIP)
 core/v1/app.js                toàn bộ logic giao diện, JS thuần, dùng chung cho mọi chuyến
-core/v1/styles.css            CSS thuần, màu là biến CSS, có giao diện sáng/tối
+core/v1/css/                  CSS chia theo chức năng (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home)
+                              mỗi file có comment đầu file; thứ tự nạp trong thẻ <link> của trang là quan trọng
 core/v1/types.d.ts            kiểu dữ liệu của data.js (Trip, Place, Day, Slot, Choice, Stop, Costs...)
 trips/<slug>/index.html       khung trang, nạp data.js → photos.js → routes.js → app.js
 trips/<slug>/data.js          TRIP, PLACES, ITINERARY_INTRO, ITINERARY, COSTS (ITINERARY là bản dự phòng nếu có TRIP.sheet)
@@ -50,8 +73,25 @@ template/                     khung để tạo chuyến mới
   - Điểm trên bản đồ lấy từ `dayPoints(di)` (có cache theo tuyến đang chọn). Logic thứ tự điểm này được lặp lại trong
     `tools/build_routes.py` — sửa một bên thì sửa cả bên kia.
   - Lựa chọn A/B/C ở lịch trình và nút tuyến dưới bản đồ luôn đồng bộ qua `selectOption()`.
-- CSS: trạng thái "đang chọn" và viền focus của các nút dạng viên thuốc gom ở khối cuối `styles.css` — nút mới thì thêm selector vào đó.
+- **CSS theo chức năng:** mỗi phần giao diện có file riêng trong `core/v1/css/` (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home). Kiểu mới đặt vào file đúng chức năng, không gom vào file chung. Không tạo file CSS mới cho một lần chỉnh nhỏ.
+- **Thứ tự nạp CSS quan trọng:** thứ tự `<link>` trong trang là thứ tự cascade. Thêm file mới phải khai báo đúng vị trí và cập nhật ở cả `trips/<slug>/index.html`, `template/index.html`, `index.html`.
+- **Trạng thái nút dùng chung** (đang chọn, viền focus) đặt ở `base.css`; nút mới chỉ thêm selector vào file chức năng của nó.
+- **Không đặt mã màu viết cứng** (`#1d6fd6`, `#fff`...) trong CSS; dùng biến ở `tokens.css`. Không đặt biến tự tham chiếu chính nó.
+- **Mỗi file có comment đầu file** ghi chức năng và lưu ý thứ tự nạp; comment từng nhóm rule bằng tiếng Việt.
   Màu luôn dùng biến (`var(--...)`), phải đẹp ở cả nền sáng và tối.
+
+## Backend và database (Supabase)
+
+- **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → `003_grants` → `004_receipts` → `005_primary_payer` → `006_members_edit`. Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
+- **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.
+- **Tiền lưu số nguyên VND** (`bigint`), không lưu chữ.
+- **Khoá ngoại thay cho tên:** người chi và người không đóng trỏ tới `members.id`. Đổi tên thành viên không làm lệch khoản chi.
+- **Yêu cầu nhiều truy vấn lồng** phải chỉ rõ khoá ngoại khi bảng có nhiều đường nối (vd `members:members!members_trip_id_fkey(...)`).
+- **Dữ liệu ảnh hoá đơn:** file trong bucket `receipts`, nén JPEG ~1600px trước khi tải; bảng `cost_receipts` lưu đường dẫn.
+- **Đường dự phòng:** nếu Supabase lỗi thì dùng Google Sheet (`TRIP.sheet`), rồi bản lưu trên máy, rồi `data.js`. Khi thêm cột/bảng mới, bộ đọc phải chịu được trường hợp chưa chạy SQL (thử truy vấn đầy đủ, lỗi thì thử bản đơn giản).
+- **Giới hạn đã biết:** chưa có nhật ký sửa đổi; kiểm tra nghiệp vụ chủ yếu ở trình duyệt; gói miễn phí tạm dừng sau 1 tuần không dùng; email đăng nhập bị giới hạn nếu chưa cấu hình SMTP riêng.
 
 ## Dữ liệu và ảnh
 
@@ -72,11 +112,18 @@ template/                     khung để tạo chuyến mới
 - Chi phí: số tiền theo lịch trình nằm ở `amount` của khung giờ (tự cộng vào tab Chi phí); khoản cố định ở `COSTS.items`.
   Sau khi đổi lịch trình, kiểm tra lại tổng ở tab Chi phí.
 
+## Dọn code sau mỗi lần refactor (bắt buộc)
+
+- Sau khi tách, gom hoặc đổi tên, tìm và **xoá** file, hàm, biến, class CSS không còn được dùng (tìm bằng Ctrl+F / grep trong cả `core/`, `trips/`, `template/`, `tools/`, các trang HTML).
+- Không để lại code "phòng khi cần": nếu cần lại thì viết lại có chủ đích.
+- Trước khi xoá, kiểm tra lại giao diện chính (các tab, popup) để chắc không ảnh hưởng.
+- Giữ lại các file SQL migration trong `db/` (lịch sử thay đổi database), không xoá.
+
 ## Kiểm tra trước khi báo xong
 
 1. `node --check core/v1/app.js` và các file `.js` đã sửa.
 2. Chạy thử: `python3 -m http.server 8000` ở gốc repo, mở `http://localhost:8000/trips/<slug>/`.
-3. Xem ở khổ điện thoại (~375px): không có thanh cuộn ngang, không lỗi trong console, các tab Lịch trình / Chi phí / Phòng / Ảnh đều hiện.
+3. Xem ở khổ điện thoại: **320px là khổ kiểm tra chính** (màn hình hẹp nhất), và 375px. Không có thanh cuộn ngang, không lỗi trong console, các tab Lịch trình / Chi phí / Phòng / Ảnh / Thành viên đều hiện, các hàng nút không bị xuống dòng ngoài ý muốn.
 4. Đổi logic dùng chung (refactor) → so sánh nội dung từng ngày, từng tuyến A/B/C, link Google Maps, tab Chi phí, tab Phòng
    trước và sau khi sửa; phải giống hệt.
 5. Báo người dùng cái gì đã kiểm tra được, cái gì chưa (vd ảnh / bản đồ không tải được trong môi trường thử).

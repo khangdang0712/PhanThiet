@@ -1,0 +1,76 @@
+/* tokens.css — Biến dùng chung: màu, cỡ chữ, bo góc. Đổi ở đây là đổi cho cả trang.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/*
+ * =====================================================================
+ * MỤC LỤC styles.css  (tìm nhanh bằng cách gõ tên mục trong ngoặc vuông)
+ * [Biến]            màu, cỡ chữ, bo góc dùng chung — đầu file
+ * [Nền & chữ]       thân trang, đầu trang, tiêu đề, thẻ chung
+ * [Tab]             thanh tab điện thoại
+ * [Lịch trình]      ngày, khung giờ, lựa chọn A/B/C, ảnh, nút chỉ đường
+ * [Bản đồ]          bản đồ lộ trình, ghim, tên địa điểm
+ * [Chi phí]         bộ lọc, thẻ tóm tắt, quyết toán dạng thẻ, bảng, khung gập
+ * [Phòng]           thẻ phòng, ảnh khuôn viên/phòng
+ * [Ảnh]             tab Ảnh, xem ảnh toàn màn hình, hoá đơn
+ * [Thành viên]      tab 👥 Thành viên, nút sửa/xoá/thêm
+ * [Popup]           hộp thoại, nút ✕, form thêm/sửa khoản
+ * [Đăng nhập]       nút đăng nhập, ô chọn tên, mật khẩu
+ * [Trang chủ]       danh sách chuyến đi
+ * [Chung]           thanh cuộn, trạng thái nút, chừa chỗ cho nút tên
+ * Ghi chú: các rule sau thường ghi đè rule trước cùng loại; khi sửa một kiểu,
+ * tìm đủ mọi chỗ cùng selector (Ctrl+F) để tránh bị đè.
+ * =====================================================================
+ */
+/* Quy ước chung: cỡ chữ 5 bậc, bo góc 3 bậc, màu hành động/lỗi/chữ trên nền đậm.
+   Đổi một biến ở đây là đổi cho cả trang. */
+:root {
+  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-lg: 17px; --fs-xl: 24px;
+  --r-sm: 8px; --r-md: 12px; --r-pill: 999px;
+  --act: #4f7fb8;          /* hành động: nút chính, đang chọn, liên kết */
+  --on-accent: #ffffff;    /* chữ trên nền hành động / đậm */
+  --bad: #c46b6b;          /* lỗi, thông báo đỏ */
+}
+:root {
+    --bg: #f6f2ea;
+    --surface: #ffffff;
+    --surface-2: #f0ebe1;
+    --text: #1d2a33;
+    --muted: #5f6d76;
+    --line: #cfc6b5;
+    --sea: #0e7c8c;
+    --sea-soft: #d9eef0;
+    --sand: #e9c98f;
+    --ok: #1f8a4c;
+    --ok-soft: #dcf2e4;
+    --warn: #a86a00;
+    --warn-soft: #fbeccc;
+    --bad: #b8322a;
+    --bad-soft: #f8dcd9;
+    --shadow: 0 1px 2px rgba(29,42,51,.06), 0 4px 16px rgba(29,42,51,.06);
+    --hero-a: #0e7c8c;
+    --hero-b: #0b5f6b;
+    --on-hero: #ffffff;
+  }
+:root[data-theme="dark"] {
+    --bg: #0f1a20;
+    --surface: #16242c;
+    --surface-2: #1c2d36;
+    --text: #e6edf0;
+    --muted: #94a5ae;
+    --line: #3a5561;
+    --sea: #4cc3d1;
+    --sea-soft: #173a42;
+    --sand: #c9a467;
+    --ok: #5fd08f;
+    --ok-soft: #173826;
+    --warn: #f0b54a;
+    --warn-soft: #3a2e15;
+    --bad: #f07a70;
+    --bad-soft: #3d1f1d;
+    --shadow: none;
+    --hero-a: #13505b;
+    --hero-b: #0b3540;
+    --on-hero: #eaf6f8;
+    color-scheme: dark;
+  }
+/* thanh cuộn mỏng, mờ, mềm: Firefox và Chrome/Safari */
+:root { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }

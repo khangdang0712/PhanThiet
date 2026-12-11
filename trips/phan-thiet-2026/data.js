@@ -8,7 +8,7 @@ const TRIP = {
   "slug": "phan-thiet-2026",
   "title": "Phan Thiết",
   "emoji": "🏖",
-  "eyebrow": "Chuyến đi nhóm",
+  "eyebrow": "Chuyến đi",
   "dateRange": "18 → 20/12",
   "mapsArea": "Phan Thiết",
   "people": 7,
@@ -25,6 +25,17 @@ const TRIP = {
   "sheet": "1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k",
   supabase: { url: "https://rjwtmbokpucqsjwzolnn.supabase.co", anonKey: "sb_publishable_1QYLaHTnobNc7U0dDyzouA_h7lxOKL3", slug: "phan-thiet-2026" },
   editors: [{ email: "baokhangdang712@gmail.com", name: "Khang" }, { email: "quynhphuongd123@gmail.com", name: "Quỳnh" }],
+  // gợi ý tên khoản theo nhóm (hộp Thêm khoản); chỉ là gợi ý, vẫn gõ tên khác được
+  costSuggest: {
+    "Ăn uống": ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn vặt", "Cà phê", "Đồ ăn mang về", "Hải sản"],
+    "Di chuyển": ["Taxi / Grab", "Vé xe", "Phí cao tốc (ETC)", "Gửi xe"],
+    "Xăng": ["Xăng đi và về", "Xăng đi", "Xăng về"],
+    "Phòng": ["Tiền phòng", "Phí dọn phòng"],
+    "Phòng và phí ETC": ["Tiền phòng", "Phí ETC"],
+    "Tham quan": ["Vé tham quan", "Thuê jeep", "Thuê xe máy"],
+    "Tuỳ chọn": ["Dịch vụ tuỳ chọn"],
+    "Khác": ["Khác"],
+  },
   "members": ["Quỳnh", "Khang", "Hồ", "Trúc", "Trinh", "Đạt", "Anh"],
   "base": { "name": "Hiệp Hòa Resort", "map": "Resort Hiệp Hoà 80 Nguyễn Đình Chiểu Mũi Né", "ll": [10.95131, 108.21085] }
 };

@@ -7,6 +7,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fmtVnd = n => Math.round(n).toLocaleString("vi-VN") + "đ";
+const plainVnd = n => Math.round(n).toLocaleString("vi-VN");   // số tiền không kèm đ
 const fmtK = n => Math.round(n / 1000).toLocaleString("vi-VN") + "k";
 const fmtM = n => (n / 1e6).toFixed(2).replace(".", ",") + " triệu";
 const fmtKm = n => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " km";
@@ -84,15 +85,13 @@ function sortedPlaces() {
 /* ---------- Đầu trang, chân trang ---------- */
 function renderHeader() {
   document.title = `Chuyến đi ${TRIP.title}`;
-  $("trip-eyebrow").textContent = TRIP.eyebrow || "Chuyến đi";
-  $("trip-title").innerHTML = `${esc(TRIP.emoji || "")} ${esc(TRIP.title)}${TRIP.dateRange ? ` · <span>${esc(TRIP.dateRange)}</span>` : ""}`;
+  $("trip-title").innerHTML = `${esc(TRIP.emoji || "")} ${esc(TRIP.title)}`;   // ngày đi hiện ở dòng thông tin bên dưới
   const facts = [`<b>${TRIP.people}</b> người`, `<b>${TRIP.nights}</b> đêm`];
   if (TRIP.checkIn) facts.push(`${esc(TRIP.checkIn)} → ${esc(TRIP.checkOut)}`);
   $("trip-facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
 }
 function renderFooter() {
-  $("footer").textContent = `Cập nhật: ${TRIP.updated || ""}` + (TRIP.author ? ` · Người tổng hợp: ${TRIP.author}` : "") +
-    (TRIP.footerNote ? " · " + TRIP.footerNote : "");
+  $("footer").textContent = "";
 }
 
 /* ---------- Bộ ảnh có nút ‹ › (dùng chung) ---------- */
@@ -236,7 +235,8 @@ function applyItinerary(d, src, at) {
   if (d.costs) Object.assign(COSTS, d.costs);       // tab "Chi phí" của Sheet (nếu có) thay phần chi phí trong data.js
   COSTS.actual = d.actual || [];                     // tab "Thực tế" (có thể trống)
   if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
-  TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || [];   // id để sửa (chỉ có khi đọc từ Supabase)
+  if (d.people) TRIP.people = d.people;              // số người đi = số thành viên hiện có
+  TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
   dataSource = { src, at, errors: d.errors || [] };
@@ -254,15 +254,22 @@ async function fetchTrip() {
 }
 async function loadItinerary() {
   if (!(TRIP.supabase || TRIP.sheet)) return;
-  $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
-  $("costs").innerHTML = `<p class="data-src">Đang tải chi phí…</p>`;
+  // có bản đã lưu trên máy thì hiện ngay (không phải chờ mạng), rồi tải bản mới và thay vào
+  const cached = store(() => JSON.parse(localStorage.getItem(SHEET_CACHE_KEY)), null);
+  if (cached?.d) {
+    applyItinerary(cached.d, "cache", cached.at);
+    renderItinerary(); renderCosts(); renderPhotos();
+  } else {
+    $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
+    $("costs").innerHTML = `<p class="data-src">Đang tải chi phí…</p>`;
+  }
   try {
     const { d, src } = await fetchTrip();
     applyItinerary(d, src);
     store(() => localStorage.setItem(SHEET_CACHE_KEY, JSON.stringify({ at: Date.now(), d })));
+    renderItinerary(); renderCosts(); renderPhotos();
   } catch (e) {
     console.warn("Không tải được dữ liệu:", e);
-    const cached = store(() => JSON.parse(localStorage.getItem(SHEET_CACHE_KEY)), null);
     if (cached?.d) applyItinerary(cached.d, "cache", cached.at);
     dataSource.failed = true;
   }
@@ -563,13 +570,13 @@ function initMap() {
    Khoản có "exclude" (vd xăng: Hồ không đóng) chỉ chia cho những người còn lại; dự phòng chia đều cả nhóm.
    Không có danh sách thành viên → thẻ tổng mỗi người như cũ. */
 const fmtTr = n => (n / 1e6).toFixed(2).replace(".", ",");
-let costMode = "act";                                // "act" = Thực tế (tab Thực tế, mặc định), "est" = Ước tính (tab Chi phí)
+let costMode = "est";                                // "est" = Ước tính (tab Chi phí, mặc định), "act" = Thực tế (tab Thực tế)
 function costItems(mode = costMode) {
-  if (mode === "act") return COSTS.actual.map(i => ({ ...i }));
-  const items = [...COSTS.items];
-  ITINERARY.forEach(day => day.slots.forEach(sl => {
+  if (mode === "act") return (COSTS.actual || []).map(i => ({ ...i }));
+  const items = COSTS.items.map(i => ({ ...i, day: 0 }));
+  ITINERARY.forEach((day, di) => day.slots.forEach(sl => {
     if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title,
-      amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer, exclude: sl.exclude });
+      amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer, exclude: sl.exclude, receipts: sl.receipts, day: di + 1 });
   }));
   return items;
 }
@@ -586,7 +593,7 @@ function openSpent(m) {
     <ul class="settle-list">${list.map(i => `<li><span>${esc(i.label)}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
       <li class="spent-total"><span>Tổng</span><b class="amt">${fmtVnd(sumOf(list))}</b></li></ul>
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
-  dlg.showModal();
+  addCloseX(dlg); dlg.showModal();
 }
 function memberTables(items, members) {
   const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
@@ -597,8 +604,8 @@ function memberTables(items, members) {
   const total = common + sumOf(partial) + reserve;
   // 1. tổng hợp: hạng mục · số tiền · ghi chú cách chia
   const row = (label, amount, note, cls = "") => `<tr class="${cls}"><td>${label}</td><td class="num">${fmtVnd(amount)}</td><td class="note-cell">${note}</td></tr>`;
-  const alloc = `<table class="split-table"><thead><tr><th>Hạng mục</th><th class="num">Số tiền</th><th>Ghi chú</th></tr></thead><tbody>
-    ${row("Chia đều", common, `Chia ${n} người`)}
+  const alloc = `<table class="split-table"><thead><tr><th>Hạng mục</th><th class="num">Thành tiền</th><th>Ghi chú</th></tr></thead><tbody>
+    ${row("Chi phí chung", common, `Chia ${n} người`)}
     ${partial.map(i => row(esc(shortLabel(i)), i.amount, `Chia ${payers(i).length} người, ${esc(i.exclude.join(", "))} miễn`)).join("")}
     ${reserve ? row(`Dự phòng ${pct}%`, reserve, `Chia ${n} người`) : ""}
     ${row("Tổng chi phí", total, "", "sum")}
@@ -628,29 +635,29 @@ function memberTables(items, members) {
   (rows.find(r => r.m === holderM) || rows[0]).due += drift;
   rows.forEach(r => { r.paid = r.dep + r.spent; r.left = r.due - r.dep - r.spent + r.held; });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
+  const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Xem cho"
   const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
   // cột Chia đều chỉ hiện khi có khoản miễn cho ai đó (không có thì Chia đều = Tổng/người)
   const d = settle ? " detail" : "";
   const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   // Còn lại theo góc nhìn ví mỗi người: − phải đóng thêm, + được trả lại
-  const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>+${num(-v)}</b></td>`
-    : v > 0.5 ? `<td class="num owe"><b>−${num(v)}</b></td>` : `<td class="num zero"><b>0</b></td>`);
-  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th aria-label="Thành viên"></th>${partial.length ? `<th class="num${d}">Chia đều${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
+  const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>${num(-v)}</b><small>hoàn lại</small></td>`
+    : v > 0.5 ? `<td class="num owe"><b>${num(v)}</b><small>cần đóng</small></td>` : `<td class="num zero"><b>0</b></td>`);
+  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th>${partial.length ? `<th class="num${d}">Chi phí chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
-    ${settle ? `<th class="num">Tổng/người</th><th class="num">Ứng trước</th><th class="num">Còn lại</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
+    ${settle ? `<th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Tổng/người</th><th class="num">Cần phải đóng</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
+    ${shown.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
       ${partial.length ? `<td class="num${d}">${num(commonEach)}</td>` : ""}${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
-      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<button type="button" class="spent-more" data-m="${esc(r.m)}">${spentItems(r.m).length} khoản ›</button>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+      ${settle ? `<td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<button type="button" class="spent-more" data-m="${esc(r.m)}">${spentItems(r.m).length} khoản ›</button>` : ""}</td><td class="num">${num(r.due)}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td>${partial.length ? `<td class="num${d}">${num(commonEach * n)}</td>` : ""}${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
-      ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("left"))}</td>`
+      ${settle ? `<td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("due"))}</td><td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
   </tbody></table>`;
   // kiểm tra cân: tổng Còn lại phải bằng đúng số tiền chưa ghi người chi (= 0 khi đã ghi đủ)
   const balanced = unpaidTotal < 1 && Math.abs(tot("left")) < 1;
-  const check = !settle ? "" : balanced
-    ? `<p class="settle-check ok">✓ Đã cân: tổng Còn lại = 0đ</p>`
-    : `<p class="settle-check warn">Còn <b>${fmtVnd(unpaidTotal)}</b> chưa ghi người chi (${unpaid.length} khoản${reserve ? ", gồm dự phòng" : ""}). Tổng Còn lại bằng đúng số này. Ghi người chi cho mọi khoản để có danh sách chuyển tiền.</p>`;
+  const check = !settle || balanced ? ""
+    : `<p class="settle-check warn">Còn <b>${fmtVnd(unpaidTotal)}</b> chưa ghi người chi (${unpaid.length} khoản${reserve ? ", gồm dự phòng" : ""}). Tổng cột cần đóng / hoàn lại bằng đúng số này. Ghi người chi cho mọi khoản để có danh sách chuyển tiền.</p>`;
   // danh sách chuyển tiền: mọi tiền đi qua người giữ tiền (TRIP.fundHolder) — ai thiếu nộp cho người đó, ai dư thì người đó trả lại.
   //   Không có người giữ tiền thì ghép trực tiếp người thiếu → người dư (số lớn trước, ít lần chuyển).
   let moves = "";
@@ -680,14 +687,39 @@ function memberTables(items, members) {
     moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>${body || `<p>Không ai cần chuyển tiền.</p>`}</section>`;
   }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
-  return `<h3 class="cost-h">1. Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>
-    <h3 class="cost-h">2. Bảng quyết toán ${n} thành viên</h3>
+  lastSettle = { rows, total, n };
+  const partA = `<h3 class="cost-h">Tổng hợp các khoản chi phí</h3><div class="table-wrap">${alloc}</div>`;
+  lastTables = { split: partA, rest: `
+    <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
     ${settle ? `<div class="how-note">
       <p><b class="ok">Tổng/người</b>: chi phí tổng chuyến đi của mỗi người.</p>
-      <p><b class="ok">Còn lại</b> (đã trừ tiền cọc và tiền ứng trước):</p>
-      <ul class="how-list"><li><b class="owe">−</b> còn phải đóng thêm</li><li><b class="ok">+</b> được trả lại</li></ul>
+      <p><b class="owe">Cần đóng</b>: còn phải đóng thêm.</p>
+      <p><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</p>
+      <p>Đã trừ tiền cọc và tiền ứng trước.</p>
       ${totalDep ? `<p><b class="ok">Tiền đã cọc</b>: ${depEach ? `mỗi người ${num(depEach)}đ` : "theo từng người"}, đã trừ vào Còn lại.</p>` : ""}</div>` : ""}
-    <div class="table-wrap">${people}</div>${check}${moves}${warn}`;
+    <div class="settle-view" data-view="${settleView}">
+    <div class="view-bar"><div class="mode-seg">
+      <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
+      <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div>
+      <button type="button" class="rot-open">↻ Xem ngang</button></div>
+    <div class="table-wrap desk">${people}</div>
+    <div class="settle-cards">${shown.map(r => {
+      const v = r.left, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
+      const spent = spentItems(r.m);
+      return `<details class="settle-card ${cls}"><summary><span class="sc-name">${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</span>
+          <span class="sc-amt"><b>${plainVnd(amt)}</b><small>${lab}</small></span></summary>
+        <dl class="sc-body">
+          <div><dt>Chi phí chung</dt><dd>${num(commonEach)}</dd></div>
+          ${partial.map((i, k) => r.s[k] ? `<div><dt>${esc(shortLabel(i))}</dt><dd>${num(r.s[k])}</dd></div>` : "").join("")}
+          <div><dt>Tổng/người</dt><dd>${num(r.due)}</dd></div>
+          <div><dt>Đã cọc</dt><dd>${num(r.dep)}</dd></div>
+          <div><dt>Ứng trước</dt><dd>${num(r.spent)}</dd></div>
+          ${spent.map(i => `<div class="sub"><dt>${esc(shortLabel(i))}</dt><dd>${num(i.amount)}</dd></div>`).join("")}
+        </dl></details>`;
+    }).join("")}</div>
+    </div>
+    ${check}${warn}`, moves };
+  return partA;
 }
 
 function costCards(items) {
@@ -710,34 +742,93 @@ function costCards(items) {
 }
 
 function renderCosts() {
-  const mode = costMode, items = costItems(mode), pct = Math.round((COSTS.reserve || 0) * 100);
+  const mode = costMode, items = costItems(mode).filter(i => includeOptional || !i.optional), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
   const modeBar = `<div class="cost-mode" role="tablist">
-      <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button>
-      <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Ước tính</button></div>`;
+      <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Chi phí ước tính</button>
+      <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button></div>`;
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
     (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
     (i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : "");
-  const groupHtml = [...new Set(items.map(i => i.group))].map(g => {
-    const list = items.filter(i => i.group === g);
-    return `<details class="cost-group">
+  const shown = items.filter(i => passFilter(i.day, i.group));
+  const groupHtml = [...new Set(shown.map(i => i.group))].map(g => {
+    const list = shown.filter(i => i.group === g);
+    return `<details class="cost-group" data-key="g:${esc(g)}"${foldAttr("g:" + g, false)}>
       <summary><span class="cg-name">${esc(g)}</span><span class="cg-sum">${fmtVnd(sumOf(list))}</span></summary>
       <table class="costtable"><tbody>${list.map(i => `
-        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${badges(i)}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
+        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${i.receipts?.length ? ` <button type="button" class="rc-open" data-src="${esc(JSON.stringify(i.receipts))}" aria-label="Xem hoá đơn">📎 ${i.receipts.length}</button>` : ""}${badges(i)}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
       </tbody></table>
     </details>`;
   }).join("");
-  $("cost-mode").innerHTML = modeBar;
-  $("cost-intro").textContent = mode === "est" ? COSTS.intro || "" : "";   // giới thiệu ước tính chỉ hiện ở tab Ước tính
+  // hàng 1: Chi phí ước tính | Thực tế + nút Sửa/Xem; hàng 2: Xem cho
+  $("cost-filter").innerHTML = `<div class="cf-row">${modeBar}${canEditRole() ? `<button type="button" class="mode-chip${viewOnly ? " view" : ""}" id="mode-toggle">${viewOnly ? "👁 Xem" : "✏️ Sửa"}</button>` : ""}
+    ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
+  if (members) resolveViewMember(members);
+  if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
   $("costs").innerHTML = `
-    ${editorBar()}
+    ${members ? summaryCards() : ""}
     ${editorList()}
-    ${members ? memberTables(items, members) : costCards(items)}
-    <h3 class="cost-h">${members ? "3. " : ""}Chi tiết từng khoản</h3>
-    <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
-    <div class="cost-groups">${groupHtml}</div>
-    <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>
-    <p class="t-note">${pct ? `Dự phòng ${pct}% là khoản cộng thêm cho chi phí phát sinh${members ? ", chia đều cả nhóm" : ""}. ` : ""}${mode === "est" ? "Các khoản theo lịch trình tự cập nhật khi sửa lịch trình." : "Khoản thực tế nhập ở tab Thực tế trên Sheet."}${COSTS.note ? " " + esc(COSTS.note) : ""}</p>`;
+    <details class="cost-fold" data-key="rest"${foldAttr("rest", true)}><summary>Quyết toán từng người</summary>${members ? lastTables.rest : ""}</details>
+    ${members ? `<details class="cost-fold" data-key="moves"${foldAttr("moves", !!lastTables.moves)}><summary>Ai chuyển cho ai</summary>${lastTables.moves || `<p class="ed-msg">Chưa đủ dữ liệu để chuyển tiền. Ghi người chi cho mọi khoản để xem.</p>`}</details>` : ""}
+    <details class="cost-fold" data-key="split"${foldAttr("split", false)}><summary>Tổng hợp các khoản chi phí</summary>${members ? lastTables.split : costCards(items)}</details>
+    <details class="cost-fold" data-key="detail"${foldAttr("detail", false)}><summary>Chi tiết từng khoản</summary>
+      ${filterChips(items)}
+      <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
+      <div class="cost-groups">${groupHtml || `<p class="ed-msg">Không có khoản nào khớp bộ lọc.</p>`}</div>
+      <div class="cost-total-row"><span>Tổng ${filterDay === "all" && filterGroup === "all" ? "các khoản (chưa dự phòng" + (items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : "") + ")" : "khoản đang lọc"}</span><b>${fmtVnd(sumOf(shown))}</b></div>
+    </details>`;
+}
+// ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
+function summaryPick(members) {
+  const all = viewMember === "__all__";
+  return `<div class="sum-pick"><label><span class="sum-lbl">Xem cho</span><span class="sel"><select id="sum-member">
+      <option value="__all__" ${all ? "selected" : ""}>Tất cả</option>
+      ${members.map(m => `<option ${m === viewMember ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></span></label></div>`;
+}
+// thẻ tóm tắt: tổng chuyến, mỗi người, và số tiền của một người được chọn
+let viewMember = null, lastSettle = null, lastTables = null;
+// bộ lọc chip cho Chi tiết từng khoản và danh sách sửa: ngày (0 = Chung) và nhóm ("all" = tất cả)
+let filterDay = "all", filterGroup = "all";
+let includeOptional = true;   // công tắc "Gồm khoản tuỳ chọn": tắt thì khoản tuỳ chọn không tính vào tổng, mỗi người, quyết toán
+// nhớ mục nào đang mở để khi vẽ lại (đổi bộ lọc...) không bị gập lại
+const foldOpen = new Map();
+document.addEventListener("toggle", e => {
+  if (!e.target.matches?.("details.cost-fold, details.cost-group")) return;
+  foldOpen.set(e.target.dataset.key, e.target.open);
+}, true);
+const foldAttr = (key, def) => (foldOpen.has(key) ? foldOpen.get(key) : def) ? " open" : "";
+const baseGroup = g => String(g || "").split(" · ")[0];
+const passFilter = (day, group) => (filterDay === "all" || String(day || 0) === String(filterDay))
+  && (filterGroup === "all" || baseGroup(group) === filterGroup);
+function filterChips(items) {
+  const days = ITINERARY.map((d, i) => ({ v: String(i + 1), t: "Ngày " + (i + 1) })).concat([{ v: "0", t: "Chung" }]);
+  const groups = [...new Set(items.map(i => baseGroup(i.group)).filter(Boolean))];
+  const chip = (k, v, t, cur) => `<button type="button" class="flt-chip${cur === v ? " on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
+  return `<div class="flt-bar" role="group" aria-label="Lọc khoản chi">
+    <div class="flt-row">${chip("day", "all", "Tất cả ngày", filterDay)}${days.map(d => chip("day", d.v, d.t, filterDay)).join("")}</div>
+    <div class="flt-row">${chip("group", "all", "Tất cả nhóm", filterGroup)}${groups.map(g => chip("group", g, g, filterGroup)).join("")}</div>
+    <div class="flt-row"><button type="button" class="flt-chip${includeOptional ? " on" : ""}" data-k="opt" data-v="${includeOptional ? "0" : "1"}" aria-pressed="${includeOptional}">${includeOptional ? "✓ " : ""}Gồm khoản tuỳ chọn</button></div>
+  </div>`;
+}   // lastTables: phần tổng hợp, quyết toán, và chuyển tiền   // viewMember: tên người đang lọc, "__all__" = tất cả, null = chưa chọn (mặc định)
+function resolveViewMember(members) {
+  if (viewMember === "__all__" || members.includes(viewMember)) return;
+  viewMember = "__all__";   // mặc định xem tất cả; người dùng chọn một người thì giữ lựa chọn đó
+}
+// chế độ xem quyết toán trên điện thoại: "cards" (thẻ theo người) hoặc "table" (bảng ngang)
+let settleView = store(() => localStorage.getItem("trip-settle-view") === "cards" ? "cards" : "table", "table");   // mặc định: Bảng
+function summaryCards() {
+  const st = lastSettle;
+  if (!st) return "";
+  const all = viewMember === "__all__";
+  const row = st.rows.find(r => r.m === viewMember) || {};
+  const owed = st.rows.filter(r => r.left > 0.5).reduce((a, r) => a + r.left, 0);   // tổng cần đóng của cả nhóm
+  const [cls, label, amt] = all ? (owed > 0.5 ? ["owe", "Cả nhóm cần đóng", owed] : ["zero", "Cả nhóm đã đủ", 0])
+    : row.left > 0.5 ? ["owe", `${viewMember} cần đóng`, row.left] : row.left < -0.5 ? ["refund", `${viewMember} nhận lại`, -row.left] : ["zero", `${viewMember} đã đủ`, 0];
+  return `<div class="sum-cards">
+      <div class="sum-card"><small>Tổng chuyến</small><b>${plainVnd(st.total)}</b></div>
+      <div class="sum-card"><small>Mỗi người</small><b>${plainVnd(st.total / st.n)}</b></div>
+      <div class="sum-card ${cls}"><small>${label}</small><b>${plainVnd(amt)}</b></div>
+    </div>`;
 }
 
 /* ---------- Đăng nhập + sửa chi phí (chỉ khi dữ liệu lấy từ Supabase) ----------
@@ -746,7 +837,10 @@ function renderCosts() {
 const AUTH_KEY = "trip-auth-" + (TRIP.slug || TRIP.title);
 let session = null, isEditorNow = false, editing = null;
 const pageUrl = () => location.origin + location.pathname;
-const canEdit = () => dataSource.src === "supabase" && isEditorNow;
+// chế độ xem: người có quyền sửa vẫn có thể xem như khách (lưu trên máy này)
+let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
+const canEdit = () => dataSource.src === "supabase" && isEditorNow && !viewOnly;
+function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
 function saveSession(s) { session = s; store(() => (s ? localStorage.setItem(AUTH_KEY, JSON.stringify(s)) : localStorage.removeItem(AUTH_KEY))); }
 function captureSessionFromHash() {
@@ -790,27 +884,82 @@ async function sendMagicLink(email) {
     headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email, create_user: true }) });
   if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
 }
-function editorBar() {
-  if (dataSource.src !== "supabase") return "";
-  if (!session) return `<div class="ed-bar"><p>Đăng nhập để sửa chi phí.</p>
-    <div class="ed-login"><span class="sel"><select id="ed-email" aria-label="Người sửa">${(TRIP.editors || []).map(e => `<option value="${esc(e.email)}">${esc(e.name || e.email)}</option>`).join("")}</select></span>
-    <input type="password" id="ed-pass" placeholder="Mật khẩu" autocomplete="current-password">
-    <button type="button" class="cost-pwlogin">Đăng nhập</button></div>
-    <details class="ed-magic"><summary>Không nhớ mật khẩu? Gửi link qua email</summary>
-    <div class="ed-login"><button type="button" class="cost-login">Gửi link đăng nhập</button></div></details>
-    <small id="ed-msg" class="ed-msg"></small></div>`;
-  if (!isEditorNow) return `<div class="ed-bar"><p>${esc(session.email || "")} chưa có quyền sửa.</p>
-    <button type="button" class="cost-logout">Đăng xuất</button></div>`;
-  return `<div class="ed-bar"><p>Đang sửa với tư cách <b>${esc(session.email || "")}</b></p>
-    <button type="button" class="cost-logout">Đăng xuất</button></div>`;
+// nút đăng nhập góc trên phải + popup đăng nhập (chỉ khi có cấu hình Supabase)
+function acctName() {
+  if (!session) return "Đăng nhập";
+  const e = (TRIP.editors || []).find(x => x.email === session.email);
+  return e?.name || session.email || "Đã đăng nhập";
 }
+const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
+let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
+function renderMembersTab(msg = "") {
+  const tabBtn = $("tabbtn-thanhvien");
+  if (tabBtn) tabBtn.hidden = !canEdit();
+  if (!canEdit()) return;
+  const names = TRIP.members || [];
+  $("members-tab").innerHTML = `
+    <section class="mt-card">
+      <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
+      <ul class="mt-list">${names.map(n => editingMember === TRIP.memberIds[n]
+        ? `<li class="mt-editing"><input class="mt-edit-input" value="${esc(n)}" aria-label="Tên mới" autocomplete="off">
+            <span class="mt-acts"><button type="button" class="mem-cancel mt-btn-ghost">Huỷ</button>
+            <button type="button" class="mem-save mt-btn" data-id="${esc(TRIP.memberIds[n])}">Lưu</button></span></li>`
+        : `<li><span class="mt-name">${esc(n)}</span>
+        <span class="mt-acts"><button type="button" class="mem-edit mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}">Sửa</button>
+        <button type="button" class="mem-del mt-del" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span></li>`).join("")}</ul>
+      <form class="mt-add" onsubmit="return false">
+        <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
+        <label class="mt-field">Tiền cọc<input id="mem-dep" class="money-input" inputmode="numeric" value="500.000" autocomplete="off"></label>
+        <button type="button" class="mem-add mt-btn mt-btn-add"><span aria-hidden="true">＋</span> Thêm</button>
+      </form>
+    </section>
+    <section class="mt-card">
+      <div class="mt-head"><h3>Người chi chính</h3></div>
+      <p class="mt-hint">Người này giữ tiền cọc và là nơi mọi người chuyển tiền. Khoản mới sẽ mặc định ghi người này chi.</p>
+      <div class="mt-add">
+        <label class="mt-field mt-grow"><span class="sel"><select id="primary-sel">${names.map(n => `<option value="${esc(TRIP.memberIds[n])}" ${TRIP.memberIds[n] === TRIP.primaryId ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></span></label>
+        <button type="button" class="cost-primary-save mt-btn">Lưu</button>
+      </div>
+    </section>
+    <p id="mem-msg" class="mt-msg">${esc(msg)}</p>`;
+}
+function updateAcctBtn() {
+  renderMembersTab();
+  const btn = $("acct-btn");
+  if (!btn) return;
+  btn.hidden = !TRIP.supabase;
+  btn.textContent = (isEditorNow && viewOnly ? "👁 " : "") + acctName() + (session ? " ▾" : "");   // đang xem thì có icon con mắt
+  btn.classList.toggle("in", !!session);
+}
+function openAcct(msg = "") {
+  let dlg = $("acct-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="acct-dlg" class="cost-dlg acct-dlg"></dialog>`); dlg = $("acct-dlg"); }
+  dlg.innerHTML = !session ? `<div class="cost-cfm">
+      <h3>Đăng nhập để sửa</h3>
+      <div class="ed-login"><span class="sel"><select id="ed-email" aria-label="Người sửa">${(TRIP.editors || []).map(e => `<option value="${esc(e.email)}">${esc(e.name || e.email)}</option>`).join("")}</select></span>
+        <input type="password" id="ed-pass" placeholder="Mật khẩu" autocomplete="current-password"></div>
+      <details class="ed-magic"><summary>Không nhớ mật khẩu? Gửi link qua email</summary>
+        <div class="ed-login"><button type="button" class="cost-login">Gửi link đăng nhập</button></div></details>
+      <small id="ed-msg" class="ed-msg">${esc(msg)}</small>
+      <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="acct-close">Đóng</button><button type="button" class="cost-pwlogin">Đăng nhập</button></div>
+    </div>` : `<div class="cost-cfm">
+      <h3>${esc(acctName())}</h3>
+      <p>${esc(session.email || "")}<br>${isEditorNow ? (viewOnly ? "Đang xem như khách." : "Có quyền sửa chi phí.") : "Email này chưa có quyền sửa."}</p>
+      ${isEditorNow ? `<div class="acct-mode"><button type="button" class="acct-mode-btn${viewOnly ? "" : " on"}" data-v="edit">✏️ Sửa</button><button type="button" class="acct-mode-btn${viewOnly ? " on" : ""}" data-v="view">👁 Xem</button></div>` : ""}
+      <small id="ed-msg" class="ed-msg">${esc(msg)}</small>
+      <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="acct-close">Đóng</button><button type="button" class="cost-logout">Đăng xuất</button></div>
+    </div>`;
+  addCloseX(dlg); dlg.showModal();
+}
+let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ trên máy này, trong lúc mở trang)
 function editorList() {
   if (!canEdit()) return "";
-  const rows = (TRIP.costRows || []).filter(r => r.kind === (costMode === "act" ? "actual" : "estimate"));
+  const rows = (TRIP.costRows || []).filter(r => r.kind === (costMode === "act" ? "actual" : "estimate") && passFilter(r.day_number, r.group_name));
   return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
-    <div class="cost-tools"><button type="button" class="cost-add">+ Thêm khoản</button></div>
-    <ul class="ed-list">${rows.map(r => `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
-      <span>${esc(r.label)}${r.day_number ? ` <small>Ngày ${r.day_number}${r.time_label ? " " + esc(r.time_label) : ""}</small>` : ""}</span>
+    <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
+      <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
+    <ul class="ed-list"${editCollapsed ? " hidden" : ""}>${rows.map(r => `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
+      <span>${esc(r.label)}${r.day_number ? ` <small>Ngày ${r.day_number}${r.time_label ? " " + esc(r.time_label) : ""}</small>` : ""}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
       <b>${fmtVnd(r.amount_vnd)}</b></button></li>`).join("") || `<li class="ed-empty">Chưa có khoản nào.</li>`}</ul>`;
 }
 function costDialog() {
@@ -818,23 +967,42 @@ function costDialog() {
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-dlg" class="cost-dlg"></dialog>`); dlg = $("cost-dlg"); }
   return dlg;
 }
-const uniq = list => [...new Set(list.filter(Boolean).map(v => String(v).trim()))].sort((a, b) => a.localeCompare(b, "vi"));
 // ô chọn có tìm kiếm: gõ để lọc (không phân biệt dấu), bấm để chọn; chữ chưa có thì mục đầu là "Dùng mới"
 const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 function pickField(name, label, options, value) {
-  return `<div class="pick"><label>${label}<input name="${name}" class="pick-input" value="${esc(value || "")}" placeholder="Tìm hoặc gõ mới…" autocomplete="off"></label>
+  return `<div class="pick"><label><span class="lbl">${label}</span><input name="${name}" class="pick-input" value="${esc(value || "")}" placeholder="Tìm hoặc gõ mới…" autocomplete="off"></label>
     <ul class="pick-list" hidden data-options="${esc(JSON.stringify(options))}"></ul></div>`;
 }
+// danh sách gợi ý "Tên khoản" theo nhóm đang chọn
+function syncLabelOptions() {
+  const g = document.querySelector('#cost-dlg input[name="group"]'), l = document.querySelector('#cost-dlg .pick-input[name="label"]');
+  if (!g || !l) return;
+  l.closest(".pick").querySelector(".pick-list").dataset.options = JSON.stringify((TRIP.costSuggest || {})[g.value.trim()] || []);
+}
+// nút ✕ ở góc trên bên phải của mọi popup (bấm để đóng)
+function addCloseX(dlg) {
+  if (dlg.querySelector(":scope > .dlg-x, :scope form > .dlg-x")) return;
+  const x = document.createElement("button");
+  x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "Đóng"); x.textContent = "✕";
+  (dlg.querySelector(":scope > form") || dlg).prepend(x);
+}
+document.addEventListener("click", e => { const x = e.target.closest?.(".dlg-x"); if (x) x.closest("dialog").close(); });
 function renderPick(box) {
   const inp = box.querySelector(".pick-input"), ul = box.querySelector(".pick-list");
   const opts = JSON.parse(ul.dataset.options), q = inp.value.trim();
-  const hits = opts.filter(o => fold(o).includes(fold(q)));
+  const hits = opts.filter(o => fold(o) !== "khac" && fold(o).includes(fold(q)));
   const isNew = q && !opts.some(o => fold(o) === fold(q));
-  ul.innerHTML = (isNew ? `<li class="pick-opt new" data-v="${esc(q)}">＋ Dùng mới: “${esc(q)}”</li>` : "") +
+  const other = `<li class="pick-opt" data-v="Khác">Khác</li>`;   // luôn ở đầu
+  ul.innerHTML = other + (isNew ? `<li class="pick-opt new" data-v="${esc(q)}">＋ Dùng mới: “${esc(q)}”</li>` : "") +
     (hits.map(o => `<li class="pick-opt" data-v="${esc(o)}">${esc(o)}</li>`).join("") || (isNew ? "" : `<li class="pick-empty">Không có gợi ý</li>`));
   ul.hidden = false;
 }
-document.addEventListener("input", e => { const box = e.target.closest?.(".pick"); if (box) renderPick(box); });
+document.addEventListener("change", e => { if (e.target.id === "sum-member") { viewMember = e.target.value; renderCosts(); } });
+document.addEventListener("input", e => {
+  const box = e.target.closest?.(".pick"); if (!box) return;
+  if (e.target.name === "group") syncLabelOptions();
+  renderPick(box);
+});
 // ô số tiền: tự thêm dấu chấm phân cách hàng nghìn khi gõ (1000000 → 1.000.000)
 document.addEventListener("input", e => {
   if (!e.target.matches?.(".money-input")) return;
@@ -855,35 +1023,102 @@ document.addEventListener("keydown", e => {  // Enter trong hộp sửa không �
   const first = e.target.closest(".pick")?.querySelector(".pick-opt");
   if (first) { e.target.value = first.dataset.v; first.parentElement.hidden = true; }
 });
+/* ảnh hoá đơn trong hộp sửa: ảnh mới chờ tải (rcPending) và ảnh cũ đánh dấu xoá (rcRemoved) — chỉ thực hiện khi bấm Lưu */
+let rcPending = [], rcRemoved = [];
+function renderRcThumbs() {
+  const box = $("rc-thumbs"); if (!box) return;
+  const kept = (editing?.receipts || []).filter(r => !rcRemoved.includes(r));
+  box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.url)}" alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button></div>`).join("") +
+    rcPending.map((p, i) => `<div class="rc-thumb new"><img src="${p.preview}" alt="Ảnh mới"><button type="button" class="rc-x rc-undo" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join("");
+}
+// nén ảnh trước khi tải: cạnh dài tối đa 1600px, JPEG ~80% — vẽ lại qua canvas nên mất luôn thông tin GPS trong ảnh
+async function shrinkImage(file, max = 1600) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", 0.8));
+}
+async function storageReq(method, path, body) {
+  const cfg = TRIP.supabase;
+  if (!session) throw new Error("chưa đăng nhập");
+  const res = await fetch(`${cfg.url}/storage/v1/object/receipts/${path}`, { method, body,
+    headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, ...(body ? { "Content-Type": "image/jpeg" } : {}) } });
+  if (!res.ok) throw new Error(`ảnh: ${res.status} ${(await res.text()).slice(0, 120)}`);
+}
+document.addEventListener("change", e => {
+  if (e.target.id !== "rc-file") return;
+  for (const f of e.target.files) rcPending.push({ file: f, preview: URL.createObjectURL(f) });
+  e.target.value = "";
+  renderRcThumbs();
+});
 function openCostDialog(row) {
   editing = row || null;
+  rcPending.forEach(p => URL.revokeObjectURL(p.preview));
+  rcPending = []; rcRemoved = [];
   const kind = row ? row.kind : (costMode === "act" ? "actual" : "estimate");
-  const r = row || { group_name: "", label: "", amount_vnd: "", payer_member_id: null, is_fund_payment: false, is_optional: false, excluded: [] };
+  const r = row || { group_name: "", label: "", amount_vnd: "", payer_member_id: TRIP.primaryId || null, is_fund_payment: false, is_optional: false, excluded: [] };
   const ids = TRIP.memberIds || {}, names = TRIP.members || [];
   const payer = r.payer_member_id || "";
-  const linked = r.day_number ? `<p class="t-note">Gắn khung giờ: Ngày ${r.day_number} ${esc(r.time_label || "")}. Đổi ngày/giờ thì sửa trong Supabase.</p>` : "";
+
   costDialog().innerHTML = `<form method="dialog" class="cost-form">
-    <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>${linked}
-    ${pickField("group", "Nhóm", uniq((TRIP.costRows || []).map(x => x.group_name)), r.group_name)}
-    ${pickField("label", "Tên khoản", uniq((TRIP.costRows || []).map(x => x.label)), r.label)}
-    <label>Số tiền (VND)<input name="amount" class="money-input" inputmode="numeric" autocomplete="off" value="${r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : ""}" placeholder="vd 1.000.000"></label>
-    <label>Người chi<span class="sel"><select name="payer"><option value="">— chưa chọn —</option>
+    <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>
+    ${pickField("group", "Nhóm <span class=\"req\">*</span>", Object.keys(TRIP.costSuggest || {}), r.group_name)}
+    <label><span class="lbl">Ngày <span class="req">*</span></span><span class="sel"><select name="day" required>
+      <option value="" disabled ${row ? "" : "selected"}>— chọn ngày —</option>
+      ${ITINERARY.map((_, i) => `<option value="${i + 1}" ${r.day_number === i + 1 ? "selected" : ""}>Ngày ${i + 1}</option>`).join("")}
+      <option value="0" ${row && !r.day_number ? "selected" : ""}>Chung</option></select></span></label>
+    ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
+    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span><input name="amount" class="money-input" inputmode="numeric" autocomplete="off" value="${r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : ""}" placeholder="vd 1.000.000"></label>
+    <label><span class="lbl">Người chi <span class="req">*</span></span><span class="sel"><select name="payer" required><option value="" disabled ${payer ? "" : "selected"}>— chọn người chi —</option>
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
       </select></span></label>
     <fieldset><legend>Không đóng</legend>${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</fieldset>
     ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
+    <fieldset><legend>Ảnh hoá đơn</legend>
+      <div class="rc-thumbs" id="rc-thumbs"></div>
+      <label class="rc-add">＋ Thêm ảnh<input type="file" id="rc-file" accept="image/*" multiple hidden></label>
+    </fieldset>
     <p class="ed-msg" id="cost-dlg-msg"></p>
     <div class="cost-dlg-btns">${row ? `<button type="button" class="cost-dlg-del">Xoá</button>` : ""}<span class="grow"></span>
-      <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save">Lưu</button></div>
+      <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save" disabled>Lưu</button></div>
   </form>`;
-  costDialog().showModal();
+  addCloseX(costDialog()); costDialog().showModal();
+  refreshCostForm();
+  renderRcThumbs();
 }
 async function reloadAfterEdit() {
   await loadItinerary();
   await checkEditor();
+  updateAcctBtn();
+  renderHeader();
+  renderRooms();
   renderItinerary();
   renderCosts();
+  renderPhotos();
 }
+// các trường bắt buộc: trả về danh sách tên trường còn thiếu
+function costFormMissing(f) {
+  const miss = [];
+  if (!f.elements.group.value.trim()) miss.push("Nhóm");
+  if (!f.elements.label.value.trim()) miss.push("Tên khoản");
+  if (!f.elements.day.value) miss.push("Ngày");
+  if (!f.elements.amount.value.replace(/\D/g, "")) miss.push("Thành tiền");
+  if (!f.elements.payer.value) miss.push("Người chi");
+  return miss;
+}
+// cập nhật nút Lưu (disable) và dòng thông báo đỏ theo trạng thái hiện tại của form
+function refreshCostForm() {
+  const f = document.querySelector("#cost-dlg form"); if (!f) return;
+  const miss = costFormMissing(f), msg = $("cost-dlg-msg");
+  f.querySelector(".cost-dlg-save").disabled = miss.length > 0;
+  msg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "";
+  msg.classList.toggle("err", miss.length > 0);
+}
+document.addEventListener("input", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
+document.addEventListener("change", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
+
 async function saveCost() {
   const dlg = costDialog(), f = dlg.querySelector("form"), msg = $("cost-dlg-msg");
   await checkEditor();
@@ -891,12 +1126,17 @@ async function saveCost() {
   const val = n => f.elements[n].value.trim();
   const digits = val("amount").replace(/\D/g, "");
   const amount = digits ? Number(digits) : NaN;
-  if (!val("label") || !Number.isFinite(amount) || amount < 0) { msg.textContent = "Điền tên khoản và số tiền hợp lệ."; return; }
+  const miss = costFormMissing(f);
+  if (miss.length) { refreshCostForm(); return; }
   const kind = editing ? editing.kind : (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
+  const day = Number(f.elements.day.value) || null;          // 0 = Chung
   const body = { trip_id: TRIP.tripId, kind, group_name: val("group") || "Khác", label: val("label"), amount_vnd: amount,
     payer_member_id: payer || null, is_fund_payment: false,
-    is_optional: kind === "estimate" && !!f.elements.optional?.checked };
+    is_optional: kind === "estimate" && !!f.elements.optional?.checked,
+    day_number: day,
+    // giữ giờ của khoản gắn khung giờ nếu vẫn cùng ngày; đổi ngày hoặc thành "Chung" thì bỏ giờ
+    time_label: editing && day === (editing.day_number || null) ? undefined : null };
   const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
   try {
     let id = editing?.id;
@@ -905,6 +1145,18 @@ async function saveCost() {
     await sbFetch(`/rest/v1/cost_excluded_members?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     if (excluded.length) await sbFetch(`/rest/v1/cost_excluded_members`, { method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify(excluded.map(m => ({ cost_id: id, member_id: m }))) });
+    for (const r of rcRemoved) {
+      await storageReq("DELETE", r.path).catch(() => {});        // file đã mất thì vẫn xoá dòng
+      await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    }
+    let pos = (editing?.receipts || []).length;
+    for (const [i, p] of rcPending.entries()) {
+      msg.textContent = `Đang tải ảnh ${i + 1}/${rcPending.length}…`;
+      const path = `${TRIP.slug}/${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      await storageReq("POST", path, await shrinkImage(p.file));
+      await sbFetch(`/rest/v1/cost_receipts`, { method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ cost_id: id, path, position: pos++ }) });
+    }
     dlg.close();
     await reloadAfterEdit();
   } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
@@ -920,7 +1172,7 @@ function askDelete() {
     <div class="cost-dlg-btns"><span class="grow"></span>
       <button type="button" class="cost-confirm-no">Giữ lại</button>
       <button type="button" class="cost-confirm-yes">Xoá</button></div></div>`;
-  dlg.showModal();
+  addCloseX(dlg); dlg.showModal();
 }
 async function deleteCost() {
   if (!editing) return;
@@ -928,6 +1180,7 @@ async function deleteCost() {
   await checkEditor();
   if (!canEdit()) { $("cost-dlg-msg").textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   try {
+    for (const r of editing.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
     await sbFetch(`/rest/v1/costs?id=eq.${editing.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     costDialog().close();
     await reloadAfterEdit();
@@ -1022,9 +1275,23 @@ function renderRooms() {
 }
 
 /* ---------- Ảnh sau chuyến đi ---------- */
+// hoá đơn gom theo nhóm chi phí (Ăn uống, Phòng, Xăng…) — hiện ở tab Ảnh
+let receiptGroups = [];
+function collectReceiptGroups() {
+  const groups = new Map();
+  [...costItems("est"), ...costItems("act")].forEach(i => {
+    if (!i.receipts?.length) return;
+    const g = i.group || "Khác";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(...i.receipts.map(src => ({ src, label: i.label })));
+  });
+  return [...groups].map(([name, list]) => ({ name, list }));
+}
 function renderPhotos() {
-  $("tabbtn-anh").hidden = false;
-  if (!PHOTO_LIST.length && !TRIP.albumUrl) {
+  receiptGroups = collectReceiptGroups();
+  const hasAny = receiptGroups.length || PHOTO_LIST.length || TRIP.albumUrl;
+  $("tabbtn-anh").hidden = !hasAny;
+  if (!hasAny) {
     $("photos").innerHTML = `<div class="empty-photos">
       <p class="ep-icon" aria-hidden="true">📸</p>
       <p class="ep-title">Chưa có ảnh</p>
@@ -1033,6 +1300,10 @@ function renderPhotos() {
     return;
   }
   $("photos").innerHTML = `
+    ${receiptGroups.map((g, gi) => `<section class="rc-group">
+      <h3 class="rc-group-title">🧾 ${esc(g.name)} <small>${g.list.length} ảnh</small></h3>
+      <div class="rc-grid">${g.list.map((r, i) => `<button type="button" class="rc-cell" data-group="${gi}" data-i="${i}" aria-label="Hoá đơn ${esc(r.label)}">
+        <img src="${esc(r.src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div></section>`).join("")}
     ${PHOTO_LIST.length ? `<div class="photo-grid">${PHOTO_LIST.map((p, i) => `
       <button type="button" class="pg-item" data-photo="${i}" aria-label="${esc(p.caption || "Ảnh " + (i + 1))}">
         <img src="${esc(p.thumb || p.src)}" alt="${esc(p.caption || "")}" loading="lazy">
@@ -1041,11 +1312,67 @@ function renderPhotos() {
 }
 
 /* ---------- Xem ảnh toàn màn hình ---------- */
+/* Phóng to ảnh: chụm hai ngón / lăn chuột; chạm (nhấp) hai lần để bật–tắt; đang phóng to thì kéo để di chuyển
+   và không vuốt sang ảnh khác (lớp .zoomed khoá cuộn ngang của track). */
+const resetZoom = (() => {
+  const track = $("lightbox").querySelector(".lb-track");
+  let img = null, s = 1, x = 0, y = 0, pinch = null, drag = null, lastTap = { t: 0, x: 0, y: 0 };
+  const pts = new Map();
+  const apply = () => { if (img) img.style.transform = s > 1 ? `translate(${x}px, ${y}px) scale(${s})` : ""; track.classList.toggle("zoomed", s > 1); };
+  const clamp = () => {
+    const box = img.parentElement.getBoundingClientRect();
+    const mx = Math.max(0, (img.offsetWidth * s - box.width) / 2), my = Math.max(0, (img.offsetHeight * s - box.height) / 2);
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+  };
+  const rel = (cx, cy) => { const b = img.parentElement.getBoundingClientRect(); return [cx - b.left - b.width / 2, cy - b.top - b.height / 2]; };
+  const zoomAt = (ns, px, py) => {      // px, py: điểm giữ nguyên, tính từ tâm khung ảnh
+    ns = Math.min(4, Math.max(1, ns));
+    x = px - (px - x) * ns / s; y = py - (py - y) * ns / s; s = ns;
+    if (s === 1) x = y = 0;
+    clamp(); apply();
+  };
+  const take = t => { if (img !== t) { if (img) img.style.transform = ""; img = t; s = 1; x = y = 0; } };
+  track.addEventListener("pointerdown", e => {
+    const t = e.target.closest(".lb-slide img"); if (!t) return;
+    take(t); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s, mid: rel((a.x + b.x) / 2, (a.y + b.y) / 2) }; drag = null;
+    } else if (s > 1) { drag = { px: e.clientX, py: e.clientY, x, y }; t.setPointerCapture?.(e.pointerId); }
+  });
+  track.addEventListener("pointermove", e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pinch && pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      zoomAt(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, ...pinch.mid);
+    } else if (drag && s > 1) { x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; clamp(); apply(); }
+  });
+  const end = e => {
+    const p = pts.get(e.pointerId); pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (!pts.size) drag = null;
+    if (e.type !== "pointerup" || !p || !img || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 10 || pts.size) return;
+    const now = Date.now();                     // chạm hai lần gần nhau → bật/tắt phóng to tại điểm chạm
+    if (now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+      zoomAt(s > 1 ? 1 : 2.5, ...rel(e.clientX, e.clientY)); lastTap.t = 0;
+    } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+  };
+  track.addEventListener("pointerup", end);
+  track.addEventListener("pointercancel", end);
+  track.addEventListener("wheel", e => {
+    const t = e.target.closest(".lb-slide img"); if (!t) return;
+    e.preventDefault(); take(t);
+    zoomAt(s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), ...rel(e.clientX, e.clientY));
+  }, { passive: false });
+  return () => { if (img) { s = 1; x = y = 0; apply(); img = null; } track.classList.remove("zoomed"); pts.clear(); pinch = drag = null; };
+})();
 function openLightbox(list, start, title) {
   const lb = $("lightbox");
   lb.querySelector(".lb-title").textContent = title || "";
   const track = lb.querySelector(".lb-track"), thumbs = lb.querySelector(".lb-thumbs"), count = lb.querySelector(".lb-count");
-  track.innerHTML = list.map(p => `<div class="lb-slide"><img src="${esc(p.src)}" alt="${esc(p.alt || "")}" referrerpolicy="no-referrer"></div>`).join("");
+  resetZoom();
+  track.innerHTML = list.map(p => `<div class="lb-slide"><img src="${esc(p.src)}" alt="${esc(p.alt || "")}" referrerpolicy="no-referrer" draggable="false"></div>`).join("");
   thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"><img src="${esc(p.thumb || p.src)}" alt="" referrerpolicy="no-referrer"></button>`).join("") : "";
   const sync = () => {
     const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
@@ -1053,23 +1380,37 @@ function openLightbox(list, start, title) {
     thumbs.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
   };
   track.onscroll = () => requestAnimationFrame(sync);
-  thumbs.onclick = e => { const b = e.target.closest("button"); if (b) track.scrollTo({ left: track.clientWidth * b.dataset.i, behavior: "smooth" }); };
+  thumbs.onclick = e => { const b = e.target.closest("button"); if (b) { resetZoom(); track.scrollTo({ left: track.clientWidth * b.dataset.i, behavior: "smooth" }); } };
   lb.hidden = false;
   document.body.style.overflow = "hidden";
   requestAnimationFrame(() => { track.scrollLeft = track.clientWidth * start; sync(); });
 }
+// xem ngang: xoay bảng 90° trong lớp phủ toàn màn hình (trình duyệt không cho web tự xoay máy)
+function openRotated(table) {
+  let v = $("rot-view");
+  if (!v) { document.body.insertAdjacentHTML("beforeend", `<div id="rot-view" class="rot-view" hidden></div>`); v = $("rot-view"); }
+  v.innerHTML = `<button type="button" class="rot-close" aria-label="Đóng">✕</button>
+    <button type="button" class="rot-flip" aria-label="Xoay chiều còn lại">↻ Xoay</button>
+    <div class="rot-inner">${table.outerHTML}</div>`;
+  v.hidden = false;
+  // luôn bắt đầu từ đầu bảng (cột tên, tiêu đề) mỗi lần mở
+  const inner = v.querySelector(".rot-inner");
+  requestAnimationFrame(() => { inner.scrollLeft = 0; inner.scrollTop = 0; });
+}
 function closeLightbox() {
+  resetZoom();
   $("lightbox").hidden = true;
   document.body.style.overflow = "";
 }
 
 /* ---------- Tabs ---------- */
-const TABS = { lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong", anh: "tab-anh" };
+const TABS = { lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong", anh: "tab-anh", thanhvien: "tab-thanhvien" };
 function showTab(name, push) {
   Object.entries(TABS).forEach(([key, id]) => {
     $(id).hidden = key !== name;
     $("tabbtn-" + key).setAttribute("aria-selected", key === name);
   });
+  $("tabbtn-" + name)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });   // đưa tab đang chọn vào giữa thanh tab
   if (name === "lichtrinh" && tripMap) setTimeout(() => { tripMap.invalidateSize(); fitMap(); }, 0);
   if (push) store(() => history.replaceState(null, "", name === "lichtrinh" ? location.pathname + location.search : "#" + name));
 }
@@ -1104,7 +1445,7 @@ const CLICKS = [
       const j = await res.json();
       saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email: j.user?.email || email });
       await checkEditor();
-      renderCosts();
+      $("acct-dlg").close(); updateAcctBtn(); renderCosts(); renderPhotos();
     } catch (e) { msg.textContent = "Không đăng nhập được: " + e.message; }
   }],
   [".cost-login", async () => {
@@ -1113,11 +1454,82 @@ const CLICKS = [
     try { await sendMagicLink(email); msg.textContent = "Đã gửi link. Mở thư và bấm link để đăng nhập (xem cả mục Spam)."; }
     catch (e) { msg.textContent = "Không gửi được link (" + e.message + ")."; }
   }],
-  [".cost-logout", () => { saveSession(null); isEditorNow = false; renderCosts(); }],
+  [".cost-logout", () => { saveSession(null); isEditorNow = false; $("acct-dlg").close(); updateAcctBtn(); renderCosts(); }],
+  [".acct-btn", () => openAcct()],
+  [".acct-close", () => $("acct-dlg").close()],
+  [".flt-chip", el => {
+    if (el.dataset.k === "opt") includeOptional = el.dataset.v === "1";
+    else if (el.dataset.k === "day") filterDay = el.dataset.v; else filterGroup = el.dataset.v;
+    renderCosts();
+  }],
+  [".acct-mode-btn", el => { setViewOnly(el.dataset.v === "view"); updateAcctBtn(); renderCosts(); renderPhotos(); openAcct(); }],
+  [".vw-btn", el => {
+    const box = el.closest(".settle-view"); settleView = el.dataset.v;
+    store(() => localStorage.setItem("trip-settle-view", settleView));
+    box.dataset.view = settleView;
+    box.querySelectorAll(".vw-btn").forEach(b => b.classList.toggle("on", b === el));
+  }],
+  [".rot-open", el => openRotated(el.parentElement.nextElementSibling.querySelector("table"))],
+  [".rot-close", () => $("rot-view").hidden = true],
+  [".rot-flip", () => $("rot-view").classList.toggle("cw")],   // đổi chiều xoay: ngược kim đồng hồ / thuận
+  [".ed-toggle", () => { editCollapsed = !editCollapsed; renderCosts(); }],
+  [".mem-add", async () => {
+    const name = $("mem-name").value.trim(), dep = Number(($("mem-dep").value || "").replace(/\D/g, "")) || 0, msg = $("mem-msg");
+    if (!name) { msg.textContent = "Nhập tên thành viên."; return; }
+    if ((TRIP.members || []).some(n => n.trim().toLowerCase() === name.toLowerCase())) { msg.textContent = "Tên này đã có trong chuyến."; return; }
+    try {
+      await sbFetch(`/rest/v1/members`, { method: "POST", body: JSON.stringify({ trip_id: TRIP.tripId, name, deposit_amount: dep }), headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length + 1 }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã thêm ${name}.`);
+    } catch (e) { $("mem-msg").textContent = "Không thêm được: " + e.message; }
+  }],
+  [".mem-del", async el => {
+    const msg = $("mem-msg");
+    if (el.dataset.sure !== "1") {                 // bấm lần đầu: xin xác nhận ngay trên nút
+      el.dataset.sure = "1"; el.textContent = "Xoá thật?"; el.classList.add("sure");
+      msg.textContent = `Xoá ${el.dataset.name}? Các khoản họ chi sẽ thành "chưa có người chi".`;
+      return;
+    }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length - 1 }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã xoá ${el.dataset.name}.`);
+    } catch (e) { $("mem-msg").textContent = "Không xoá được: " + e.message; }
+  }],
+  [".mem-edit", el => { editingMember = el.dataset.id; renderMembersTab(); }],
+  [".mem-cancel", () => { editingMember = null; renderMembersTab(); }],
+  [".mem-save", async el => {
+    const name = el.closest("li").querySelector(".mt-edit-input").value.trim(), msg = $("mem-msg");
+    if (!name) { msg.textContent = "Tên không được để trống."; return; }
+    const others = (TRIP.members || []).filter(n => TRIP.memberIds[n] !== el.dataset.id);
+    if (others.some(n => n.trim().toLowerCase() === name.toLowerCase())) { msg.textContent = "Tên này đã có trong chuyến."; return; }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ name }), headers: { Prefer: "return=minimal" } });
+      editingMember = null;
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đổi tên thành ${name}.`);
+    } catch (e) { msg.textContent = "Không đổi được tên: " + e.message; }
+  }],
+  [".cost-primary-save", async () => {
+    const id = $("primary-sel").value;
+    try {
+      await sbFetch(`/rest/v1/members?trip_id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ is_primary: false }), headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/members?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ is_primary: true }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab("Đã lưu người chi chính.");
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  }],
+  [".mode-chip", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderCosts(); renderPhotos(); }],
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-add", () => openCostDialog()],
-  [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; }],
+  [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
+  [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label })), +el.dataset.i, `🧾 ${g.name}`); }],
+  [".rc-open", el => openLightbox(JSON.parse(el.dataset.src).map(src => ({ src, alt: "Hoá đơn" })), 0, "Hoá đơn")],
+  [".rc-del", el => { const r = (editing?.receipts || []).find(x => x.id === el.dataset.id); if (r) rcRemoved.push(r); renderRcThumbs(); }],
+  [".rc-undo", el => { const [p] = rcPending.splice(+el.dataset.i, 1); if (p) URL.revokeObjectURL(p.preview); renderRcThumbs(); }],
   [".spent-close", () => $("spent-dlg").close()],
   [".cost-dlg-cancel", () => costDialog().close()],
   [".cost-dlg-save", () => saveCost()],
@@ -1143,9 +1555,7 @@ document.querySelector("#lightbox .lb-close").addEventListener("click", closeLig
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 window.addEventListener("hashchange", () => { const tab = tabFromHash(location.hash.slice(1)); if (tab) showTab(tab, false); });
 
-const toTop = $("to-top");
-window.addEventListener("scroll", () => toTop.classList.toggle("show", window.scrollY > 400), { passive: true });
-toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
 
 /* ---------- Khởi động ---------- */
 renderHeader();
@@ -1156,7 +1566,10 @@ showTab(tabFromHash(location.hash.slice(1)) || "lichtrinh", false);
 captureSessionFromHash(); loadSession();
 loadItinerary().finally(async () => {     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
   await checkEditor();
+  updateAcctBtn();
+  renderHeader();                          // số người đi lấy từ danh sách thành viên
   renderItinerary();
   initMap();
   renderCosts();
+  renderPhotos();
 });

@@ -1,0 +1,52 @@
+/* rooms.css — Tab Phòng: thẻ phòng, ưu/nhược điểm, thông tin thực tế.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+.pros-cons { display: grid; gap: 10px; grid-template-columns: 1fr; margin: 0 0 12px; }
+@media (min-width: 560px) { .pros-cons { grid-template-columns: 1fr 1fr; } }
+.pros-cons div { background: var(--surface-2); border-radius: var(--r-md); padding: 10px 12px; }
+.pros-cons h4 { font-size: var(--fs-sm); margin: 0 0 4px; }
+.pros-cons ul { margin: 0; padding-left: 18px; font-size: var(--fs-sm); }
+.pros-cons li + li { margin-top: 2px; }
+.place { padding: 10px 12px 12px; background: var(--surface-2); font-size: var(--fs-sm); }
+.place p { margin: 0; }
+.place-name { font-weight: 700; }
+.place-line { color: var(--muted); margin-top: 2px !important; }
+.place a { display: inline-block; margin-top: 4px; color: var(--sea); font-size: var(--fs-sm); }
+/* ===== Tab Phòng: thiết kế cho điện thoại ===== */
+.hero-room, .alt { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); }
+.hero-room { border: 2px solid var(--hero-a); margin-bottom: 18px; }
+.gs-btn { padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.room-gal img { cursor: zoom-in; }
+.rb-price p { margin: 0; }
+.rb-pp { color: var(--sea); font-size: var(--fs-sm); }
+.rb-pp b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.rb-total { margin-top: 2px !important; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.facts { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.facts li { font-size: var(--fs-sm); padding: 4px 10px; border-radius: var(--r-pill); background: var(--sea-soft); }
+.practical { margin: 12px 0 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.practical div { display: grid; grid-template-columns: 118px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.practical dt { color: var(--muted); }
+.practical dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.rb-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rb-more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.rb-more summary { cursor: pointer; color: var(--sea); font-size: var(--fs-sm); font-weight: 600; list-style: none; }
+.rb-more summary::-webkit-details-marker { display: none; }
+.rb-more summary::after { content: " ›"; }
+.rb-more[open] summary::after { content: " ⌄"; }
+.rb-more .price-note { margin-top: 8px; }
+.rb-beach { font-size: var(--fs-sm); color: var(--muted); margin: 8px 0 0; }
+.alt > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; }
+.alt > summary::-webkit-details-marker { display: none; }
+.alt-thumb { width: 64px; height: 64px; flex: 0 0 auto; border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
+.alt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.alt-name { font-weight: 600; font-size: var(--fs-base); line-height: 1.3; }
+.alt-sub { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alt-price { flex: 0 0 auto; text-align: right; color: var(--sea); }
+.alt-price b { font-size: var(--fs-lg); display: block; font-variant-numeric: tabular-nums; }
+.alt-price small { font-size: var(--fs-xs); color: var(--muted); }
+.alt[open] > summary { border-bottom: 1px solid var(--line); }
+.hero-room { margin-bottom: 18px; }
+.hero-room > summary { padding: 12px; }
+.alt-main .badge.chosen { align-self: flex-start; margin: 2px 0; font-size: var(--fs-xs); }
+.alt > summary::after { content: "›"; flex: 0 0 auto; margin-left: 2px; font-size: var(--fs-xl); line-height: 1; color: var(--muted); transition: transform .15s; }
+.alt[open] > summary::after { transform: rotate(90deg); }
+.alt-thumb:empty { display: inline-block; background: var(--surface-2); }

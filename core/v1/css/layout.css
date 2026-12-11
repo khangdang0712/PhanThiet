@@ -1,0 +1,46 @@
+/* layout.css — Khung trang: đầu trang, thanh tab, tiêu đề chuyến.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; }
+/* ① Header */
+header {
+    background: linear-gradient(160deg, var(--hero-a) 0%, var(--hero-b) 100%);
+    color: var(--on-hero);
+    padding: 28px 16px 24px;
+  }
+header .wrap { padding-bottom: 0; }
+.eyebrow { font-size: var(--fs-sm); letter-spacing: .08em; text-transform: uppercase; opacity: .85; margin: 0 0 4px; }
+h1 { font-size: var(--fs-xl); line-height: 1.25; margin: 0 0 14px; }
+h1 span { white-space: nowrap; }
+.trip-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.trip-facts li {
+    background: rgba(255,255,255,.16);
+    border-radius: var(--r-pill);
+    padding: 5px 12px;
+    font-size: var(--fs-sm);
+  }
+.trip-facts b { font-weight: 600; }
+h2 { font-size: var(--fs-lg); margin: 28px 0 10px; }
+.card h3 { font-size: 19px; line-height: 1.25; margin: 0 0 2px; }
+/* Tabs */
+.tabs {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+    background: var(--bg);
+    display: flex; gap: 8px;
+    padding-block: 12px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;   /* tràn màn hình thì vuốt ngang */
+  }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+    flex: 1 1 auto; min-width: max-content; scroll-snap-align: center;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font: inherit; font-size: var(--fs-base); font-weight: 600;
+    padding: 10px 12px; border-radius: var(--r-pill); cursor: pointer;
+  }
+.tab { white-space: nowrap; padding: 10px 8px; font-size: var(--fs-sm); }
+@media (max-width: 380px) { .tab { font-size: var(--fs-sm); padding: 9px 6px; } }
+header { position: relative; }
+.tab[hidden] { display: none; }

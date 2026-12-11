@@ -31,7 +31,7 @@ index.html              Trang chủ: danh sách chuyến, tự chuyển sang DEF
 trips.js                Danh sách chuyến (tên, ngày, ảnh bìa, trạng thái) + DEFAULT_TRIP
 core/v1/
   app.js                Toàn bộ logic giao diện (đọc dữ liệu → dựng HTML → xử lý bấm nút)
-  styles.css            Giao diện, màu sáng/tối, tối ưu cho điện thoại
+  css/                  Giao diện chia theo chức năng (xem mục 6)
   types.d.ts            Mô tả kiểu dữ liệu của data.js (chỉ để VS Code gợi ý, trình duyệt không tải)
 trips/phan-thiet-2026/
   index.html            Khung trang (các tab, vùng trống để app.js đổ nội dung vào)
@@ -228,7 +228,7 @@ flowchart LR
   **Thêm nút mới = thêm một dòng vào bảng**; selector cụ thể đặt trước selector chung
   (vd `.map-var` phải đứng trước `.opt-chip` vì nút tuyến cũng có class `opt-chip`).
 
-## 6. CSS (`core/v1/styles.css`)
+## 6. CSS (`core/v1/css/`)
 - Đầu file: **biến màu** (`--bg`, `--text`, `--sea`, `--hero-a`...) cho giao diện sáng, và bộ giá trị khác cho giao diện tối.
   Luôn dùng biến thay vì mã màu cố định.
 - Sau đó lần lượt: đầu trang, bộ ảnh, bảng giá phòng, tabs, lịch trình (dòng thời gian, nút A/B/C), chi phí, phòng, ảnh, xem ảnh toàn màn hình, bản đồ.

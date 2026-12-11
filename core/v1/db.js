@@ -65,10 +65,14 @@
     const memberName = id => nameOf(id);
     const fundOrName = c => (c.is_fund_payment ? "Quỹ chung" : memberName(c.payer_member_id));
     const excluded = c => (c.cost_excluded_members || []).map(x => nameOf(x.member_id)).filter(Boolean);
+    // ảnh hoá đơn (db/004_receipts.sql): file công khai trong bucket receipts
+    const receiptsOf = c => (c.cost_receipts || []).slice().sort(bySort("position"))
+      .map(r => ({ id: r.id, path: r.path, url: `${rows.url}/storage/v1/object/public/receipts/${r.path}` }));
     const items = [], actual = [];
     for (const c of costs.slice().sort(bySort("position"))) {
       const base = { group: c.group_name, label: c.label, amount: c.amount_vnd };
       put(base, "payer", fundOrName(c)); const ex = excluded(c); if (ex.length) base.exclude = ex;
+      const rc = receiptsOf(c).map(r => r.url); if (rc.length) base.receipts = rc;
       if (c.kind === "actual") { actual.push(base); continue; }
       const dayIdx = itinerary.findIndex(d => Number(d.day.replace("Ngày ", "")) === c.day_number);
       const slot = dayIdx >= 0 && c.time_label ? itinerary[dayIdx].slots.find(s => hhmm(s.time) === hhmm(c.time_label)) : null;
@@ -76,6 +80,7 @@
         slot.amount = (slot.amount || 0) + c.amount_vnd;
         put(slot, "optional", c.is_optional); put(slot, "payer", base.payer); if (ex.length) slot.exclude = ex;
         put(slot, "costGroup", c.group_name);
+        if (rc.length) slot.receipts = (slot.receipts || []).concat(rc);
       } else {
         put(base, "optional", c.is_optional);
         items.push(base);
@@ -91,29 +96,35 @@
       title: trip.title, intro: trip.intro, days: itinerary,
       costs: cost, actual,
       members: members.map(m => m.name), deposits,
-      fundHolder: nameOf(trip.fund_holder_id), errors: [],
+      fundHolder: (members.find(m => m.is_primary) || {}).name || nameOf(trip.fund_holder_id), errors: [],
+      primaryId: (members.find(m => m.is_primary) || {}).id || null, people: members.length,
       // để trang sửa được: id chuyến, id thành viên theo tên, và từng dòng chi phí gốc (có id)
       tripId: trip.id,
       memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
       costRows: costs.map(c => ({ id: c.id, kind: c.kind, day_number: c.day_number, time_label: c.time_label,
         group_name: c.group_name, label: c.label, amount_vnd: c.amount_vnd, payer_member_id: c.payer_member_id,
-        is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean) })),
+        is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean),
+        receipts: receiptsOf(c) })),
     };
   }
 
   // Tải toàn bộ chuyến theo slug. Ném lỗi nếu không thấy chuyến hoặc mạng lỗi (để app.js rơi về Sheet / bản lưu).
+  // Một yêu cầu duy nhất (lồng các bảng con qua khoá ngoại). Nếu thiếu cột/bảng tuỳ chọn thì thử bản đơn giản hơn.
+  const NESTED = (opts) => `select=id,title,intro,fund_holder_id,` +
+    `members:members!members_trip_id_fkey(id,name,deposit_amount${opts.primary ? ",is_primary" : ""}),` +
+    `cost_settings(*),` +
+    `days(*,slots(*,choices(*,stops(*),images(*)),images(*))),` +
+    `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""})`;
   async function load(cfg, fetchFn = fetch) {
-    const [trips] = await Promise.all([rest(cfg, "trips", `slug=eq.${encodeURIComponent(cfg.slug)}&select=id,title,intro,fund_holder_id`, fetchFn)]);
-    const trip = trips[0];
-    if (!trip) throw new Error(`Không thấy chuyến "${cfg.slug}" trong Supabase`);
-    const f = `trip_id=eq.${trip.id}`;
-    const [members, days, costs, settings] = await Promise.all([
-      rest(cfg, "members", `${f}&select=id,name,deposit_amount`, fetchFn),
-      rest(cfg, "days", `${f}&select=*,slots(*,choices(*,stops(*),images(*)),images(*))`, fetchFn),
-      rest(cfg, "costs", `${f}&select=*,cost_excluded_members(member_id)`, fetchFn),
-      rest(cfg, "cost_settings", `${f}&select=*`, fetchFn),
-    ]);
-    return toItinerary({ trip, members, days, costs, settings: settings[0] });
+    const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;
+    let row;
+    try { row = (await rest(cfg, "trips", q({ primary: true, receipts: true }), fetchFn))[0]; }
+    catch (e) { row = (await rest(cfg, "trips", q({ primary: false, receipts: false }), fetchFn))[0]; }
+    if (!row) throw new Error(`Không thấy chuyến "${cfg.slug}" trong Supabase`);
+    const { members = [], days = [], costs = [], cost_settings } = row;
+    const settings = Array.isArray(cost_settings) ? cost_settings[0] : cost_settings;
+    const trip = { id: row.id, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id };
+    return toItinerary({ trip, members, days, costs, settings, url: cfg.url });
   }
 
   const api = { load, toItinerary };
