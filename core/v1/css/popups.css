@@ -85,7 +85,7 @@
 .cost-form label.rc-add { display: inline-flex; width: max-content; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-weight: 600; cursor: pointer; }
 .cost-cfm h3 { margin: 0; }
 .cost-cfm p { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
-.dlg-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+.dlg-x { position: absolute; top: 10px; right: 10px; z-index: 5; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
   background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-base); line-height: 32px; text-align: center; cursor: pointer; }
 .dlg-x:hover { filter: brightness(.96); }
 
