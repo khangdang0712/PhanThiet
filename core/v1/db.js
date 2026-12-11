@@ -103,7 +103,7 @@
       fundHolder: (members.find(m => m.is_primary) || {}).name || nameOf(trip.fund_holder_id), errors: [],
       primaryId: (members.find(m => m.is_primary) || {}).id || null, people: members.length,
       // để trang sửa được: id chuyến, id thành viên theo tên, và từng dòng chi phí gốc (có id)
-      tripId: trip.id,
+      tripId: trip.id, qrPath: trip.qr_path || null,
       memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
       costRows: costs.map(c => ({ id: c.id, kind: c.kind, day_number: c.day_number, time_label: c.time_label,
         group_name: c.group_name, label: c.label, amount_vnd: c.amount_vnd, payer_member_id: c.payer_member_id,
@@ -114,20 +114,25 @@
 
   // Tải toàn bộ chuyến theo slug. Ném lỗi nếu không thấy chuyến hoặc mạng lỗi (để app.js rơi về Sheet / bản lưu).
   // Một yêu cầu duy nhất (lồng các bảng con qua khoá ngoại). Nếu thiếu cột/bảng tuỳ chọn thì thử bản đơn giản hơn.
-  const NESTED = (opts) => `select=id,title,intro,fund_holder_id,` +
+  const NESTED = (opts) => `select=id,title,intro,fund_holder_id${opts.qr ? ",qr_path" : ""},` +
     `members:members!members_trip_id_fkey(id,name,deposit_amount${opts.primary ? ",is_primary" : ""}),` +
     `cost_settings(*),` +
     `days(*,slots(*,choices(*,stops(*),images(*)),images(*))),` +
     `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""})`;
   async function load(cfg, fetchFn = fetch) {
     const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;
-    let row;
-    try { row = (await rest(cfg, "trips", q({ primary: true, receipts: true }), fetchFn))[0]; }
-    catch (e) { row = (await rest(cfg, "trips", q({ primary: false, receipts: false }), fetchFn))[0]; }
+    // thử từ đầy đủ đến đơn giản: thiếu cột/bảng nào (chưa chạy migration) thì bỏ phần đó
+    const attempts = [{ primary: true, receipts: true, qr: true }, { primary: true, receipts: true, qr: false }, { primary: false, receipts: false, qr: false }];
+    let row, lastErr;
+    for (const o of attempts) {
+      try { row = (await rest(cfg, "trips", q(o), fetchFn))[0]; break; }
+      catch (e) { lastErr = e; }
+    }
+    if (!row && lastErr) throw lastErr;
     if (!row) throw new Error(`Không thấy chuyến "${cfg.slug}" trong Supabase`);
     const { members = [], days = [], costs = [], cost_settings } = row;
     const settings = Array.isArray(cost_settings) ? cost_settings[0] : cost_settings;
-    const trip = { id: row.id, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id };
+    const trip = { id: row.id, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id, qr_path: row.qr_path };
     return toItinerary({ trip, members, days, costs, settings, url: cfg.url });
   }
 

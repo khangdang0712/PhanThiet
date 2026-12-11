@@ -24,6 +24,7 @@ const TRIP = {
   author: "",
   footerNote: "Giá tham khảo, có thể thay đổi theo thời điểm đặt.",
   albumUrl: "",                      // link album ảnh đầy đủ (Google Photos...) nếu có
+  qr: null,                          // mã QR chuyển khoản tĩnh: { src: "qr.jpg", name: "Tên chủ tài khoản" } (ảnh đặt trong thư mục chuyến). null = không hiện
   sheet: "",                         // ID Google Sheet chứa lịch trình (để "" = dùng ITINERARY bên dưới). Xem README mục Google Sheets
   base: { name: "Tên chỗ ở", map: "Tên + địa chỉ để Google Maps tìm", ll: [10.0, 106.0] }   // chỗ ở — mốc 🏨 trên bản đồ
 };

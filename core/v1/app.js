@@ -236,6 +236,7 @@ function applyItinerary(d, src, at) {
   COSTS.actual = d.actual || [];                     // tab "Thực tế" (có thể trống)
   if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
   if (d.people) TRIP.people = d.people;              // số người đi = số thành viên hiện có
+  TRIP.qrPath = d.qrPath || null;   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
   TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
@@ -618,6 +619,41 @@ function formulaLine(r, holderM) {
   const dep = depNote(r, holderM);
   return `<p class="sc-formula">${formula}<br>${steps}${dep ? `<br><small>${dep}</small>` : ""}</p>`;
 }
+// mã QR chuyển khoản: ảnh editor đã tải lên (TRIP.qrPath) hoặc ảnh cấu hình trong data.js (TRIP.qr.src)
+const qrSrc = () => (TRIP.qrPath && TRIP.supabase ? `${TRIP.supabase.url}/storage/v1/object/public/qr/${TRIP.qrPath}` : (TRIP.qr?.src || ""));
+// popup mã QR: xem; editor thì có nút tải ảnh mới
+function openQr() {
+  const src = qrSrc();
+  const names = TRIP.members || [];
+  let dlg = $("qr-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="qr-dlg" class="cost-dlg"></dialog>`); dlg = $("qr-dlg"); }
+  const who = TRIP.qr?.name || TRIP.fundHolder || names[0] || "";
+  dlg.innerHTML = `<div class="cost-cfm qr-body">
+    <h3>Chuyển khoản${who ? " cho " + esc(who) : ""}</h3>
+    ${src ? `<img class="qr-img" src="${esc(src)}" alt="Mã QR chuyển khoản">` : `<p class="qr-empty">Chưa có mã QR.</p>`}
+    ${canEdit() ? `<label class="qr-up">📷 ${src ? "Đổi ảnh QR" : "Tải ảnh QR"}<input type="file" id="qr-file" accept="image/*" hidden></label>
+      <p class="ed-msg" id="qr-msg"></p>` : ""}
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="qr-close">Đóng</button></div></div>`;
+  addCloseX(dlg); dlg.showModal();
+}
+// editor tải ảnh QR mới: nén, lưu vào bucket qr, cập nhật trips.qr_path, xoá ảnh cũ
+async function uploadQr(file) {
+  const msg = $("qr-msg");
+  await checkEditor();
+  if (!canEdit()) { if (msg) msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  try {
+    if (msg) msg.textContent = "Đang tải ảnh…";
+    const old = TRIP.qrPath;
+    const path = `${TRIP.slug}/qr-${Date.now()}.jpg`;
+    await storageReq("POST", path, await shrinkImage(file, 800), "qr");
+    await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ qr_path: path }), headers: { Prefer: "return=minimal" } });
+    if (old) await storageReq("DELETE", old, null, "qr").catch(() => {});
+    TRIP.qrPath = path;
+    renderCosts();
+    openQr();
+    $("qr-msg").textContent = "Đã cập nhật mã QR.";
+  } catch (e) { if (msg) msg.textContent = "Không tải được: " + e.message; }
+}
 // popup: cách tính Cần đóng / Hoàn lại của một người (bấm vào ô trong bảng quyết toán)
 function openFormula(m) {
   const r = formulaRows.find(x => x.m === m); if (!r) return;
@@ -722,7 +758,8 @@ function memberTables(items, members) {
       const group = (cls, title, list, line) => list.length ? `<div class="settle-group ${cls}">
           <div class="settle-head"><span>${title}</span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></div>
           <ul class="settle-list">${list.map(line).join("")}</ul></div>` : "";
-      const g = group("pay", `Nộp cho ${esc(holderM)}`, debt, x => item(x.m, holderM, x.v)) +
+      const qrBtn = qrSrc() || canEdit() ? `<button type="button" class="qr-open" aria-label="Xem mã QR chuyển khoản">📱 Mã QR</button>` : "";
+      const g = group("pay", `Nộp cho ${esc(holderM)}${qrBtn}`, debt, x => item(x.m, holderM, x.v)) +
         group("back", `${esc(holderM)} trả lại`, cred, x => item(holderM, x.m, x.v));
       body = g ? `<div class="settle-groups">${g}</div>` : "";
     } else {
@@ -1121,14 +1158,15 @@ async function shrinkImage(file, max = 1600) {
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", 0.8));
 }
-async function storageReq(method, path, body) {
+async function storageReq(method, path, body, bucket = "receipts") {
   const cfg = TRIP.supabase;
   if (!session) throw new Error("chưa đăng nhập");
-  const res = await fetch(`${cfg.url}/storage/v1/object/receipts/${path}`, { method, body,
+  const res = await fetch(`${cfg.url}/storage/v1/object/${bucket}/${path}`, { method, body,
     headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, ...(body ? { "Content-Type": "image/jpeg" } : {}) } });
   if (!res.ok) throw new Error(`ảnh: ${res.status} ${(await res.text()).slice(0, 120)}`);
 }
 document.addEventListener("change", e => {
+  if (e.target.id === "qr-file") { if (e.target.files[0]) uploadQr(e.target.files[0]); return; }
   if (e.target.id !== "rc-file") return;
   for (const f of e.target.files) rcPending.push({ file: f, preview: URL.createObjectURL(f) });
   e.target.value = "";
@@ -1689,6 +1727,8 @@ const CLICKS = [
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
   [".left-cell", el => openFormula(el.dataset.m)],
+  [".qr-open", () => openQr()],
+  [".qr-close", () => $("qr-dlg").close()],
   [".formula-close", () => $("formula-dlg").close()],
   [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r })), +el.dataset.i, `🧾 ${g.name}`); }],
   [".lb-del", () => askReceiptDelete()],

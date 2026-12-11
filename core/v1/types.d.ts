@@ -36,6 +36,8 @@ interface Trip {
   supabase?: { url: string; anonKey: string; slug: string };
   /** Người được sửa chi phí (đăng nhập bằng email + mật khẩu). Phải trùng với bảng editors trong Supabase. */
   editors?: { email: string; name?: string }[];
+  /** Mã QR chuyển khoản tĩnh: src = ảnh trong thư mục chuyến (vd "qr.jpg"), name = chủ tài khoản. Không có thì không hiện nút QR. */
+  qr?: { src: string; name?: string };
   /** Gợi ý tên khoản theo nhóm (hộp Thêm khoản). Chỉ là gợi ý. */
   costSuggest?: Record<string, string[]>;
   /** Tên thành viên — có thì tab Chi phí hiện bảng số tiền từng người (Sheet: dòng "Thành viên" ở tab Chung). */

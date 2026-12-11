@@ -497,6 +497,11 @@ table.cost small {
 .formula-parts b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .settle-box ul.settle-how { margin: 0 0 18px; padding: 0 0 0 20px; text-align: left; color: var(--text); font-size: var(--fs-base); line-height: 1.6; }   /* danh sách ngắn giải thích cách tính */
 .settle-box ul.settle-how li + li { margin-top: 6px; }
+.qr-open { margin-left: 8px; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; vertical-align: middle; }
+.qr-body { text-align: center; }
+.qr-img { display: block; width: min(260px, 100%); height: auto; margin: 0 auto 12px; border-radius: var(--r-sm); background: var(--on-accent); }
+.qr-empty { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-sm); }
+.qr-up { display: inline-flex; margin: 0 0 8px; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .settle-how b { color: var(--sea); font-weight: 800; }
 .formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
 .sc-formula small { display: block; margin-top: 4px; color: var(--muted); font-size: var(--fs-sm); }
