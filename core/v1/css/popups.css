@@ -61,10 +61,6 @@
 .rot-close { right: 10px; }
 .rot-flip { right: 60px; }
 
-/* chế độ Sửa / Xem trong popup tài khoản */
-.acct-mode { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--surface-2); width: max-content; }
-.acct-mode-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 7px 14px; border-radius: var(--r-pill); cursor: pointer; }
-.acct-mode-btn.on { background: var(--act); color: var(--on-accent); }
 
 /* xem ngang: không dùng position: sticky — Safari iPhone tính sai vị trí ghim trong khung đã xoay
    (cột Cần phải đóng bị kẹt giữa bảng). app.js pinRotated() dịch các ô ghim (lớp .pin) theo vị trí cuộn. */

@@ -50,3 +50,23 @@
 .alt > summary::after { content: "›"; flex: 0 0 auto; margin-left: 2px; font-size: var(--fs-xl); line-height: 1; color: var(--muted); transition: transform .15s; }
 .alt[open] > summary::after { transform: rotate(90deg); }
 .alt-thumb:empty { display: inline-block; background: var(--surface-2); }
+
+/* bộ tính phòng: ô nhập gọn, dòng rẻ nhất được tô nhấn */
+.roomcalc { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.roomcalc > summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
+.roomcalc > summary small { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); }
+.roomcalc .hint { margin: 8px 0 10px; color: var(--muted); font-size: var(--fs-sm); }
+.rc-top, .rc-line { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.roomcalc label { display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
+.roomcalc input { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-base); }
+.rc-top label { flex: 1 1 120px; }
+.rc-row { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.rc-row.best { border-color: var(--sea); background: var(--sea-soft); }
+.rc-line label { flex: 1 1 110px; }
+.rc-line .rc-name { flex: 1 1 auto; font-weight: 700; }
+.rc-del { flex: 0 0 auto; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.rc-out { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
+.rc-out b { color: var(--text); }
+.rc-add { margin: 0 0 10px; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.rc-result { margin: 4px 0 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); line-height: 1.6; }
+.rc-result b { color: var(--sea); }

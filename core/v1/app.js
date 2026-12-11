@@ -87,8 +87,9 @@ function renderHeader() {
   document.title = `Chuyến đi ${TRIP.title}`;
   $("trip-title").innerHTML = `${esc(TRIP.emoji || "")} ${esc(TRIP.title)}`;   // ngày đi hiện ở dòng thông tin bên dưới
   const facts = [`<b>${TRIP.people}</b> người`, `<b>${TRIP.nights}</b> đêm`];
-  if (TRIP.checkIn) facts.push(`${esc(TRIP.checkIn)} → ${esc(TRIP.checkOut)}`);
   $("trip-facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
+  // ngày đi nằm riêng một hàng dưới tên chuyến
+  $("trip-dates").innerHTML = TRIP.checkIn ? `<li>${esc(shortDate(TRIP.checkIn))} → ${esc(shortDate(TRIP.checkOut))}</li>` : "";   // "T6 18/12 → CN 20/12" cho gọn
 }
 function renderFooter() {
   $("footer").textContent = "";
@@ -236,7 +237,8 @@ function applyItinerary(d, src, at) {
   COSTS.actual = d.actual || [];                     // tab "Thực tế" (có thể trống)
   if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
   if (d.people) TRIP.people = d.people;              // số người đi = số thành viên hiện có
-  TRIP.qrPath = d.qrPath || null;   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
+  TRIP.qrPath = d.qrPath || null;
+  TRIP.tabVisibility = d.tabVisibility || {};   // tab nào hiện cho người xem (cột tab_visibility, db/009)   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
   TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
@@ -989,8 +991,6 @@ function acctName() {
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
 function renderMembersTab(msg = "") {
-  const tabBtn = $("tabbtn-thanhvien");
-  if (tabBtn) tabBtn.hidden = !canEdit();
   if (!canEdit()) return;
   const names = TRIP.members || [];
   $("members-tab").innerHTML = `
@@ -1019,8 +1019,45 @@ function renderMembersTab(msg = "") {
     </section>
     <p id="mem-msg" class="mt-msg">${esc(msg)}</p>`;
 }
+// Ẩn / hiện tab cho người xem: editor cài trong thanh "Tab hiển thị" (chỉ ở chế độ Sửa).
+// Chưa cài thì dùng mặc định. Editor ở chế độ Sửa luôn thấy mọi tab.
+const TAB_DEFAULT = { lichtrinh: true, phong: false, chiphi: false, anh: true, thanhvien: false };
+const TAB_LABEL = { lichtrinh: "Lịch trình", phong: "Phòng", chiphi: "Chi phí", anh: "Ảnh", thanhvien: "Thành viên" };
+const storedTab = k => TRIP.tabVisibility?.[k] ?? TAB_DEFAULT[k];   // giá trị đã lưu (hoặc mặc định)
+const tabOn = k => canEdit() || storedTab(k);                       // người đang xem thấy được không
+function updateTabs() {
+  const hasPhotos = !!(receiptGroups.length || PHOTO_LIST.length || TRIP.albumUrl);
+  const shown = Object.fromEntries(Object.keys(TAB_DEFAULT).map(k => [k, k === "anh" ? hasPhotos && tabOn(k) : tabOn(k)]));
+  Object.keys(shown).forEach(k => { $("tabbtn-" + k).hidden = !shown[k]; });
+  const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
+  if (cur && !shown[cur]) { const first = Object.keys(shown).find(k => shown[k]); if (first) showTab(first); }
+  renderVisBar();
+}
+function renderVisBar() {
+  const bar = $("vis-bar"); if (!bar) return;
+  bar.hidden = !canEdit();
+  if (!canEdit()) return;
+  bar.innerHTML = `<span class="vis-title">Tab hiển thị:</span>` + Object.keys(TAB_DEFAULT).map(k =>
+    `<button type="button" class="vis-chip${storedTab(k) ? " on" : ""}" data-k="${k}" aria-pressed="${!!storedTab(k)}">${TAB_LABEL[k]}</button>`).join("") +
+    `<small class="vis-msg" id="vis-msg"></small>`;
+}
+async function setTabVisible(k, on) {
+  await checkEditor();
+  if (!canEdit()) { $("vis-msg").textContent = "Chưa có quyền sửa."; return; }
+  if (!on && !Object.keys(TAB_DEFAULT).some(x => x !== k && storedTab(x))) { $("vis-msg").textContent = "Phải có ít nhất 1 tab được hiển thị."; return; }
+  const map = { ...(TRIP.tabVisibility || {}), [k]: on };
+  try {
+    await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ tab_visibility: map }), headers: { Prefer: "return=minimal" } });
+    TRIP.tabVisibility = map;
+    updateTabs();
+  } catch (e) { $("vis-msg").textContent = "Không lưu được: " + e.message; }
+}
 function updateAcctBtn() {
   renderMembersTab();
+  updateTabs();
+  // nút chuyển chế độ ngay ngoài thanh tab, khỏi phải mở popup đăng nhập
+  $("mode-row").hidden = !isEditorNow || !TRIP.supabase;
+  $("eye-btn").textContent = viewOnly ? "👁 Đang xem · Sửa" : "✏️ Đang sửa · Xem";
   const btn = $("acct-btn");
   if (!btn) return;
   btn.hidden = !TRIP.supabase;
@@ -1041,7 +1078,6 @@ function openAcct(msg = "") {
     </div>` : `<div class="cost-cfm">
       <h3>${esc(acctName())}</h3>
       <p>${esc(session.email || "")}<br>${isEditorNow ? (viewOnly ? "Đang xem như khách." : "Có quyền sửa chi phí.") : "Email này chưa có quyền sửa."}</p>
-      ${isEditorNow ? `<div class="acct-mode"><button type="button" class="acct-mode-btn${viewOnly ? "" : " on"}" data-v="edit">✏️ Sửa</button><button type="button" class="acct-mode-btn${viewOnly ? " on" : ""}" data-v="view">👁 Xem</button></div>` : ""}
       <small id="ed-msg" class="ed-msg">${esc(msg)}</small>
       <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="acct-close">Đóng</button><button type="button" class="cost-logout">Đăng xuất</button></div>
     </div>`;
@@ -1413,6 +1449,70 @@ function roomItem(p, isChosen) {
     <div class="alt-body">${roomBody(p)}</div>
   </details>`;
 }
+// bộ tính phòng: số người + số đêm + các loại phòng (sức chứa, giá/đêm) → số phòng, tổng tiền, tiền mỗi người.
+// Giá là tự nhập theo báo giá; tự nhớ trên máy này (localStorage), không lưu lên Supabase.
+let rcState = null;
+const RC_MAX = 5;
+function rcLoad() {
+  if (rcState) return rcState;
+  rcState = store(() => JSON.parse(localStorage.getItem(`trip-roomcalc-${TRIP.slug}`)), null) ||
+    { people: TRIP.people || 1, nights: TRIP.nights || 1, rooms: [{ name: "Phòng đôi", cap: 2, price: 0 }, { name: "Phòng gia đình", cap: 4, price: 0 }] };
+  return rcState;
+}
+function rcSave() { store(() => localStorage.setItem(`trip-roomcalc-${TRIP.slug}`, JSON.stringify(rcState))); }
+// tính từng loại phòng; loại có giá và tổng thấp nhất là "rẻ nhất"
+function rcCalc() {
+  const st = rcLoad(), people = Math.max(1, Math.round(st.people) || 1), nights = Math.max(1, Math.round(st.nights) || 1);
+  const rows = st.rooms.map(r => {
+    const cap = Math.max(1, Math.round(r.cap) || 1), price = Math.max(0, Number(r.price) || 0);
+    const count = Math.ceil(people / cap), total = count * price * nights;
+    return { ...r, cap, price, count, total, per: total / people, spare: count * cap - people };
+  });
+  const priced = rows.filter(r => r.price > 0);
+  const best = priced.length ? priced.reduce((a, b) => (b.total < a.total ? b : a)) : null;
+  return { people, nights, rows, best };
+}
+// vẽ lại ô nhập (chỉ khi thêm / xoá loại phòng)
+function renderRoomCalc() {
+  const st = rcLoad();
+  $("rc-people").value = st.people; $("rc-nights").value = st.nights;
+  $("rc-rows").innerHTML = st.rooms.map((r, i) => `<div class="rc-row">
+      <div class="rc-line"><input class="rc-name" type="text" data-i="${i}" data-k="name" value="${esc(r.name)}" aria-label="Tên loại phòng">
+        ${st.rooms.length > 1 ? `<button type="button" class="rc-del" data-i="${i}" aria-label="Xoá loại phòng">✕</button>` : ""}</div>
+      <div class="rc-line"><label>Sức chứa <input type="number" min="1" inputmode="numeric" data-i="${i}" data-k="cap" value="${r.cap}"></label>
+        <label>Giá/đêm <input type="number" min="0" inputmode="numeric" data-i="${i}" data-k="price" value="${r.price || ""}" placeholder="0"></label></div>
+      <p class="rc-out" data-i="${i}"></p></div>`).join("");
+  $("roomcalc").querySelector(".rc-add").hidden = st.rooms.length >= RC_MAX;
+  renderRoomCalcOut();
+}
+// cập nhật kết quả (không vẽ lại ô nhập, để không mất con trỏ khi đang gõ)
+function renderRoomCalcOut() {
+  const c = rcCalc();
+  c.rows.forEach((r, i) => {
+    const el = document.querySelector(`#rc-rows .rc-out[data-i="${i}"]`); if (!el) return;
+    el.innerHTML = r.price
+      ? `${r.count} phòng × ${fmtVnd(r.price)} × ${c.nights} đêm = <b>${fmtVnd(r.total)}</b> · mỗi người ${fmtVnd(r.per)}${r.spare ? ` · dư ${r.spare} chỗ` : ""}`
+      : `Nhập giá để tính · cần ${r.count} phòng`;
+    el.closest(".rc-row").classList.toggle("best", c.best === r);
+  });
+  const b = c.best;
+  $("rc-result").innerHTML = b
+    ? `Rẻ nhất: <b>${esc(b.name)}</b> — ${b.count} phòng, tổng <b>${fmtVnd(b.total)}</b>, mỗi người <b>${fmtVnd(b.per)}</b> (cho ${c.people} người, ${c.nights} đêm).`
+    : `Nhập giá từng loại phòng để xem loại rẻ nhất.`;
+}
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (!el.closest || !el.closest("#roomcalc")) return;
+  const st = rcLoad();
+  if (el.id === "rc-people") st.people = Number(el.value) || 1;
+  else if (el.id === "rc-nights") st.nights = Number(el.value) || 1;
+  else if (el.dataset.i != null) {
+    const r = st.rooms[+el.dataset.i];
+    if (el.dataset.k === "name") r.name = el.value;
+    else r[el.dataset.k] = Number(el.value) || 0;
+  } else return;
+  rcSave(); renderRoomCalcOut();
+});
 function renderRooms() {
   const chosen = PLACES.find(p => p.id === TRIP.chosen);
   const others = sortedPlaces().filter(p => p !== chosen);
@@ -1422,6 +1522,7 @@ function renderRooms() {
   $("alts-count").textContent = `${others.length} chỗ`;
   $("alt-list").innerHTML = others.map(p => roomItem(p, false)).join("");
   if (!chosen) $("alts").open = true;
+  renderRoomCalc();
   initGalleries($("tab-phong"));
   const h = location.hash.slice(1), target = h && $(h);
   if (target && target.classList.contains("alt") && !target.classList.contains("hero-room")) { $("alts").open = true; target.open = true; }
@@ -1444,7 +1545,7 @@ function collectReceiptGroups() {
 function renderPhotos() {
   receiptGroups = collectReceiptGroups();
   const hasAny = receiptGroups.length || PHOTO_LIST.length || TRIP.albumUrl;
-  $("tabbtn-anh").hidden = !hasAny;
+  updateTabs();
   if (!hasAny) {
     $("photos").innerHTML = `<div class="empty-photos">
       <p class="ep-icon" aria-hidden="true">📸</p>
@@ -1662,7 +1763,6 @@ const CLICKS = [
     else if (el.dataset.k === "day") filterDay = el.dataset.v; else filterGroup = el.dataset.v;
     renderCosts();
   }],
-  [".acct-mode-btn", el => { setViewOnly(el.dataset.v === "view"); updateAcctBtn(); renderCosts(); renderPhotos(); openAcct(); }],
   [".vw-btn", el => {
     const box = el.closest(".settle-view"); settleView = el.dataset.v;
     store(() => localStorage.setItem("trip-settle-view", settleView));
@@ -1727,6 +1827,10 @@ const CLICKS = [
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
   [".left-cell", el => openFormula(el.dataset.m)],
+  [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderCosts(); renderPhotos(); }],
+  [".vis-chip", el => setTabVisible(el.dataset.k, !storedTab(el.dataset.k))],
+  [".rc-add", () => { rcLoad().rooms.push({ name: `Loại ${rcState.rooms.length + 1}`, cap: 2, price: 0 }); rcSave(); renderRoomCalc(); }],
+  [".rc-del", el => { rcLoad().rooms.splice(+el.dataset.i, 1); rcSave(); renderRoomCalc(); }],
   [".qr-open", () => openQr()],
   [".qr-close", () => $("qr-dlg").close()],
   [".formula-close", () => $("formula-dlg").close()],

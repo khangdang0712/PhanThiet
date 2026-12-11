@@ -9,14 +9,14 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="../../core/v1/css/tokens.css?v=1">
 <link rel="stylesheet" href="../../core/v1/css/base.css?v=2">
-<link rel="stylesheet" href="../../core/v1/css/layout.css?v=1">
+<link rel="stylesheet" href="../../core/v1/css/layout.css?v=13">
 <link rel="stylesheet" href="../../core/v1/css/itinerary.css?v=1">
 <link rel="stylesheet" href="../../core/v1/css/map.css?v=1">
-<link rel="stylesheet" href="../../core/v1/css/rooms.css?v=1">
+<link rel="stylesheet" href="../../core/v1/css/rooms.css?v=2">
 <link rel="stylesheet" href="../../core/v1/css/photos.css?v=2">
-<link rel="stylesheet" href="../../core/v1/css/costs.css?v=28">
+<link rel="stylesheet" href="../../core/v1/css/costs.css?v=30">
 <link rel="stylesheet" href="../../core/v1/css/members.css?v=1">
-<link rel="stylesheet" href="../../core/v1/css/popups.css?v=23">
+<link rel="stylesheet" href="../../core/v1/css/popups.css?v=24">
 <link rel="stylesheet" href="../../core/v1/css/auth.css?v=3">
 <link rel="stylesheet" href="../../core/v1/css/home.css?v=1">
 </head>
@@ -26,8 +26,15 @@
     <div class="wrap">
     <p class="eyebrow"><a class="home-link" href="../../?all">← Các chuyến đi</a>
       <button type="button" class="acct-btn" id="acct-btn" hidden></button></p>
-    <h1 id="trip-title"></h1>
-    <ul class="trip-facts" id="trip-facts"></ul>
+    <div class="hero-head">
+      <h1 id="trip-title"></h1>
+      <ul class="trip-facts" id="trip-facts"></ul>
+    </div>
+    <div class="hero-meta">
+      <ul class="trip-facts trip-dates" id="trip-dates"></ul>
+      <div class="mode-row" id="mode-row" hidden><button type="button" class="eye-btn" id="eye-btn"></button></div>
+    </div>
+    <div class="vis-bar" id="vis-bar" hidden></div>
   </div>
 </header>
 
@@ -35,7 +42,7 @@
 
   <nav class="tabs" role="tablist" aria-label="Nội dung">
     <button class="tab" role="tab" id="tabbtn-lichtrinh" aria-controls="tab-lichtrinh" aria-selected="true">🗺 Lịch trình</button>
-    <button class="tab" role="tab" id="tabbtn-phong" aria-controls="tab-phong" aria-selected="false">🛏 Phòng</button>
+    <button class="tab" role="tab" id="tabbtn-phong" aria-controls="tab-phong" aria-selected="false" hidden>🛏 Phòng</button>
     <button class="tab" role="tab" id="tabbtn-chiphi" aria-controls="tab-chiphi" aria-selected="false">💰 Chi phí</button>
     <button class="tab" role="tab" id="tabbtn-anh" aria-controls="tab-anh" aria-selected="false" hidden>📸 Ảnh</button>
     <button class="tab" role="tab" id="tabbtn-thanhvien" aria-controls="tab-thanhvien" aria-selected="false" hidden>👥 Thành viên</button>
@@ -63,6 +70,17 @@
       <summary><span id="alts-title">Các lựa chọn khác</span><small id="alts-count"></small></summary>
       <p class="hint">Xếp theo giá tăng dần. Chạm vào từng chỗ để xem chi tiết.</p>
       <div id="alt-list"></div>
+    </details>
+    <details class="roomcalc" id="roomcalc" open>
+      <summary><span>🧮 Bộ tính phòng</span><small>theo số người</small></summary>
+      <p class="hint">Nhập số người, số đêm và giá từng loại phòng. Bộ tính cho biết cần bao nhiêu phòng, tổng tiền và tiền mỗi người.</p>
+      <div class="rc-top">
+        <label>Số người <input type="number" id="rc-people" min="1" inputmode="numeric"></label>
+        <label>Số đêm <input type="number" id="rc-nights" min="1" inputmode="numeric"></label>
+      </div>
+      <div id="rc-rows"></div>
+      <button type="button" class="rc-add">＋ Thêm loại phòng</button>
+      <div id="rc-result" class="rc-result"></div>
     </details>
   </section>
 
@@ -92,6 +110,6 @@
 <script src="routes.js?v=1"></script>
 <script src="../../core/v1/sheet.js?v=12"></script>
 <script src="../../core/v1/db.js?v=10"></script>
-<script src="../../core/v1/app.js?v=195"></script>
+<script src="../../core/v1/app.js?v=205"></script>
 </body>
 </html>
