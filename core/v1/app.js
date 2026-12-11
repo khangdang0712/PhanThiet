@@ -583,6 +583,7 @@ function costItems(mode = costMode) {
 const sumOf = arr => arr.reduce((t, i) => t + i.amount, 0);
 const shortLabel = i => i.label.replace(/^\d{1,2}:\d{2}\s+/, "").split(" (")[0];
 
+let formulaRows = [], formulaHolder = null;   // dòng quyết toán và người giữ tiền đang hiện — cho popup công thức
 let spentByMember = {};   // khoản ứng trước của từng người (bảng quyết toán đang hiện) — cho hộp "n khoản ›"
 function openSpent(m) {
   const list = spentByMember[m] || [];
@@ -610,6 +611,26 @@ function formulaParts(r, holderM) {
 function formulaLine(r, holderM) {
   const { formula, steps } = formulaParts(r, holderM);
   return `<p class="sc-formula">${formula}<br>${steps}</p>`;
+}
+// popup: cách tính Cần đóng / Hoàn lại của một người (bấm vào ô trong bảng quyết toán)
+function openFormula(m) {
+  const r = formulaRows.find(x => x.m === m); if (!r) return;
+  const { formula, steps } = formulaParts(r, formulaHolder);
+  const lab = r.left < -0.5 ? "Hoàn lại" : r.left > 0.5 ? "Cần đóng" : "Đã đủ";
+  let dlg = $("formula-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="formula-dlg" class="cost-dlg"></dialog>`); dlg = $("formula-dlg"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>${esc(m)}: ${lab}</h3>
+    <p class="formula-big">${formula}</p>
+    <p class="formula-steps">${steps}</p>
+    <ul class="formula-parts">
+      <li><span>Tổng/người</span><b>${numVn(r.due)}</b></li>
+      <li><span>Đã cọc</span><b>${numVn(r.dep)}</b></li>
+      <li><span>Ứng trước</span><b>${numVn(r.spent)}</b></li>
+      ${r.m === formulaHolder ? `<li><span>Giữ tiền nhóm</span><b>${numVn(r.held)}</b></li>` : ""}
+    </ul>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
+  addCloseX(dlg); dlg.showModal();
 }
 function formulaNote(rows, holderM) {
   const sample = rows.find(r => r.m !== holderM && r.left > 0.5) || rows[0];
@@ -657,20 +678,21 @@ function memberTables(items, members) {
   rows.forEach(r => { r.paid = r.dep + r.spent; r.left = r.due - r.dep - r.spent + r.held; });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
   const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Xem cho"
+  formulaRows = rows; formulaHolder = holderM;   // cho popup công thức (bấm ô Cần phải đóng)
   const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
   // cột Chia đều chỉ hiện khi có khoản miễn cho ai đó (không có thì Chia đều = Tổng/người)
   const d = settle ? " detail" : "";
   const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
   const exempt = m => partial.filter(i => !payers(i).includes(m)).map(i => shortLabel(i).split(" ")[0].toLowerCase());
   // Còn lại theo góc nhìn ví mỗi người: − phải đóng thêm, + được trả lại
-  const leftCell = v => (v < -0.5 ? `<td class="num refund"><b>${num(-v)}</b><small>hoàn lại</small></td>`
-    : v > 0.5 ? `<td class="num owe"><b>${num(v)}</b><small>cần đóng</small></td>` : `<td class="num zero"><b>0</b></td>`);
+  const leftCell = (v, m) => (v < -0.5 ? `<td class="num refund left-cell" data-m="${esc(m)}" title="Xem cách tính"><b>${num(-v)}</b><small>hoàn lại</small></td>`
+    : v > 0.5 ? `<td class="num owe left-cell" data-m="${esc(m)}" title="Xem cách tính"><b>${num(v)}</b><small>cần đóng</small></td>` : `<td class="num zero left-cell" data-m="${esc(m)}" title="Xem cách tính"><b>0</b></td>`);
   const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th>${partial.length ? `<th class="num${d}">Chi phí chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
     ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i).split(" ")[0])}</th>`).join("")}
     ${settle ? `<th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Cần phải đóng</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${shown.map(r => `<tr><td>${esc(r.m)}${exempt(r.m).length ? `<small>miễn ${esc(exempt(r.m).join(", "))}</small>` : ""}</td>
       ${partial.length ? `<td class="num${d}">${num(commonEach)}</td>` : ""}${r.s.map(v => `<td class="num${d}${v ? "" : " zero"}">${num(v)}</td>`).join("")}
-      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<button type="button" class="spent-more" data-m="${esc(r.m)}">${spentItems(r.m).length} khoản ›</button>` : ""}</td>${leftCell(r.left)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
+      ${settle ? `<td class="num">${num(r.due)}</td><td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<button type="button" class="spent-more" data-m="${esc(r.m)}">${spentItems(r.m).length} khoản ›</button>` : ""}</td>${leftCell(r.left, r.m)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
     <tr class="sum"><td>Tổng</td>${partial.length ? `<td class="num${d}">${num(commonEach * n)}</td>` : ""}${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
       ${settle ? `<td class="num">${num(tot("due"))}</td><td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("spent"))}</td><td class="num">${num(tot("left"))}</td>`
         : `<td class="num">${num(tot("due"))}</td>`}</tr>
@@ -736,8 +758,10 @@ function memberTables(items, members) {
           <div><dt>Tổng/người</dt><dd>${num(r.due)}</dd></div>
           <div><dt>Đã cọc</dt><dd>${num(r.dep)}</dd></div>
           <div><dt>Ứng trước</dt><dd>${num(r.spent)}</dd></div>
-          ${spent.map(i => `<div class="sub"><dt>${esc(shortLabel(i))}</dt><dd>${num(i.amount)}</dd></div>`).join("")}
-        </dl>${settle ? formulaLine(r, holderM) : ""}</details>`;
+        </dl>
+        ${spent.length ? `<details class="sc-spent"><summary>${spent.length} khoản đã ứng ›</summary>
+          <dl class="sc-spent-list">${spent.map(i => `<div><dt>${esc(shortLabel(i))}</dt><dd>${num(i.amount)}</dd></div>`).join("")}</dl></details>` : ""}
+        ${settle ? formulaLine(r, holderM) : ""}</details>`;
     }).join("")}</div>
     </div>
     ${check}${warn}`, moves };
@@ -1651,6 +1675,8 @@ const CLICKS = [
   [".cost-add", () => openCostDialog()],
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
+  [".left-cell", el => openFormula(el.dataset.m)],
+  [".formula-close", () => $("formula-dlg").close()],
   [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r })), +el.dataset.i, `🧾 ${g.name}`); }],
   [".lb-del", () => askReceiptDelete()],
   [".rc-confirm-no", () => $("rc-confirm").close()],

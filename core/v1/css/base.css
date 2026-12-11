@@ -138,8 +138,9 @@ footer { color: var(--muted); font-size: var(--fs-sm); text-align: center; margi
 /* Ghi chú nguồn lịch trình (chỉ hiện khi đang tải hoặc khi Google Sheets có vấn đề) */
 .data-src { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--muted); }
 .data-src.warn { padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); }
-/* nút ✕ đóng popup */
+/* nút ✕ đóng popup. Hộp đang mở kiểu modal phải cố định giữa màn hình (không để trôi theo trang, nếu không khi lấy tiêu điểm trang sẽ cuộn về đầu) */
 dialog { position: relative; }
+dialog:modal { position: fixed; inset: 0; margin: auto; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }

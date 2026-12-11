@@ -484,9 +484,17 @@ table.cost small {
 }
 
 /* công thức cần đóng: dòng ghi chú trên bảng và phần dưới mỗi thẻ (căn lề theo .sc-body) */
-.settle-formula { margin: 0 0 10px; color: var(--text); font-size: var(--fs-sm); line-height: 1.6; }
-.settle-card > .sc-formula { margin: 0; padding: 10px 14px 12px; border-top: 1px dashed var(--line); color: var(--text); font-size: var(--fs-sm); line-height: 1.6; }
+.settle-formula { margin: 0 0 10px; color: var(--text); font-size: var(--fs-base); line-height: 1.6; }
+.settle-card > .sc-formula { margin: 0; padding: 10px 14px 12px; border-top: 1px dashed var(--line); color: var(--text); font-size: var(--fs-base); line-height: 1.6; }
 .settle-formula b, .sc-formula b { color: var(--sea); font-weight: 700; }
+/* ô Cần phải đóng bấm được: mở popup cách tính */
+.split-table.members td.left-cell { cursor: pointer; }
+.formula-big { margin: 4px 0 10px; color: var(--text); font-size: var(--fs-lg); font-weight: 700; line-height: 1.5; }
+.formula-steps { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-lg); font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.formula-steps b { color: var(--sea); font-weight: 800; }
+.formula-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.formula-parts li { display: flex; justify-content: space-between; gap: 12px; color: var(--text); font-size: var(--fs-base); }
+.formula-parts b { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .sc-body {
   margin: 0;
@@ -520,16 +528,13 @@ table.cost small {
   font-variant-numeric: tabular-nums;
 }
 
-.sc-body .sub dt {
-  padding-left: 12px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-}
-
-.sc-body .sub dd {
-  font-size: var(--fs-base);
-  font-weight: 600;
-}
+/* khoản đã ứng trước của một người: gập lại, chữ màu cam để khác với các dòng số chính */
+.sc-spent { padding: 0 14px 10px; }
+.sc-spent > summary { cursor: pointer; padding: 4px 0; color: var(--warn); font-size: var(--fs-sm); font-weight: 600; }
+.sc-spent-list { margin: 4px 0 0; display: grid; gap: 4px; }
+.sc-spent-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-left: 12px; }
+.sc-spent-list dt { color: var(--warn); font-size: var(--fs-sm); font-weight: 500; }
+.sc-spent-list dd { margin: 0; color: var(--warn); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .cost-fold>summary {
   cursor: pointer;
