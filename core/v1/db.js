@@ -6,6 +6,10 @@
   const hhmm = t => String(t || "").trim().replace(/^0(?=\d:)/, "");
   const ll = (lat, lng) => (lat == null || lng == null ? undefined : [lat, lng]);
   const bySort = key => (a, b) => (a[key] ?? 0) - (b[key] ?? 0);
+  // khoản chi: theo position, rồi theo ngày tạo (db/007), rồi theo id — để sửa khoản không làm nó nhảy xuống cuối
+  const byCostOrder = (a, b) => (a.position ?? 0) - (b.position ?? 0)
+    || String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""))
+    || String(a.id ?? "").localeCompare(String(b.id ?? ""));
 
   // Một yêu cầu REST: query = chuỗi tham số PostgREST (vd "slug=eq.abc&select=id")
   async function rest(cfg, table, query, fetchFn = fetch) {
@@ -69,7 +73,7 @@
     const receiptsOf = c => (c.cost_receipts || []).slice().sort(bySort("position"))
       .map(r => ({ id: r.id, path: r.path, url: `${rows.url}/storage/v1/object/public/receipts/${r.path}` }));
     const items = [], actual = [];
-    for (const c of costs.slice().sort(bySort("position"))) {
+    for (const c of costs.slice().sort(byCostOrder)) {
       const base = { group: c.group_name, label: c.label, amount: c.amount_vnd };
       put(base, "payer", fundOrName(c)); const ex = excluded(c); if (ex.length) base.exclude = ex;
       const rc = receiptsOf(c).map(r => r.url); if (rc.length) base.receipts = rc;

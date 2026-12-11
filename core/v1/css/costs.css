@@ -273,42 +273,22 @@ table.cost small {
   padding: 4px 0;
 }
 
-.ed-list[hidden] {
-  display: none;
-}
-
-.ed-list {
-  list-style: none;
-  margin: 0 0 16px;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.ed-list button {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  padding: 9px 12px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-}
-
-.ed-list small {
-  color: var(--muted);
-}
-
-.ed-empty {
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
+/* danh sách khoản để sửa: nhóm theo ngày, mỗi ngày gập lại được */
+.ed-body[hidden] { display: none; }
+.ed-count { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-sm); }
+.ed-bad { color: var(--bad); font-style: normal; font-weight: 600; }
+.ed-day { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.ed-day > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.ed-day-meta { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); text-align: right; }
+.ed-day-meta b { color: var(--text); font-weight: 700; }
+.ed-list { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; gap: 6px; }
+.ed-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.ed-main { display: grid; gap: 2px; min-width: 0; }
+.ed-title { overflow-wrap: anywhere; font-weight: 600; }
+.ed-sub { color: var(--muted); font-size: var(--fs-xs); }
+.ed-list small { color: var(--muted); }
+.ed-list b { white-space: nowrap; }
+.ed-empty { color: var(--muted); font-size: var(--fs-sm); }
 
 .mode-seg {
   display: inline-flex;

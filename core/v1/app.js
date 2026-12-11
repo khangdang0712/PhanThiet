@@ -954,13 +954,35 @@ function openAcct(msg = "") {
 let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ trên máy này, trong lúc mở trang)
 function editorList() {
   if (!canEdit()) return "";
-  const rows = (TRIP.costRows || []).filter(r => r.kind === (costMode === "act" ? "actual" : "estimate") && passFilter(r.day_number, r.group_name));
+  const kind = costMode === "act" ? "actual" : "estimate";
+  const rows = (TRIP.costRows || []).filter(r => r.kind === kind && passFilter(r.day_number, r.group_name));
+  const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
+  const unpaid = rows.filter(r => !r.is_fund_payment && !r.payer_member_id).length;
+  // nhóm theo ngày: Chung (0 / trống) trước, rồi Ngày 1, 2...; trong ngày sắp theo giờ, khoản không có giờ xuống cuối
+  const timeKey = r => r.time_label ? r.time_label.padStart(5, "0") : "99:99";
+  const days = [...new Set(rows.map(r => r.day_number || 0))].sort((a, b) => (a || 99) - (b || 99) || a - b);
+  const dayHtml = d => {
+    const list = rows.filter(r => (r.day_number || 0) === d).sort((a, b) => timeKey(a).localeCompare(timeKey(b)));
+    const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
+    const key = "ed:" + d;
+    return `<details class="ed-day" data-key="${key}"${foldAttr(key, false)}><summary><span class="ed-day-name">${d ? "Ngày " + d : "Chung"}</span>
+        <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
+      <ul class="ed-list">${list.map(r => {
+        const who = r.is_fund_payment ? "" : nameOfId(r.payer_member_id);
+        const meta = r.time_label || "";
+        return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
+          <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
+          <span class="ed-sub">${meta ? esc(meta) + " · " : ""}${who ? `👤 ${esc(who)}` : `<em class="ed-bad">chưa có người chi</em>`}</span></span>
+          <b>${fmtVnd(r.amount_vnd)}</b></button></li>`;
+      }).join("")}</ul></details>`;
+  };
   return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
     <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
       <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
-    <ul class="ed-list"${editCollapsed ? " hidden" : ""}>${rows.map(r => `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
-      <span>${esc(r.label)}${r.day_number ? ` <small>Ngày ${r.day_number}${r.time_label ? " " + esc(r.time_label) : ""}</small>` : ""}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
-      <b>${fmtVnd(r.amount_vnd)}</b></button></li>`).join("") || `<li class="ed-empty">Chưa có khoản nào.</li>`}</ul>`;
+    <div class="ed-body"${editCollapsed ? " hidden" : ""}>
+      <p class="ed-count">${rows.length} khoản${unpaid ? ` · <em class="ed-bad">${unpaid} khoản chưa có người chi</em>` : ""}</p>
+      ${days.map(dayHtml).join("") || `<p class="ed-empty">Chưa có khoản nào.</p>`}
+    </div>`;
 }
 function costDialog() {
   let dlg = $("cost-dlg");
@@ -1092,6 +1114,8 @@ function openCostDialog(row) {
   renderRcThumbs();
 }
 async function reloadAfterEdit() {
+  // dựng lại cả trang làm trang tạm ngắn lại, trình duyệt kẹp vị trí cuộn xuống cuối: giữ nguyên vị trí của người dùng
+  const y = window.scrollY;
   await loadItinerary();
   await checkEditor();
   updateAcctBtn();
@@ -1100,6 +1124,7 @@ async function reloadAfterEdit() {
   renderItinerary();
   renderCosts();
   renderPhotos();
+  window.scrollTo(0, y);
 }
 // các trường bắt buộc: trả về danh sách tên trường còn thiếu
 function costFormMissing(f) {
