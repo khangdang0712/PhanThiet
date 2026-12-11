@@ -33,12 +33,12 @@
     });
     const sorted = days.slice().sort(bySort("day_number"));
     const itinerary = sorted.map(dr => {
-      const d = { day: "Ngày " + dr.day_number, date: dr.date_label };
+      const d = { day: "Ngày " + dr.day_number, date: dr.date_label, _id: dr.id };   // _id: để editor sửa trên web
       put(d, "theme", dr.theme); put(d, "color", dr.color);
       if (!dr.starts_at_base) d.mapStart = false;
       if (dr.ends_at_base) d.mapEnd = true;
       d.slots = (dr.slots || []).sort(bySort("position")).map(sl => {
-        const s = {};
+        const s = { _id: sl.id, _pos: sl.position };   // _id, _pos: để sửa / sắp xếp trên web
         put(s, "time", sl.time_label); put(s, "title", sl.title);
         put(s, "kind", sl.kind === "optional" ? "opt" : sl.kind === "rest" ? "rest" : undefined);
         put(s, "note", sl.note); put(s, "map", sl.map_query); put(s, "label", sl.map_label);

@@ -45,6 +45,10 @@
 #cost-dlg-msg.err { color: var(--bad); font-weight: 600; font-size: var(--fs-sm); }
 .cost-dlg-save:disabled { opacity: .45; cursor: not-allowed; }
 .cost-cfm { display: grid; gap: 12px; }
+.slot-est { margin: 0 18px; }
+.slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
+.slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.cost-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
 .cost-form label.rc-add { display: inline-flex; width: max-content; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-weight: 600; cursor: pointer; }
 .cost-cfm h3 { margin: 0; }
 .cost-cfm p { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }

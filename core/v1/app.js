@@ -142,7 +142,7 @@ function noteBlock(text) {
 }
 function infoBlock(o) {
   return (o.price ? `<p class="info">💰 Giá tham khảo: ${esc(o.price)}</p>` : "") +
-    (o.amount ? `<p class="info">💰 Ước tính cả nhóm ${TRIP.people} người: ${fmtVnd(o.amount)}</p>` : "") +
+    (o.amount ? `<p class="info">💰 Ước tính cả nhóm ${TRIP.people} người: ${fmtVnd(o.amount)} <small>(≈ ${fmtVnd(o.amount / TRIP.people)}/người)</small></p>` : "") +
     (o.cost ? `<p class="info info-warn">💰 ${esc(o.cost)}</p>` : "");
 }
 function placeHtml(pl) {
@@ -183,7 +183,8 @@ function slotHtml(it, si) {
   return `<li class="tl">
     <span class="tl-dot" aria-hidden="true"></span>
     <div class="tl-body">
-      <div class="tl-head"><span class="tl-time">${esc(it.time)}</span><h4 class="tl-title">${esc(it.title)}</h4></div>
+      <div class="tl-head"><span class="tl-time">${esc(it.time)}</span><h4 class="tl-title">${esc(it.title)}</h4>
+        ${canEditItin() && it._id ? `<span class="sl-tools"><button type="button" class="sl-edit" data-d="${currentDay}" data-s="${si}" aria-label="Sửa khung giờ">✏️</button><button type="button" class="sl-up" data-d="${currentDay}" data-s="${si}" aria-label="Lên">↑</button><button type="button" class="sl-down" data-d="${currentDay}" data-s="${si}" aria-label="Xuống">↓</button></span>` : ""}</div>
       ${tag ? `<div class="tl-tags">${tag}</div>` : ""}
       ${body}
     </div>
@@ -195,12 +196,63 @@ function renderDay(i) {
   document.querySelectorAll(".day-btn").forEach((b, k) => b.setAttribute("aria-selected", k === i));
   const d = ITINERARY[i], next = ITINERARY[i + 1], box = $("itinerary");
   box.innerHTML = `<article class="day-view">
+      ${canEditItin() && d._id ? `<div class="day-tools"><button type="button" class="day-edit" data-d="${i}">✏️ Sửa ngày</button><button type="button" class="sl-add" data-d="${i}">＋ Khung giờ</button></div>` : ""}
       ${d.theme ? `<p class="day-theme">${esc(d.theme)}</p>` : ""}
       <ol class="tl-list">${d.slots.map(slotHtml).join("")}</ol>
       ${next ? `<button type="button" class="next-day" data-day="${i + 1}">Xem ${esc(next.day)} · ${esc(shortDate(next.date))} →</button>` : ""}
     </article>`;
   initGalleries(box);
   if (tripMap) setMapDay(i);
+}
+/* ---------- Hôm nay: dành cho người đang đi chơi (chỉ xem, không sửa) ---------- */
+// xem thử như đang ở một ngày khác: thêm ?today=2026-12-18 hoặc ?today=2026-12-18T13:30 vào link (chỉ ảnh hưởng trình duyệt này)
+const nowDate = () => {
+  const m = new URLSearchParams(location.search).get("today")?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0)) : new Date();
+};
+const dmOf = label => { const m = String(label || "").match(/(\d{1,2})\/(\d{1,2})/); return m ? { d: +m[1], m: +m[2] } : null; };
+const minOf = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+// ngày trong lịch trùng với hôm nay (theo dd/mm trong nhãn ngày), trả về chỉ số ngày hoặc -1
+function todayDayIndex(now = nowDate()) {
+  return ITINERARY.findIndex(d => { const x = dmOf(d.date); return x && x.d === now.getDate() && x.m === now.getMonth() + 1; });
+}
+// chuyến đi còn bao nhiêu ngày so với hôm nay (lấy ngày đầu tiên của lịch trình)
+function daysUntilTrip(now = nowDate()) {
+  const first = dmOf(ITINERARY[0]?.date); if (!first) return null;
+  const start = new Date(now.getFullYear(), first.m - 1, first.d), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((start - today) / 864e5);
+}
+function renderToday() {
+  const box = $("today"); if (!box) return;
+  if (!ITINERARY.length) { box.innerHTML = ""; return; }
+  const now = nowDate(), di = todayDayIndex(now), nowMin = now.getHours() * 60 + now.getMinutes();
+  if (di < 0) {
+    const left = daysUntilTrip(now);
+    const head = left == null ? "Lịch trình" : left > 0 ? `Còn ${left} ngày nữa đến chuyến đi` : left === 0 ? "Chuyến đi bắt đầu hôm nay" : "Chuyến đi đã kết thúc";
+    box.innerHTML = `<div class="today-head"><h2>${esc(head)}</h2></div>
+      <p class="hint">Trang này hiện lịch của ngày đang đi. Mở tab Lịch trình để xem cả chuyến.</p>`;
+    return;
+  }
+  const day = ITINERARY[di], slots = day.slots;
+  const isOn = sl => { const t = minOf(sl.time); return t != null && t <= nowMin; };
+  const cur = slots.map((sl, i) => ({ sl, i })).filter(x => isOn(x.sl)).pop();
+  const next = slots.find(sl => { const t = minOf(sl.time); return t != null && t > nowMin; });
+  const shownIdx = new Set([cur?.i, slots.indexOf(next)].filter(x => x != null && x >= 0));
+  const estToday = (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1).reduce((a, r) => a + (Number(r.amount_vnd) || 0), 0);
+  const card = (sl, label) => `<article class="today-card">
+      <p class="today-label">${label}</p>
+      <p class="today-time">${esc(sl.time || "")}</p>
+      <h3>${esc(sl.title)}</h3>
+      ${sl.note ? `<p class="today-note">${esc(sl.note)}</p>` : ""}
+      ${sl.map ? `<p>${btnMap(mapsUrl(sl.map))}</p>` : ""}
+    </article>`;
+  box.innerHTML = `<div class="today-head"><h2>Hôm nay · ${esc(shortDate(day.date || day.day))}</h2><p class="hint">${esc(day.day)}${day.theme ? " · " + esc(day.theme) : ""}</p></div>
+    ${cur ? card(cur.sl, "Đang diễn ra") : `<p class="today-empty">Chưa đến khung giờ đầu tiên hôm nay.</p>`}
+    ${next ? card(next, "Tiếp theo") : cur ? "" : `<p class="today-empty">Hết lịch hôm nay.</p>`}
+    ${slots.filter((_, i) => !shownIdx.has(i)).length ? `<details class="today-more"><summary>Các khung còn lại hôm nay (${slots.length - shownIdx.size})</summary>
+      <ul class="today-list">${slots.map((sl, i) => shownIdx.has(i) ? "" : `<li><b>${esc(sl.time || "")}</b> ${esc(sl.title)}</li>`).join("")}</ul></details>` : ""}
+    ${estToday ? `<p class="today-cost">Ước tính hôm nay: <b>${fmtVnd(estToday)}</b></p>` : ""}
+    <button type="button" class="today-open" data-d="${di}">Xem cả ngày ›</button>`;
 }
 function renderItinerary() {
   $("itin-title").textContent = TRIP.itineraryTitle || "Lịch trình";
@@ -211,7 +263,14 @@ function renderItinerary() {
       <span>${esc(d.day)}</span><small>${esc(shortDate(d.date))}</small>
     </button>`).join("");
   renderDay(currentDay);
+  renderToday();
+  // đang trong chuyến đi (và không mở link có #tab): mở thẳng tab Hôm nay, chỉ một lần khi tải trang
+  if (!autoTabDone) {
+    autoTabDone = true;
+    if (!location.hash && todayDayIndex() >= 0 && tabOn("homnay")) showTab("homnay", false);
+  }
 }
+let autoTabDone = false;
 function goDay(i) { renderDay(i); scrollToEl($("day-nav"), 76); }
 
 // Chọn lựa chọn k của khung giờ si — từ chip trong lịch trình hoặc nút A/B/C dưới bản đồ; hai nơi luôn đồng bộ
@@ -1021,8 +1080,8 @@ function renderMembersTab(msg = "") {
 }
 // Ẩn / hiện tab cho người xem: editor cài trong thanh "Tab hiển thị" (chỉ ở chế độ Sửa).
 // Chưa cài thì dùng mặc định. Editor ở chế độ Sửa luôn thấy mọi tab.
-const TAB_DEFAULT = { lichtrinh: true, phong: false, chiphi: false, anh: true, thanhvien: false };
-const TAB_LABEL = { lichtrinh: "Lịch trình", phong: "Phòng", chiphi: "Chi phí", anh: "Ảnh", thanhvien: "Thành viên" };
+const TAB_DEFAULT = { homnay: true, lichtrinh: true, phong: false, chiphi: false, anh: true, thanhvien: false };
+const TAB_LABEL = { homnay: "Hôm nay", lichtrinh: "Lịch trình", phong: "Phòng", chiphi: "Chi phí", anh: "Ảnh", thanhvien: "Thành viên" };
 const storedTab = k => TRIP.tabVisibility?.[k] ?? TAB_DEFAULT[k];   // giá trị đã lưu (hoặc mặc định)
 const tabOn = k => canEdit() || storedTab(k);                       // người đang xem thấy được không
 function updateTabs() {
@@ -1376,6 +1435,136 @@ async function deleteReceipt() {
   } catch (e) { if (msg) msg.textContent = "Không xoá được: " + e.message; }
 }
 
+/* ---------- Sửa lịch trình (chế độ Sửa, dữ liệu Supabase): ngày và khung giờ ---------- */
+const canEditItin = () => canEdit() && !!TRIP.supabase;
+let slotEditing = null;   // {di, si}: si = null khi thêm khung giờ mới
+const itinDialog = id => { let d = $(id); if (!d) { document.body.insertAdjacentHTML("beforeend", `<dialog id="${id}" class="cost-dlg"></dialog>`); d = $(id); } return d; };
+// tách link Google Maps: số sau !3d là vĩ độ, sau !4d là kinh độ
+const gmLatLng = link => { const m = String(link || "").match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/); return m ? [Number(m[1]), Number(m[2])] : null; };
+function openSlotDialog(di, si) {
+  const day = ITINERARY[di], sl = si == null ? {} : day.slots[si];
+  slotEditing = { di, si };
+  const dlg = itinDialog("slot-dlg");
+  dlg.innerHTML = `<form method="dialog" class="cost-form">
+    <h3>${si == null ? "Thêm" : "Sửa"} khung giờ · ${esc(day.day)}</h3>
+    <label><span class="lbl">Giờ</span><input name="time" value="${esc(sl.time || "")}" placeholder="vd 08:30"></label>
+    <label><span class="lbl">Tiêu đề <span class="req">*</span></span><input name="title" value="${esc(sl.title || "")}"></label>
+    <label><span class="lbl">Loại</span><span class="sel"><select name="kind">
+      <option value="">Bình thường</option>
+      <option value="opt"${sl.kind === "opt" ? " selected" : ""}>Tuỳ chọn</option>
+      <option value="rest"${sl.kind === "rest" ? " selected" : ""}>Nghỉ ngơi</option></select></span></label>
+    <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
+    <label><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Tên + địa chỉ"></label>
+    <label><span class="lbl">Tên ngắn trên bản đồ</span><input name="label" value="${esc(sl.label || "")}"></label>
+    <label><span class="lbl">Link Google Maps (để lấy toạ độ mới)</span><input name="gmlink" placeholder="để trống nếu giữ toạ độ cũ"></label>
+    <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
+    <label><span class="lbl">Chi phí phát sinh</span><input name="cost" value="${esc(sl.cost || "")}"></label>
+    <div class="slot-est">${slotEstimateHtml(di, si)}</div>
+    <p class="ed-msg">Khoản chi gắn với giờ này sửa ở tab Chi phí.</p>
+    <p class="ed-msg" id="slot-msg"></p>
+    <div class="cost-dlg-btns">${si == null ? "" : `<button type="button" class="slot-del">Xoá</button>`}<span class="grow"></span>
+      <button type="button" class="slot-cancel">Huỷ</button><button type="button" class="slot-save" disabled>Lưu</button></div>
+  </form>`;
+  addCloseX(dlg); dlg.showModal();
+  refreshSlotForm();
+}
+// khoản ước tính gắn với khung giờ này (cùng ngày và giờ trong tab Chi phí)
+const linkedEstimates = (di, sl) => (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1 && r.time_label && sl?.time && r.time_label.padStart(5, "0") === sl.time.trim().padStart(5, "0"));
+function slotEstimateHtml(di, si) {
+  if (si == null) return `<p class="ed-msg">Thêm khoản ước tính ở tab Chi phí, chọn đúng ngày và giờ để gắn vào khung này.</p>`;
+  const links = linkedEstimates(di, ITINERARY[di].slots[si]);
+  if (!links.length) return `<p class="ed-msg">Chưa có khoản ước tính cho khung này. Thêm ở tab Chi phí, chọn đúng ngày và giờ để gắn vào.</p>`;
+  const sum = links.reduce((a, r) => a + (Number(r.amount_vnd) || 0), 0);
+  return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}. Sửa số tiền ở tab Chi phí.</p>
+    <button type="button" class="slot-cost" data-id="${esc(links[0].id)}">Mở khoản ở tab Chi phí</button>`;
+}
+// tiêu đề bắt buộc: thiếu thì nút Lưu khoá và báo đỏ
+function refreshSlotForm() {
+  const dlg = $("slot-dlg"), f = dlg?.querySelector("form"); if (!f) return;
+  const miss = !f.elements.title.value.trim();
+  f.querySelector(".slot-save").disabled = miss;
+  $("slot-msg").textContent = miss ? "Còn thiếu: Tiêu đề" : "";
+}
+async function saveSlot() {
+  const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
+  const v = n => (f.elements[n].value || "").trim();
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  const { di, si } = slotEditing, day = ITINERARY[di];
+  const body = { time_label: v("time") || null, title: v("title"), kind: v("kind") === "opt" ? "optional" : (v("kind") || null),
+    note: v("note") || null, map_query: v("map") || null, map_label: v("label") || null, cost_text: v("cost") || null,
+    is_approximate: f.elements.approx.checked };
+  const ll = gmLatLng(v("gmlink"));
+  if (ll) { body.lat = ll[0]; body.lng = ll[1]; }
+  try {
+    if (si == null) {
+      const pos = Math.max(0, ...day.slots.map(x => x._pos || 0)) + 1;
+      await sbFetch(`/rest/v1/slots`, { method: "POST", body: JSON.stringify({ ...body, day_id: day._id, position: pos }), headers: { Prefer: "return=minimal" } });
+    } else {
+      await sbFetch(`/rest/v1/slots?id=eq.${day.slots[si]._id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+    }
+    $("slot-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+// xoá khung giờ: bấm hai lần để xác nhận (xoá cả lựa chọn A/B/C của khung đó)
+async function deleteSlot() {
+  const btn = $("slot-dlg").querySelector(".slot-del"), msg = $("slot-msg");
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = "1"; btn.textContent = "Bấm lần nữa để xoá";
+    msg.textContent = "Xoá khung giờ sẽ xoá luôn các lựa chọn A/B/C và ảnh của khung đó. Không khôi phục được.";
+    return;
+  }
+  const { di, si } = slotEditing;
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa."; return; }
+  try {
+    await sbFetch(`/rest/v1/slots?id=eq.${ITINERARY[di].slots[si]._id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    $("slot-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không xoá được: " + e.message; }
+}
+// đổi thứ tự khung giờ: đánh lại vị trí 1, 2, 3… theo thứ tự mới (chỉ cập nhật những khung bị đổi)
+async function moveSlot(di, si, dir) {
+  const slots = ITINERARY[di].slots, j = si + dir;
+  if (j < 0 || j >= slots.length) return;
+  await checkEditor();
+  if (!canEdit()) return;
+  const order = slots.slice();
+  [order[si], order[j]] = [order[j], order[si]];
+  try {
+    for (const [k, x] of order.entries()) {
+      if (x._pos !== k + 1) await sbFetch(`/rest/v1/slots?id=eq.${x._id}`, { method: "PATCH", body: JSON.stringify({ position: k + 1 }), headers: { Prefer: "return=minimal" } });
+    }
+    await reloadAfterEdit();
+  } catch (e) { $("itinerary").insertAdjacentHTML("afterbegin", `<p class="ed-msg">Không đổi được thứ tự: ${esc(e.message)}</p>`); }
+}
+function openDayDialog(di) {
+  const day = ITINERARY[di];
+  slotEditing = null;
+  const dlg = itinDialog("day-dlg");
+  dlg.innerHTML = `<form method="dialog" class="cost-form">
+    <h3>Sửa ${esc(day.day)}</h3>
+    <label><span class="lbl">Ngày</span><input name="date" value="${esc(day.date || "")}" placeholder="vd Thứ Sáu 18/12"></label>
+    <label><span class="lbl">Chủ đề</span><input name="theme" value="${esc(day.theme || "")}"></label>
+    <p class="ed-msg" id="day-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="day-cancel">Huỷ</button><button type="button" class="day-save">Lưu</button></div>
+  </form>`;
+  dlg.dataset.di = di;
+  addCloseX(dlg); dlg.showModal();
+}
+async function saveDay() {
+  const dlg = $("day-dlg"), f = dlg.querySelector("form"), msg = $("day-msg");
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa."; return; }
+  const day = ITINERARY[+dlg.dataset.di];
+  try {
+    await sbFetch(`/rest/v1/days?id=eq.${day._id}`, { method: "PATCH", body: JSON.stringify({ date_label: (f.elements.date.value || "").trim() || null, theme: (f.elements.theme.value || "").trim() || null }), headers: { Prefer: "return=minimal" } });
+    dlg.close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+
 /* ---------- Phòng ---------- */
 function roomPhotos(p) {
   const site = p.photos?.site || [], room = p.photos?.room || [];
@@ -1502,6 +1691,7 @@ function renderRoomCalcOut() {
 }
 document.addEventListener("input", e => {
   const el = e.target;
+  if (el.closest && el.closest("#slot-dlg")) { refreshSlotForm(); return; }
   if (!el.closest || !el.closest("#roomcalc")) return;
   const st = rcLoad();
   if (el.id === "rc-people") st.people = Number(el.value) || 1;
@@ -1705,7 +1895,7 @@ function closeLightbox() {
 }
 
 /* ---------- Tabs ---------- */
-const TABS = { lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong", anh: "tab-anh", thanhvien: "tab-thanhvien" };
+const TABS = { homnay: "tab-homnay", lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong", anh: "tab-anh", thanhvien: "tab-thanhvien" };
 function showTab(name, push) {
   Object.entries(TABS).forEach(([key, id]) => {
     $(id).hidden = key !== name;
@@ -1746,7 +1936,7 @@ const CLICKS = [
       const j = await res.json();
       saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email: j.user?.email || email });
       await checkEditor();
-      $("acct-dlg").close(); updateAcctBtn(); renderCosts(); renderPhotos();
+      $("acct-dlg").close(); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos();
     } catch (e) { msg.textContent = "Không đăng nhập được: " + e.message; }
   }],
   [".cost-login", async () => {
@@ -1821,13 +2011,25 @@ const CLICKS = [
       renderMembersTab("Đã lưu người chi chính.");
     } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
   }],
-  [".mode-chip", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderCosts(); renderPhotos(); }],
+  [".mode-chip", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); }],
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-add", () => openCostDialog()],
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
   [".left-cell", el => openFormula(el.dataset.m)],
-  [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderCosts(); renderPhotos(); }],
+  [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); }],
+  [".sl-edit", el => openSlotDialog(+el.dataset.d, +el.dataset.s)],
+  [".sl-add", el => openSlotDialog(+el.dataset.d, null)],
+  [".sl-up", el => moveSlot(+el.dataset.d, +el.dataset.s, -1)],
+  [".sl-down", el => moveSlot(+el.dataset.d, +el.dataset.s, 1)],
+  [".day-edit", el => openDayDialog(+el.dataset.d)],
+  [".slot-cancel", () => $("slot-dlg").close()],
+  [".today-open", el => { goDay(+el.dataset.d); showTab("lichtrinh", true); }],
+  [".slot-cost", el => { const row = TRIP.costRows.find(r => r.id === el.dataset.id); $("slot-dlg").close(); if (row) openCostDialog(row); }],
+  [".slot-save", () => saveSlot()],
+  [".slot-del", () => deleteSlot()],
+  [".day-cancel", () => $("day-dlg").close()],
+  [".day-save", () => saveDay()],
   [".vis-chip", el => setTabVisible(el.dataset.k, !storedTab(el.dataset.k))],
   [".rc-add", () => { rcLoad().rooms.push({ name: `Loại ${rcState.rooms.length + 1}`, cap: 2, price: 0 }); rcSave(); renderRoomCalc(); }],
   [".rc-del", el => { rcLoad().rooms.splice(+el.dataset.i, 1); rcSave(); renderRoomCalc(); }],
