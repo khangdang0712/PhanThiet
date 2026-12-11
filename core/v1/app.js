@@ -1488,10 +1488,12 @@ async function searchPlaces(q, limit = 6) {
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${Math.min(limit * 3, 15)}&lang=default&lat=10.93&lon=108.1`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()).features
+  const items = (await res.json()).features
     .filter(f => f.properties?.countrycode === "VN")
-    .slice(0, limit)
     .map(f => ({ label: photonLabel(f.properties), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+  // địa điểm trong khu vực Phan Thiết – Mũi Né – Hàm Tiến xếp lên đầu; nơi khác vẫn hiện sau
+  const near = it => it.lat >= 10.7 && it.lat <= 11.3 && it.lng >= 107.8 && it.lng <= 108.6;
+  return [...items.filter(near), ...items.filter(it => !near(it))].slice(0, limit);
 }
 // tìm toạ độ theo tên (kết quả đầu tiên). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
 async function findCoords() {
@@ -1512,7 +1514,7 @@ function pickPlace(hit) {
   f.dataset.lat = hit.lat; f.dataset.lng = hit.lng;
   f.elements.approx.checked = true;
   $("place-sug").hidden = true;
-  msg.innerHTML = `Đã chọn toạ độ: ${esc(hit.label)}. ${extLink(`https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lng}#map=17/${hit.lat}/${hit.lng}`, "Kiểm tra trên bản đồ")}`;
+  msg.innerHTML = `Đã chọn toạ độ: ${esc(hit.label)}. ${extLink(gmapsSearch(`${hit.lat},${hit.lng}`), "Kiểm tra trên Google Maps")}`;
 }
 // gợi ý khi gõ: chờ 350 ms sau lần gõ cuối; bỏ kết quả cũ nếu đã gõ tiếp
 let sugTimer = null, sugSeq = 0;
