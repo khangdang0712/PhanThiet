@@ -19,6 +19,7 @@
 .cost-form h3 { margin: 0; }
 .cost-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .cost-form label.chk { display: flex; align-items: center; gap: 8px; }
+.cost-form .cost-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }   /* Ngày và Người chi cùng một hàng */
 .cost-form input:not([type=checkbox]), .cost-form select { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
 .pick { position: relative; }
 .pick-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; max-height: 220px; overflow: auto; list-style: none; margin: 4px 0 0; padding: 4px;
@@ -30,6 +31,11 @@
 .pick-empty { padding: 8px 10px; color: var(--muted); font-size: var(--fs-sm); }
 .cost-form fieldset { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
 .cost-form fieldset > legend { grid-column: 1 / -1; }
+/* Không đóng: gập lại, chỉ mở khi cần (hoặc khi khoản đã có người được miễn) */
+.cost-form details.cost-ex { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; }
+.cost-form details.cost-ex > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--sea); font-weight: 600; }
+.cost-form .cost-ex-list { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.cost-form .cost-ex-list label.chk { min-width: 0; font-size: var(--fs-sm); }
 .cost-form fieldset label.chk { min-width: 0; font-size: var(--fs-sm); }
 .cost-form legend { font-size: var(--fs-sm); color: var(--muted); padding: 0 4px; }
 .cost-dlg-btns { display: flex; align-items: center; gap: 8px; }

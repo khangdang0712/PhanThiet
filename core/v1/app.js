@@ -1065,16 +1065,19 @@ function openCostDialog(row) {
   costDialog().innerHTML = `<form method="dialog" class="cost-form">
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>
     ${pickField("group", "Nhóm <span class=\"req\">*</span>", Object.keys(TRIP.costSuggest || {}), r.group_name)}
+    <div class="cost-duo">
     <label><span class="lbl">Ngày <span class="req">*</span></span><span class="sel"><select name="day" required>
-      <option value="" disabled ${row ? "" : "selected"}>— chọn ngày —</option>
+      <option value="" disabled ${row ? "" : "selected"}>— chọn —</option>
       ${ITINERARY.map((_, i) => `<option value="${i + 1}" ${r.day_number === i + 1 ? "selected" : ""}>Ngày ${i + 1}</option>`).join("")}
       <option value="0" ${row && !r.day_number ? "selected" : ""}>Chung</option></select></span></label>
-    ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
-    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span><input name="amount" class="money-input" inputmode="numeric" autocomplete="off" value="${r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : ""}" placeholder="vd 1.000.000"></label>
-    <label><span class="lbl">Người chi <span class="req">*</span></span><span class="sel"><select name="payer" required><option value="" disabled ${payer ? "" : "selected"}>— chọn người chi —</option>
+    <label><span class="lbl">Người chi <span class="req">*</span></span><span class="sel"><select name="payer" required><option value="" disabled ${payer ? "" : "selected"}>— chọn —</option>
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
       </select></span></label>
-    <fieldset><legend>Không đóng</legend>${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</fieldset>
+    </div>
+    ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
+    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span><input name="amount" class="money-input" inputmode="numeric" autocomplete="off" value="${r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : ""}" placeholder="vd 1.000.000"></label>
+    <details class="cost-ex"${(r.excluded || []).length ? " open" : ""}><summary>Ai không góp khoản này${(r.excluded || []).length ? ` (${r.excluded.length})` : ""}</summary>
+      <div class="cost-ex-list">${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>
     ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
     <fieldset><legend>Ảnh hoá đơn</legend>
       <div class="rc-thumbs" id="rc-thumbs"></div>
