@@ -1215,6 +1215,34 @@ async function deleteCost() {
   } catch (e) { $("cost-dlg-msg").textContent = "Không xoá được: " + e.message; }
 }
 
+// xoá một ảnh hoá đơn: hỏi xác nhận bằng hộp trong trang, rồi xoá file và dòng cost_receipts
+function askReceiptDelete() {
+  const r = lbList[lbCur]?.del; if (!r) return;
+  let dlg = $("rc-confirm");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="rc-confirm" class="cost-dlg"></dialog>`); dlg = $("rc-confirm"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>Xoá ảnh hoá đơn?</h3>
+    <p>Ảnh của “${esc(r.label)}” sẽ bị xoá khỏi dữ liệu. Không khôi phục được.</p>
+    <p class="ed-msg" id="rc-confirm-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span>
+      <button type="button" class="rc-confirm-no">Giữ lại</button>
+      <button type="button" class="rc-confirm-yes">Xoá</button></div></div>`;
+  addCloseX(dlg); dlg.showModal();
+}
+async function deleteReceipt() {
+  const r = lbList[lbCur]?.del; if (!r) return;
+  const msg = $("rc-confirm-msg");
+  await checkEditor();
+  if (!canEdit()) { if (msg) msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  try {
+    await storageReq("DELETE", r.path).catch(() => {});       // file đã mất thì vẫn xoá dòng
+    await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    $("rc-confirm")?.close();
+    closeLightbox();
+    await reloadAfterEdit();
+  } catch (e) { if (msg) msg.textContent = "Không xoá được: " + e.message; }
+}
+
 /* ---------- Phòng ---------- */
 function roomPhotos(p) {
   const site = p.photos?.site || [], room = p.photos?.room || [];
@@ -1306,12 +1334,13 @@ function renderRooms() {
 // hoá đơn gom theo nhóm chi phí (Ăn uống, Phòng, Xăng…) — hiện ở tab Ảnh
 let receiptGroups = [];
 function collectReceiptGroups() {
+  // lấy từ dòng chi phí gốc (TRIP.costRows) để mỗi ảnh có id và đường dẫn, dùng cho nút xoá
   const groups = new Map();
-  [...costItems("est"), ...costItems("act")].forEach(i => {
-    if (!i.receipts?.length) return;
-    const g = i.group || "Khác";
+  (TRIP.costRows || []).forEach(c => {
+    if (!c.receipts?.length) return;
+    const g = c.group_name || "Khác";
     if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(...i.receipts.map(src => ({ src, label: i.label })));
+    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: c.label })));
   });
   return [...groups].map(([name, list]) => ({ name, list }));
 }
@@ -1395,16 +1424,23 @@ const resetZoom = (() => {
   }, { passive: false });
   return () => { if (img) { s = 1; x = y = 0; apply(); img = null; } track.classList.remove("zoomed"); pts.clear(); pinch = drag = null; };
 })();
+let lbList = [], lbCur = 0;   // ảnh đang mở trong khung xem (để xoá ảnh đang xem)
 function openLightbox(list, start, title) {
   const lb = $("lightbox");
+  lbList = list; lbCur = start;
   lb.querySelector(".lb-title").textContent = title || "";
+  if (!lb.querySelector(".lb-del")) {
+    lb.querySelector(".lb-close").insertAdjacentHTML("beforebegin", `<button type="button" class="lb-del" hidden>🗑 Xoá ảnh</button>`);
+  }
   const track = lb.querySelector(".lb-track"), thumbs = lb.querySelector(".lb-thumbs"), count = lb.querySelector(".lb-count");
   resetZoom();
   track.innerHTML = list.map(p => `<div class="lb-slide"><img src="${esc(p.src)}" alt="${esc(p.alt || "")}" referrerpolicy="no-referrer" draggable="false"></div>`).join("");
   thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"><img src="${esc(p.thumb || p.src)}" alt="" referrerpolicy="no-referrer"></button>`).join("") : "";
   const sync = () => {
     const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
+    lbCur = i;
     count.textContent = `${i + 1} / ${list.length}`;
+    lb.querySelector(".lb-del").hidden = !(list[i]?.del && canEdit());
     thumbs.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
   };
   track.onscroll = () => requestAnimationFrame(sync);
@@ -1593,7 +1629,10 @@ const CLICKS = [
   [".cost-add", () => openCostDialog()],
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
-  [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label })), +el.dataset.i, `🧾 ${g.name}`); }],
+  [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r })), +el.dataset.i, `🧾 ${g.name}`); }],
+  [".lb-del", () => askReceiptDelete()],
+  [".rc-confirm-no", () => $("rc-confirm").close()],
+  [".rc-confirm-yes", () => deleteReceipt()],
   [".rc-open", el => openLightbox(JSON.parse(el.dataset.src).map(src => ({ src, alt: "Hoá đơn" })), 0, "Hoá đơn")],
   [".rc-del", el => { const r = (editing?.receipts || []).find(x => x.id === el.dataset.id); if (r) rcRemoved.push(r); renderRcThumbs(); }],
   [".rc-undo", el => { const [p] = rcPending.splice(+el.dataset.i, 1); if (p) URL.revokeObjectURL(p.preview); renderRcThumbs(); }],

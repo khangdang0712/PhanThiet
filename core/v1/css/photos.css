@@ -67,6 +67,7 @@
 .lb-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: var(--fs-sm); }
 .lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .lb-count { color: #aaa; font-variant-numeric: tabular-nums; }
+.lb-del { margin-left: auto; padding: 7px 12px; border: 0; border-radius: var(--r-pill); background: var(--bad); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .lb-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: var(--on-accent); font-size: var(--fs-lg); cursor: pointer; }
 .lb-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; }
 .lb-track::-webkit-scrollbar { display: none; }
