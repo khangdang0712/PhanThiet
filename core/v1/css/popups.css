@@ -62,6 +62,22 @@
 .cost-form .slot-geo:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 .geo-msg { margin: 6px 18px 12px; color: var(--text); font-size: var(--fs-sm); line-height: 1.5; }
 .geo-msg:empty { display: none; }
+/* ảnh của khung giờ trong form sửa */
+.cost-form .img-edit { margin: 0 18px; display: grid; gap: 8px; }
+.img-fold > summary { cursor: pointer; padding: 6px 0; color: var(--sea); font-size: var(--fs-sm); font-weight: 700; }
+.img-fold > summary small { color: var(--muted); font-weight: 400; }
+.img-fold[open] > summary { margin-bottom: 8px; }
+.img-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.img-thumb { position: relative; width: 84px; height: 84px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.img-thumb.off img { opacity: .3; }
+.img-thumb.new { border-style: dashed; }
+.img-del { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); line-height: 1; cursor: pointer; }
+.img-add { display: grid; gap: 6px; }
+.img-add input { padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.img-add-btn { justify-self: start; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.img-msg { color: var(--bad); font-size: var(--fs-xs); }
+.img-msg:empty { display: none; }
 .slot-est { margin: 0 18px; }
 .slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
 .slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }

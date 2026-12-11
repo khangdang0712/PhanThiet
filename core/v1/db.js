@@ -25,7 +25,7 @@
     const { days, members, costs, settings, trip } = rows;
     const nameOf = id => (members.find(m => m.id === id) || {}).name;
     const imagesOf = list => (list || []).slice().sort(bySort("position")).map(r => {
-      const im = put({ src: r.src }, "label", r.label);
+      const im = put({ src: r.src, _id: r.id, _pos: r.position }, "label", r.label);   // _id, _pos: để editor xoá / thêm ảnh trên web
       put(im, "credit", r.credit); put(im, "page", r.source_page);
       const place = put(put(put(put(put({}, "name", r.place_name), "addr", r.place_address), "hours", r.place_hours), "note", r.place_note), "price", r.place_price);
       if (Object.keys(place).length) im.place = place;

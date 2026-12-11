@@ -1443,6 +1443,7 @@ function openSlotDialog(di, si) {
   const day = ITINERARY[di], sl = si == null ? {} : day.slots[si];
   slotEditing = { di, si };
   const dlg = itinDialog("slot-dlg");
+  imgRemoved = []; imgAdded = [];
   dlg.innerHTML = `<form method="dialog" class="cost-form">
     <h3>${si == null ? "Thêm" : "Sửa"} khung giờ · ${esc(day.day)}</h3>
     <div class="slot-duo">
@@ -1463,12 +1464,44 @@ function openSlotDialog(di, si) {
     <p class="geo-msg" id="geo-msg"></p>
     <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
     <div class="slot-est">${slotEstimateHtml(di, si)}</div>
+    <div class="img-edit" id="img-edit"></div>
     <p class="ed-msg" id="slot-msg"></p>
     <div class="cost-dlg-btns">${si == null ? "" : `<button type="button" class="slot-del">Xoá</button>`}<span class="grow"></span>
       <button type="button" class="slot-cancel">Huỷ</button><button type="button" class="slot-save" disabled>Lưu</button></div>
   </form>`;
   addCloseX(dlg); dlg.showModal();
+  renderImgEdit();
   refreshSlotForm();
+}
+// ảnh của khung giờ: ảnh hiện có (bấm ✕ để đánh dấu xoá, lưu mới xoá thật) và ảnh mới thêm bằng link
+let imgRemoved = [], imgAdded = [];
+function renderImgEdit() {
+  const box = $("img-edit"); if (!box) return;
+  const { di, si } = slotEditing, sl = si == null ? {} : ITINERARY[di].slots[si];
+  const have = sl.images || [];
+  const wasOpen = box.querySelector("details")?.open;   // giữ trạng thái mở/đóng khi vẽ lại sau khi thêm hoặc xoá
+  box.innerHTML = `<details class="img-fold"${wasOpen ? " open" : ""}><summary>Ảnh <small>(${have.length + imgAdded.length})</small></summary>
+    <div class="img-grid">
+      ${have.map(im => `<div class="img-thumb${imgRemoved.includes(im._id) ? " off" : ""}"><img src="${esc(im.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <button type="button" class="img-del" data-id="${esc(im._id)}" aria-label="${imgRemoved.includes(im._id) ? "Giữ lại ảnh" : "Xoá ảnh"}">${imgRemoved.includes(im._id) ? "↺" : "✕"}</button></div>`).join("")}
+      ${imgAdded.map((a, i) => `<div class="img-thumb new"><img src="${esc(a.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <button type="button" class="img-del" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join("")}
+    </div>
+    <div class="img-add">
+      <input name="imgurl" type="url" placeholder="Dán link ảnh (https://…)" autocomplete="off">
+      <input name="imgcredit" placeholder="Nguồn ảnh, vd Ảnh: Mia.vn" autocomplete="off">
+      <input name="imgpage" placeholder="Trang gốc của ảnh" autocomplete="off">
+      <button type="button" class="img-add-btn">＋ Thêm ảnh</button>
+      <small class="img-msg" id="img-msg"></small>
+    </div></details>`;
+}
+function addImgFromForm() {
+  const box = $("img-edit"), msg = $("img-msg");
+  const url = box.querySelector('[name=imgurl]').value.trim();
+  if (!/^https:\/\//.test(url)) { msg.textContent = "Link ảnh phải bắt đầu bằng https://"; return; }
+  const credit = box.querySelector('[name=imgcredit]').value.trim(), page = box.querySelector('[name=imgpage]').value.trim();
+  imgAdded.push({ src: url, credit: credit || null, page: page || null });
+  renderImgEdit();
 }
 // khoản ước tính gắn với khung giờ này (cùng ngày và giờ trong tab Chi phí)
 const linkedEstimates = (di, sl) => (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1 && r.time_label && sl?.time && r.time_label.padStart(5, "0") === sl.time.trim().padStart(5, "0"));
@@ -1568,12 +1601,22 @@ async function saveSlot() {
   // toạ độ: chỉ đổi khi đã chọn gợi ý hoặc bấm "Tìm toạ độ theo tên"; không thì giữ toạ độ cũ
   if (f.dataset.lat) { body.lat = +f.dataset.lat; body.lng = +f.dataset.lng; }
   try {
+    let slotId;
     if (si == null) {
       const pos = Math.max(0, ...day.slots.map(x => x._pos || 0)) + 1;
-      await sbFetch(`/rest/v1/slots`, { method: "POST", body: JSON.stringify({ ...body, day_id: day._id, position: pos }), headers: { Prefer: "return=minimal" } });
+      slotId = (await sbFetch(`/rest/v1/slots?select=id`, { method: "POST", body: JSON.stringify({ ...body, day_id: day._id, position: pos }), headers: { Prefer: "return=representation" } }))[0].id;
     } else {
-      await sbFetch(`/rest/v1/slots?id=eq.${day.slots[si]._id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+      slotId = day.slots[si]._id;
+      await sbFetch(`/rest/v1/slots?id=eq.${slotId}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
     }
+    // ảnh: xoá những ảnh đã đánh dấu, rồi thêm ảnh mới nối sau ảnh hiện có
+    for (const id of imgRemoved) await sbFetch(`/rest/v1/images?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    if (imgAdded.length) {
+      const have = si == null ? [] : (day.slots[si].images || []);
+      const start = Math.max(-1, ...have.filter(im => !imgRemoved.includes(im._id)).map(im => im._pos ?? 0)) + 1;
+      await sbFetch(`/rest/v1/images`, { method: "POST", body: JSON.stringify(imgAdded.map((a, k) => ({ slot_id: slotId, src: a.src, credit: a.credit, source_page: a.page, position: start + k }))), headers: { Prefer: "return=minimal" } });
+    }
+    imgRemoved = []; imgAdded = [];
     $("slot-dlg").close();
     await reloadAfterEdit();
   } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
@@ -2098,6 +2141,12 @@ const CLICKS = [
   [".sl-down", el => moveSlot(+el.dataset.d, +el.dataset.s, 1)],
   [".day-edit", el => openDayDialog(+el.dataset.d)],
   [".slot-cancel", () => $("slot-dlg").close()],
+  [".img-add-btn", () => addImgFromForm()],
+  [".img-del", el => {
+    if (el.dataset.id) { imgRemoved = imgRemoved.includes(el.dataset.id) ? imgRemoved.filter(x => x !== el.dataset.id) : [...imgRemoved, el.dataset.id]; }
+    else imgAdded.splice(+el.dataset.i, 1);
+    renderImgEdit();
+  }],
   [".today-open", el => { goDay(+el.dataset.d); showTab("lichtrinh", true); }],
   [".slot-cost", el => { const row = TRIP.costRows.find(r => r.id === el.dataset.id); $("slot-dlg").close(); if (row) openCostDialog(row); }],
   [".slot-save", () => saveSlot()],
