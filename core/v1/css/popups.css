@@ -52,6 +52,16 @@
 .place-pick { width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
 .place-pick:hover, .place-pick:focus-visible { background: var(--surface-2); outline: none; }
 .place-none { padding: 8px 10px; color: var(--muted); font-size: var(--fs-sm); }
+/* khối trống trong form (không có ước tính, chưa có thông báo) không chiếm khoảng cách của lưới */
+.cost-form > .slot-est:empty, .cost-form > .ed-msg:empty { display: none; }
+/* ô Tìm trên Google Maps và nút 🔎 cùng một hàng */
+.cost-form .map-row { display: flex; align-items: flex-end; gap: 8px; }
+.cost-form .map-field { flex: 1 1 auto; min-width: 0; }
+.cost-form .slot-geo { flex: 0 0 auto; width: 42px; height: 42px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid color-mix(in srgb, var(--act) 55%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--act) 10%, var(--surface)); color: var(--sea); font-size: 18px; line-height: 1; cursor: pointer; }
+.cost-form .slot-geo:hover { background: color-mix(in srgb, var(--act) 18%, var(--surface)); }
+.cost-form .slot-geo:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+.geo-msg { margin: 6px 18px 12px; color: var(--text); font-size: var(--fs-sm); line-height: 1.5; }
+.geo-msg:empty { display: none; }
 .slot-est { margin: 0 18px; }
 .slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
 .slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }

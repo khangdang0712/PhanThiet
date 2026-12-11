@@ -146,3 +146,10 @@ dialog:modal { position: fixed; inset: 0; margin: auto; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text) 40%, transparent); background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* nút ✕ xoá nhanh trong ô nhập: hiện khi ô có chữ */
+.clr-wrap { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+.clr-wrap > .clr-has { flex: 1 1 auto; width: 100%; min-width: 0; padding-right: 34px !important; }
+.clr-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font: inherit; font-size: var(--fs-xs); line-height: 1; cursor: pointer; }
+.clr-wrap.has > .clr-x { display: flex; }
+.clr-wrap > textarea.clr-has + .clr-x { top: 10px; transform: none; }

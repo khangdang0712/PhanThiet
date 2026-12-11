@@ -1439,8 +1439,6 @@ async function deleteReceipt() {
 const canEditItin = () => canEdit() && !!TRIP.supabase;
 let slotEditing = null;   // {di, si}: si = null khi thêm khung giờ mới
 const itinDialog = id => { let d = $(id); if (!d) { document.body.insertAdjacentHTML("beforeend", `<dialog id="${id}" class="cost-dlg"></dialog>`); d = $(id); } return d; };
-// tách link Google Maps: số sau !3d là vĩ độ, sau !4d là kinh độ
-const gmLatLng = link => { const m = String(link || "").match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/); return m ? [Number(m[1]), Number(m[2])] : null; };
 function openSlotDialog(di, si) {
   const day = ITINERARY[di], sl = si == null ? {} : day.slots[si];
   slotEditing = { di, si };
@@ -1454,17 +1452,17 @@ function openSlotDialog(di, si) {
         <option value="opt"${sl.kind === "opt" ? " selected" : ""}>Tuỳ chọn</option>
         <option value="rest"${sl.kind === "rest" ? " selected" : ""}>Nghỉ ngơi</option></select></span></label>
     </div>
-    <label><span class="lbl">Tiêu đề <span class="req">*</span></span><input name="title" value="${esc(sl.title || "")}"></label>
+    ${pickField("title", "Tiêu đề <span class=\"req\">*</span>", TRIP.slotSuggest || SLOT_TITLE_SUGGEST, sl.title)}
+    <label><span class="lbl">Chi phí phát sinh</span><input name="cost" class="money-input" inputmode="numeric" autocomplete="off" value="${esc(sl.cost ? (/^[\d.\s]+đ?$/.test(sl.cost) ? Number(sl.cost.replace(/\D/g, "")).toLocaleString("vi-VN") : sl.cost) : "")}" placeholder="vd 50.000"></label>
     <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
-    <label><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Gõ tên để xem gợi ý" autocomplete="off"></label>
+    <div class="map-row">
+      <label class="map-field"><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Gõ tên để xem gợi ý" autocomplete="off"></label>
+      <button type="button" class="slot-geo" aria-label="Tìm toạ độ theo tên" title="Tìm toạ độ theo tên">🔎</button>
+    </div>
     <ul class="place-sug" id="place-sug" hidden></ul>
-    <label><span class="lbl">Tên ngắn trên bản đồ</span><input name="label" value="${esc(sl.label || "")}"></label>
-    <label><span class="lbl">Link Google Maps (để lấy toạ độ mới)</span><input name="gmlink" placeholder="để trống nếu giữ toạ độ cũ"></label>
-    <button type="button" class="slot-geo">🔎 Tìm toạ độ theo tên</button>
+    <p class="geo-msg" id="geo-msg"></p>
     <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
-    <label><span class="lbl">Chi phí phát sinh</span><input name="cost" value="${esc(sl.cost || "")}"></label>
     <div class="slot-est">${slotEstimateHtml(di, si)}</div>
-    <p class="ed-msg">Khoản chi gắn với giờ này sửa ở tab Chi phí.</p>
     <p class="ed-msg" id="slot-msg"></p>
     <div class="cost-dlg-btns">${si == null ? "" : `<button type="button" class="slot-del">Xoá</button>`}<span class="grow"></span>
       <button type="button" class="slot-cancel">Huỷ</button><button type="button" class="slot-save" disabled>Lưu</button></div>
@@ -1475,11 +1473,11 @@ function openSlotDialog(di, si) {
 // khoản ước tính gắn với khung giờ này (cùng ngày và giờ trong tab Chi phí)
 const linkedEstimates = (di, sl) => (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1 && r.time_label && sl?.time && r.time_label.padStart(5, "0") === sl.time.trim().padStart(5, "0"));
 function slotEstimateHtml(di, si) {
-  if (si == null) return `<p class="ed-msg">Thêm khoản ước tính ở tab Chi phí, chọn đúng ngày và giờ để gắn vào khung này.</p>`;
+  if (si == null) return "";
   const links = linkedEstimates(di, ITINERARY[di].slots[si]);
-  if (!links.length) return `<p class="ed-msg">Chưa có khoản ước tính cho khung này. Thêm ở tab Chi phí, chọn đúng ngày và giờ để gắn vào.</p>`;
+  if (!links.length) return "";
   const sum = links.reduce((a, r) => a + (Number(r.amount_vnd) || 0), 0);
-  return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}. Sửa số tiền ở tab Chi phí.</p>
+  return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}</p>
     <button type="button" class="slot-cost" data-id="${esc(links[0].id)}">Mở khoản ở tab Chi phí</button>`;
 }
 // tìm địa điểm qua Photon (dựa trên OpenStreetMap, miễn phí, gọi trực tiếp từ trình duyệt). Chỉ lấy địa điểm ở Việt Nam.
@@ -1497,7 +1495,7 @@ async function searchPlaces(q, limit = 6) {
 }
 // tìm toạ độ theo tên (kết quả đầu tiên). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
 async function findCoords() {
-  const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
+  const f = $("slot-dlg").querySelector("form"), msg = $("geo-msg");
   const q = (f.elements.map.value || f.elements.title.value || "").trim();
   if (!q) { msg.textContent = "Nhập tên địa điểm trước (ô Tìm trên Google Maps)."; return; }
   msg.textContent = "Đang tìm toạ độ…";
@@ -1509,7 +1507,7 @@ async function findCoords() {
 }
 // điền địa điểm đã chọn (từ gợi ý hoặc kết quả tìm) vào form
 function pickPlace(hit) {
-  const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
+  const f = $("slot-dlg").querySelector("form"), msg = $("geo-msg");
   f.elements.map.value = hit.label;
   f.dataset.lat = hit.lat; f.dataset.lng = hit.lng;
   f.elements.approx.checked = true;
@@ -1540,6 +1538,10 @@ document.addEventListener("click", async e => {
   const b = e.target.closest?.(".place-pick"); if (!b) return;
   const it = $("place-sug")._items?.[+b.dataset.i]; if (it) pickPlace(it);
 });
+// chi phí phát sinh: số nhập dạng 50.000 thì lưu thành "50.000đ"; chữ tự do giữ nguyên
+const costText = raw => !raw ? null : /^[\d.\s]+$/.test(raw) ? Number(raw.replace(/\D/g, "")).toLocaleString("vi-VN") + "đ" : raw;
+// mẫu tiêu đề khung giờ (gợi ý khi bấm vào ô Tiêu đề, giống Tên khoản bên tab Chi phí). Chuyến có thể ghi riêng: TRIP.slotSuggest
+const SLOT_TITLE_SUGGEST = ["Ăn sáng", "Ăn trưa", "Ăn tối", "Cà phê", "Ăn vặt", "Tắm biển", "Ngắm hoàng hôn", "Di chuyển", "Nhận phòng", "Trả phòng", "Nghỉ ngơi", "Tham quan", "Mua sắm", "Chợ", "Đi chơi buổi tối"];
 // danh sách giờ mỗi 15 phút; giữ nguyên giờ cũ nếu nó không nằm trong danh sách (vd "13:00 chiều")
 function timeOptions(current) {
   const cur = String(current || "").trim();
@@ -1561,11 +1563,10 @@ async function saveSlot() {
   if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   const { di, si } = slotEditing, day = ITINERARY[di];
   const body = { time_label: v("time") || null, title: v("title"), kind: v("kind") === "opt" ? "optional" : (v("kind") || null),
-    note: v("note") || null, map_query: v("map") || null, map_label: v("label") || null, cost_text: v("cost") || null,
+    note: v("note") || null, map_query: v("map") || null, cost_text: costText(v("cost")),
     is_approximate: f.elements.approx.checked };
-  // toạ độ: link Google Maps dán vào trước, không thì lấy kết quả "Tìm toạ độ theo tên"
-  const ll = gmLatLng(v("gmlink")) || (f.dataset.lat ? [+f.dataset.lat, +f.dataset.lng] : null);
-  if (ll) { body.lat = ll[0]; body.lng = ll[1]; }
+  // toạ độ: chỉ đổi khi đã chọn gợi ý hoặc bấm "Tìm toạ độ theo tên"; không thì giữ toạ độ cũ
+  if (f.dataset.lat) { body.lat = +f.dataset.lat; body.lng = +f.dataset.lng; }
   try {
     if (si == null) {
       const pos = Math.max(0, ...day.slots.map(x => x._pos || 0)) + 1;
@@ -2144,7 +2145,36 @@ window.addEventListener("hashchange", () => { const tab = tabFromHash(location.h
 
 
 
+/* ---------- Nút ✕ xoá nhanh ở ô nhập (mọi ô chữ và số, kể cả trong popup) ---------- */
+const CLR_SEL = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=password]):not([type=range]):not([type=color]):not([type=date]):not([type=time]), textarea';
+// bọc từng ô bằng một khung có nút ✕; chạy lại mỗi khi trang vẽ thêm ô mới (ô đã bọc thì bỏ qua)
+function wrapClearable(root = document) {
+  root.querySelectorAll(CLR_SEL).forEach(el => {
+    if (el.closest(".clr-wrap")) return;
+    const w = document.createElement("span");
+    w.className = "clr-wrap";
+    el.parentNode.insertBefore(w, el);
+    w.appendChild(el);
+    w.insertAdjacentHTML("beforeend", `<button type="button" class="clr-x" aria-label="Xoá nội dung" tabindex="-1">✕</button>`);
+    el.classList.add("clr-has");
+    w.classList.toggle("has", !!el.value);
+  });
+}
+new MutationObserver(() => wrapClearable()).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("input", e => {
+  const w = e.target.closest?.(".clr-wrap"); if (w) w.classList.toggle("has", !!e.target.value);
+}, true);
+document.addEventListener("click", e => {
+  const b = e.target.closest?.(".clr-x"); if (!b) return;
+  const el = b.parentElement.querySelector("input, textarea");
+  el.value = "";
+  b.parentElement.classList.remove("has");
+  el.dispatchEvent(new Event("input", { bubbles: true }));   // để các ô phụ thuộc (gợi ý, bộ tính) cập nhật theo
+  el.focus();
+});
+
 /* ---------- Khởi động ---------- */
+wrapClearable();
 renderHeader();
 renderFooter();
 renderRooms();

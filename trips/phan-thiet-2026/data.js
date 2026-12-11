@@ -470,7 +470,7 @@ const PLACES = [
 ];
 
 /** @type {string} */
-const ITINERARY_INTRO = "Ở Hiệp Hòa Resort (80 Nguyễn Đình Chiểu, Mũi Né). Đi ô tô từ TP.HCM. Lịch thoáng, xen kẽ đi chơi và nghỉ ngơi";
+const ITINERARY_INTRO = "";
 
 /** @type {Day[]} */
 const ITINERARY = [
