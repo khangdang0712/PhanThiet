@@ -45,6 +45,7 @@
 #cost-dlg-msg.err { color: var(--bad); font-weight: 600; font-size: var(--fs-sm); }
 .cost-dlg-save:disabled { opacity: .45; cursor: not-allowed; }
 .cost-cfm { display: grid; gap: 12px; }
+.cost-form .slot-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .slot-est { margin: 0 18px; }
 .slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
 .slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }

@@ -1447,16 +1447,19 @@ function openSlotDialog(di, si) {
   const dlg = itinDialog("slot-dlg");
   dlg.innerHTML = `<form method="dialog" class="cost-form">
     <h3>${si == null ? "Thêm" : "Sửa"} khung giờ · ${esc(day.day)}</h3>
-    <label><span class="lbl">Giờ</span><input name="time" value="${esc(sl.time || "")}" placeholder="vd 08:30"></label>
+    <div class="slot-duo">
+      <label><span class="lbl">Giờ</span><span class="sel"><select name="time">${timeOptions(sl.time)}</select></span></label>
+      <label><span class="lbl">Loại</span><span class="sel"><select name="kind">
+        <option value="">Bình thường</option>
+        <option value="opt"${sl.kind === "opt" ? " selected" : ""}>Tuỳ chọn</option>
+        <option value="rest"${sl.kind === "rest" ? " selected" : ""}>Nghỉ ngơi</option></select></span></label>
+    </div>
     <label><span class="lbl">Tiêu đề <span class="req">*</span></span><input name="title" value="${esc(sl.title || "")}"></label>
-    <label><span class="lbl">Loại</span><span class="sel"><select name="kind">
-      <option value="">Bình thường</option>
-      <option value="opt"${sl.kind === "opt" ? " selected" : ""}>Tuỳ chọn</option>
-      <option value="rest"${sl.kind === "rest" ? " selected" : ""}>Nghỉ ngơi</option></select></span></label>
     <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
     <label><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Tên + địa chỉ"></label>
     <label><span class="lbl">Tên ngắn trên bản đồ</span><input name="label" value="${esc(sl.label || "")}"></label>
     <label><span class="lbl">Link Google Maps (để lấy toạ độ mới)</span><input name="gmlink" placeholder="để trống nếu giữ toạ độ cũ"></label>
+    <button type="button" class="slot-geo">🔎 Tìm toạ độ theo tên</button>
     <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
     <label><span class="lbl">Chi phí phát sinh</span><input name="cost" value="${esc(sl.cost || "")}"></label>
     <div class="slot-est">${slotEstimateHtml(di, si)}</div>
@@ -1478,6 +1481,30 @@ function slotEstimateHtml(di, si) {
   return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}. Sửa số tiền ở tab Chi phí.</p>
     <button type="button" class="slot-cost" data-id="${esc(links[0].id)}">Mở khoản ở tab Chi phí</button>`;
 }
+// tìm toạ độ theo tên bằng OpenStreetMap (miễn phí). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
+async function findCoords() {
+  const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
+  const q = (f.elements.map.value || f.elements.title.value || "").trim();
+  if (!q) { msg.textContent = "Nhập tên địa điểm trước (ô Tìm trên Google Maps)."; return; }
+  msg.textContent = "Đang tìm toạ độ…";
+  try {
+    const area = TRIP.mapsArea ? ` ${TRIP.mapsArea}` : "";
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&accept-language=vi&q=${encodeURIComponent(q + area)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const hit = (await res.json())[0];
+    if (!hit) { msg.textContent = "Không tìm thấy. Thử tên khác hoặc dán link Google Maps."; return; }
+    f.dataset.lat = hit.lat; f.dataset.lng = hit.lon;
+    f.elements.approx.checked = true;
+    msg.innerHTML = `Tìm thấy: ${esc(hit.display_name)}. ${extLink(`https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`, "Kiểm tra trên bản đồ")}`;
+  } catch (e) { msg.textContent = "Không tìm được toạ độ: " + e.message; }
+}
+// danh sách giờ mỗi 15 phút; giữ nguyên giờ cũ nếu nó không nằm trong danh sách (vd "13:00 chiều")
+function timeOptions(current) {
+  const cur = String(current || "").trim();
+  const list = ["", ...Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`)];
+  if (cur && !list.includes(cur)) list.splice(1, 0, cur);
+  return list.map(t => `<option value="${esc(t)}"${t === cur ? " selected" : ""}>${t || "— chưa có giờ —"}</option>`).join("");
+}
 // tiêu đề bắt buộc: thiếu thì nút Lưu khoá và báo đỏ
 function refreshSlotForm() {
   const dlg = $("slot-dlg"), f = dlg?.querySelector("form"); if (!f) return;
@@ -1494,7 +1521,8 @@ async function saveSlot() {
   const body = { time_label: v("time") || null, title: v("title"), kind: v("kind") === "opt" ? "optional" : (v("kind") || null),
     note: v("note") || null, map_query: v("map") || null, map_label: v("label") || null, cost_text: v("cost") || null,
     is_approximate: f.elements.approx.checked };
-  const ll = gmLatLng(v("gmlink"));
+  // toạ độ: link Google Maps dán vào trước, không thì lấy kết quả "Tìm toạ độ theo tên"
+  const ll = gmLatLng(v("gmlink")) || (f.dataset.lat ? [+f.dataset.lat, +f.dataset.lng] : null);
   if (ll) { body.lat = ll[0]; body.lng = ll[1]; }
   try {
     if (si == null) {
@@ -2027,6 +2055,7 @@ const CLICKS = [
   [".today-open", el => { goDay(+el.dataset.d); showTab("lichtrinh", true); }],
   [".slot-cost", el => { const row = TRIP.costRows.find(r => r.id === el.dataset.id); $("slot-dlg").close(); if (row) openCostDialog(row); }],
   [".slot-save", () => saveSlot()],
+  [".slot-geo", () => findCoords()],
   [".slot-del", () => deleteSlot()],
   [".day-cancel", () => $("day-dlg").close()],
   [".day-save", () => saveDay()],
