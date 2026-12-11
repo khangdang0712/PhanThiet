@@ -1456,7 +1456,8 @@ function openSlotDialog(di, si) {
     </div>
     <label><span class="lbl">Tiêu đề <span class="req">*</span></span><input name="title" value="${esc(sl.title || "")}"></label>
     <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
-    <label><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Tên + địa chỉ"></label>
+    <label><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Gõ tên để xem gợi ý" autocomplete="off"></label>
+    <ul class="place-sug" id="place-sug" hidden></ul>
     <label><span class="lbl">Tên ngắn trên bản đồ</span><input name="label" value="${esc(sl.label || "")}"></label>
     <label><span class="lbl">Link Google Maps (để lấy toạ độ mới)</span><input name="gmlink" placeholder="để trống nếu giữ toạ độ cũ"></label>
     <button type="button" class="slot-geo">🔎 Tìm toạ độ theo tên</button>
@@ -1481,23 +1482,58 @@ function slotEstimateHtml(di, si) {
   return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}. Sửa số tiền ở tab Chi phí.</p>
     <button type="button" class="slot-cost" data-id="${esc(links[0].id)}">Mở khoản ở tab Chi phí</button>`;
 }
-// tìm toạ độ theo tên bằng OpenStreetMap (miễn phí). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
+// hàm trung gian place-search (Supabase Edge Function): gợi ý địa điểm và tìm toạ độ, không lộ khoá trên trang
+const placeFn = params => fetch(`${TRIP.supabase.url}/functions/v1/place-search?${new URLSearchParams(params)}`, {
+  headers: { apikey: TRIP.supabase.anonKey, Authorization: "Bearer " + (session?.access_token || TRIP.supabase.anonKey) },
+}).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`); return d; });
+// tìm toạ độ theo tên (kết quả đầu tiên). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
 async function findCoords() {
   const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
   const q = (f.elements.map.value || f.elements.title.value || "").trim();
   if (!q) { msg.textContent = "Nhập tên địa điểm trước (ô Tìm trên Google Maps)."; return; }
   msg.textContent = "Đang tìm toạ độ…";
   try {
-    const area = TRIP.mapsArea ? ` ${TRIP.mapsArea}` : "";
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&accept-language=vi&q=${encodeURIComponent(q + area)}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const hit = (await res.json())[0];
-    if (!hit) { msg.textContent = "Không tìm thấy. Thử tên khác hoặc dán link Google Maps."; return; }
-    f.dataset.lat = hit.lat; f.dataset.lng = hit.lon;
-    f.elements.approx.checked = true;
-    msg.innerHTML = `Tìm thấy: ${esc(hit.display_name)}. ${extLink(`https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lon}#map=17/${hit.lat}/${hit.lon}`, "Kiểm tra trên bản đồ")}`;
+    const hit = (await placeFn({ q, mode: "geocode" })).items?.[0];
+    if (!hit?.lat) { msg.textContent = "Không tìm thấy. Chọn một gợi ý hoặc dán link Google Maps."; return; }
+    pickPlace(hit);
   } catch (e) { msg.textContent = "Không tìm được toạ độ: " + e.message; }
 }
+// điền địa điểm đã chọn (từ gợi ý hoặc kết quả tìm) vào form
+function pickPlace(hit) {
+  const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
+  f.elements.map.value = hit.label;
+  f.dataset.lat = hit.lat; f.dataset.lng = hit.lng;
+  f.elements.approx.checked = true;
+  $("place-sug").hidden = true;
+  msg.innerHTML = `Đã chọn toạ độ: ${esc(hit.label)}. ${extLink(`https://www.openstreetmap.org/?mlat=${hit.lat}&mlon=${hit.lng}#map=17/${hit.lat}/${hit.lng}`, "Kiểm tra trên bản đồ")}`;
+}
+// gợi ý khi gõ: chờ 350 ms sau lần gõ cuối; bỏ kết quả cũ nếu đã gõ tiếp
+let sugTimer = null, sugSeq = 0;
+function suggestPlaces(q) {
+  clearTimeout(sugTimer);
+  const list = $("place-sug");
+  if (!list) return;
+  if (q.trim().length < 2) { list.hidden = true; list.innerHTML = ""; return; }
+  sugTimer = setTimeout(async () => {
+    const seq = ++sugSeq;
+    try {
+      const items = (await placeFn({ q: q.trim() })).items || [];
+      if (seq !== sugSeq) return;
+      list.innerHTML = items.length
+        ? items.map((it, i) => `<li><button type="button" class="place-pick" data-i="${i}">${esc(it.label)}</button></li>`).join("")
+        : `<li class="place-none">Không có gợi ý</li>`;
+      list._items = items;
+      list.hidden = false;
+    } catch (e) { list.innerHTML = `<li class="place-none">Không lấy được gợi ý</li>`; list.hidden = false; }
+  }, 350);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.(".place-pick"); if (!b) return;
+  const it = $("place-sug")._items?.[+b.dataset.i]; if (!it) return;
+  if (it.lat != null) { pickPlace(it); return; }
+  try { const d = await placeFn({ id: it.id, mode: "detail" }); if (d.item) pickPlace({ ...d.item, label: it.label }); else $("slot-msg").textContent = "Không lấy được toạ độ của địa điểm này."; }
+  catch (err) { $("slot-msg").textContent = "Không lấy được toạ độ: " + err.message; }
+});
 // danh sách giờ mỗi 15 phút; giữ nguyên giờ cũ nếu nó không nằm trong danh sách (vd "13:00 chiều")
 function timeOptions(current) {
   const cur = String(current || "").trim();
@@ -1719,7 +1755,10 @@ function renderRoomCalcOut() {
 }
 document.addEventListener("input", e => {
   const el = e.target;
-  if (el.closest && el.closest("#slot-dlg")) { refreshSlotForm(); return; }
+  if (el.closest && el.closest("#slot-dlg")) {
+    if (el.name === "map") { delete el.form.dataset.lat; delete el.form.dataset.lng; suggestPlaces(el.value); }   // gõ lại thì bỏ toạ độ cũ
+    refreshSlotForm(); return;
+  }
   if (!el.closest || !el.closest("#roomcalc")) return;
   const st = rcLoad();
   if (el.id === "rc-people") st.people = Number(el.value) || 1;

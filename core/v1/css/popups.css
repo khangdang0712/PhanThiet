@@ -46,6 +46,12 @@
 .cost-dlg-save:disabled { opacity: .45; cursor: not-allowed; }
 .cost-cfm { display: grid; gap: 12px; }
 .cost-form .slot-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.place-sug { list-style: none; margin: -6px 18px 12px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow); max-height: 220px; overflow-y: auto; }
+.place-sug[hidden] { display: none; }
+.place-sug li + li { border-top: 1px solid var(--line); }
+.place-pick { width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.place-pick:hover, .place-pick:focus-visible { background: var(--surface-2); outline: none; }
+.place-none { padding: 8px 10px; color: var(--muted); font-size: var(--fs-sm); }
 .slot-est { margin: 0 18px; }
 .slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
 .slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
