@@ -1482,10 +1482,17 @@ function slotEstimateHtml(di, si) {
   return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}. Sửa số tiền ở tab Chi phí.</p>
     <button type="button" class="slot-cost" data-id="${esc(links[0].id)}">Mở khoản ở tab Chi phí</button>`;
 }
-// hàm trung gian place-search (Supabase Edge Function): gợi ý địa điểm và tìm toạ độ, không lộ khoá trên trang
-const placeFn = params => fetch(`${TRIP.supabase.url}/functions/v1/place-search?${new URLSearchParams(params)}`, {
-  headers: { apikey: TRIP.supabase.anonKey, Authorization: "Bearer " + (session?.access_token || TRIP.supabase.anonKey) },
-}).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`); return d; });
+// tìm địa điểm qua Photon (dựa trên OpenStreetMap, miễn phí, gọi trực tiếp từ trình duyệt). Chỉ lấy địa điểm ở Việt Nam.
+const photonLabel = p => [...new Set([p.name, p.street, p.district || p.county, p.city, p.state].filter(Boolean))].join(", ");
+async function searchPlaces(q, limit = 6) {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${Math.min(limit * 3, 15)}&lang=default&lat=10.93&lon=108.1`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).features
+    .filter(f => f.properties?.countrycode === "VN")
+    .slice(0, limit)
+    .map(f => ({ label: photonLabel(f.properties), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+}
 // tìm toạ độ theo tên (kết quả đầu tiên). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
 async function findCoords() {
   const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
@@ -1493,7 +1500,7 @@ async function findCoords() {
   if (!q) { msg.textContent = "Nhập tên địa điểm trước (ô Tìm trên Google Maps)."; return; }
   msg.textContent = "Đang tìm toạ độ…";
   try {
-    const hit = (await placeFn({ q, mode: "geocode" })).items?.[0];
+    const hit = (await searchPlaces(q, 1))[0];
     if (!hit?.lat) { msg.textContent = "Không tìm thấy. Chọn một gợi ý hoặc dán link Google Maps."; return; }
     pickPlace(hit);
   } catch (e) { msg.textContent = "Không tìm được toạ độ: " + e.message; }
@@ -1517,7 +1524,7 @@ function suggestPlaces(q) {
   sugTimer = setTimeout(async () => {
     const seq = ++sugSeq;
     try {
-      const items = (await placeFn({ q: q.trim() })).items || [];
+      const items = await searchPlaces(q.trim());
       if (seq !== sugSeq) return;
       list.innerHTML = items.length
         ? items.map((it, i) => `<li><button type="button" class="place-pick" data-i="${i}">${esc(it.label)}</button></li>`).join("")
@@ -1529,10 +1536,7 @@ function suggestPlaces(q) {
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest?.(".place-pick"); if (!b) return;
-  const it = $("place-sug")._items?.[+b.dataset.i]; if (!it) return;
-  if (it.lat != null) { pickPlace(it); return; }
-  try { const d = await placeFn({ id: it.id, mode: "detail" }); if (d.item) pickPlace({ ...d.item, label: it.label }); else $("slot-msg").textContent = "Không lấy được toạ độ của địa điểm này."; }
-  catch (err) { $("slot-msg").textContent = "Không lấy được toạ độ: " + err.message; }
+  const it = $("place-sug")._items?.[+b.dataset.i]; if (it) pickPlace(it);
 });
 // danh sách giờ mỗi 15 phút; giữ nguyên giờ cũ nếu nó không nằm trong danh sách (vd "13:00 chiều")
 function timeOptions(current) {
