@@ -1388,14 +1388,53 @@ function openLightbox(list, start, title) {
 // xem ngang: xoay bảng 90° trong lớp phủ toàn màn hình (trình duyệt không cho web tự xoay máy)
 function openRotated(table) {
   let v = $("rot-view");
-  if (!v) { document.body.insertAdjacentHTML("beforeend", `<div id="rot-view" class="rot-view" hidden></div>`); v = $("rot-view"); }
+  if (!v) {
+    document.body.insertAdjacentHTML("beforeend", `<div id="rot-view" class="rot-view" hidden></div>`);
+    v = $("rot-view");
+    addEventListener("resize", () => v.pin && !v.hidden && v.pin());
+  }
   v.innerHTML = `<button type="button" class="rot-close" aria-label="Đóng">✕</button>
     <button type="button" class="rot-flip" aria-label="Xoay chiều còn lại">↻ Xoay</button>
     <div class="rot-inner">${table.outerHTML}</div>`;
   v.hidden = false;
   // luôn bắt đầu từ đầu bảng (cột tên, tiêu đề) mỗi lần mở
   const inner = v.querySelector(".rot-inner");
-  requestAnimationFrame(() => { inner.scrollLeft = 0; inner.scrollTop = 0; });
+  requestAnimationFrame(() => { inner.scrollLeft = 0; inner.scrollTop = 0; v.pin = pinRotated(inner); });
+}
+// xem ngang: ghim dòng tiêu đề, dòng Tổng, cột đầu và cột cuối bằng cách dịch ô theo vị trí cuộn.
+// Không dùng position: sticky vì Safari iPhone tính sai vị trí ghim trong khung đã xoay. Trả về hàm đo lại (khi đổi cỡ màn hình).
+function pinRotated(inner) {
+  const t = inner.querySelector("table");
+  if (!t) return null;
+  const pins = [];
+  t.querySelectorAll("th, td").forEach(c => {
+    const tr = c.parentElement;
+    const p = { c, top: tr.parentElement.tagName === "THEAD", bottom: tr.classList.contains("sum"),
+      left: c === tr.firstElementChild, right: c === tr.lastElementChild };
+    if (!(p.top || p.bottom || p.left || p.right)) return;
+    c.classList.add("pin");
+    if ((p.top || p.bottom) && (p.left || p.right)) c.classList.add("pin-corner");
+    pins.push(p);
+  });
+  const update = () => {
+    const sl = inner.scrollLeft, st = inner.scrollTop, w = inner.clientWidth, h = inner.clientHeight;
+    for (const p of pins) {
+      const dx = p.left ? Math.max(0, sl - p.x) : p.right ? Math.min(0, sl + w - p.x - p.w) : 0;
+      const dy = p.top ? Math.max(0, st - p.y) : p.bottom ? Math.min(0, st + h - p.y - p.h) : 0;
+      p.c.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
+    }
+  };
+  const measure = () => {
+    for (const p of pins) {
+      let x = 0, y = 0;   // vị trí ô trong vùng cuộn (offset không bị ảnh hưởng bởi transform)
+      for (let e = p.c; e && e !== inner; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+      Object.assign(p, { x, y, w: p.c.offsetWidth, h: p.c.offsetHeight });
+    }
+    update();
+  };
+  inner.addEventListener("scroll", update, { passive: true });
+  measure();
+  return measure;
 }
 function closeLightbox() {
   resetZoom();

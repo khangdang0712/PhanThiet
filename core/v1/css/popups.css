@@ -5,14 +5,9 @@
 .rot-view { position: fixed; inset: 0; z-index: 200; background: var(--bg); overflow: hidden; isolation: isolate; }
 .rot-view[hidden] { display: none; }
 .rot-inner { position: absolute; top: 0; left: 0; width: calc(100vh - 56px); height: 100vw; box-sizing: border-box; padding: 0;
-  transform-origin: 0 0; transform: translate(0, 100vh) rotate(-90deg); overflow: auto; }
+  transform-origin: 0 0; transform: translate(0, calc(100vh - 56px)) rotate(-90deg); overflow: auto; }
+/* vùng cuộn dài 100vh - 56px: cả hai chiều xoay đều chừa dải 56px ở đáy màn hình cho nút ✕ và Xoay */
 .rot-inner .split-table { min-width: 100%; }
-/* xem ngang: tiêu đề (đang nằm bên phải) và dòng Tổng (nằm bên trái) luôn hiện khi cuộn */
-.rot-inner thead th { position: sticky; top: 0; z-index: 3; background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
-/* ô tiêu đề cột đầu (Thành viên) và cột cuối (Cần phải đóng) ghim theo cả hai chiều: góc giao nhau luôn hiện */
-.rot-inner thead th:first-child { position: sticky; top: 0; left: 0; z-index: 4; background: color-mix(in srgb, var(--act) 14%, var(--surface)); color: var(--text); }
-.rot-inner thead th:last-child { position: sticky; top: 0; right: 0; z-index: 4; background: color-mix(in srgb, var(--act) 14%, var(--surface)); color: var(--text); }
-.rot-inner tr.sum td { position: sticky; bottom: 0; z-index: 3; background: var(--sea-soft); }
 .rot-close { position: fixed; top: 8px; left: 8px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: var(--fs-base); cursor: pointer; }
 .cost-confirm-yes { background: var(--warn) !important; color: var(--surface) !important; border-color: var(--warn) !important; }
 .cost-add, .cost-dlg-btns button { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 7px 14px; border-radius: var(--r-sm); cursor: pointer; }
@@ -53,11 +48,10 @@
 
 /* xem ngang: 2 chiều xoay (mặc định ngược kim đồng hồ; .cw = thuận kim đồng hồ) */
 .rot-view.cw .rot-inner { transform: translate(100vw, 0) rotate(90deg); }
-.rot-view.cw .rot-inner { padding: 0; }   /* chiều thuận: đáy màn hình ứng với cuối bảng, chừa chỗ cho nút ✕ và Xoay */
 .rot-flip { position: fixed; top: 8px; left: 52px; z-index: 2; height: 36px; padding: 0 14px; border: 2px solid var(--act); border-radius: var(--r-pill); background: var(--surface); color: var(--act); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 
-/* xem ngang: nút ✕ và Xoay nằm dưới góc phải, vùng đó đã được chừa trống trong .rot-inner */
-.rot-close, .rot-flip { top: auto; left: auto; bottom: 10px; z-index: 20; }   /* cao hơn các ô ghim của bảng (z-index 4) */
+/* xem ngang: nút ✕ và Xoay nằm trong dải trống 56px ở đáy màn hình (xem .rot-inner) */
+.rot-close, .rot-flip { top: auto; left: auto; bottom: 10px; z-index: 20; }   /* cao hơn các ô ghim của bảng (z-index 6) */
 .rot-close { right: 10px; }
 .rot-flip { right: 60px; }
 
@@ -66,12 +60,13 @@
 .acct-mode-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 7px 14px; border-radius: var(--r-pill); cursor: pointer; }
 .acct-mode-btn.on { background: var(--act); color: var(--on-accent); }
 
-/* ưu tiên cao hơn quy tắc chung của bảng thành viên: ô góc tiêu đề và Tổng luôn nằm trên ô nội dung khi cuộn */
-.rot-view .rot-inner .split-table.members thead th { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
-.rot-view .rot-inner .split-table.members thead th:first-child { left: 0; z-index: 6; }
-.rot-view .rot-inner .split-table.members thead th:last-child { right: 0; z-index: 6; }
-.rot-view .rot-inner .split-table.members tr.sum td { position: sticky; bottom: 0; z-index: 5; background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
-.rot-view .rot-inner .split-table.members tr.sum td:first-child, .rot-view .rot-inner .split-table.members tr.sum td:last-child { z-index: 6; }
+/* xem ngang: không dùng position: sticky — Safari iPhone tính sai vị trí ghim trong khung đã xoay
+   (cột Cần phải đóng bị kẹt giữa bảng). app.js pinRotated() dịch các ô ghim (lớp .pin) theo vị trí cuộn. */
+.rot-view .rot-inner .split-table tr > :is(th, td) { position: relative; top: auto; right: auto; bottom: auto; left: auto; }
+.rot-view .rot-inner .split-table thead th { background: color-mix(in srgb, var(--act) 14%, var(--surface)); color: var(--text); }
+.rot-view .rot-inner .split-table tr.sum td { background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
+.rot-view .rot-inner .split-table .pin { z-index: 5; }
+.rot-view .rot-inner .split-table .pin-corner { z-index: 6; }   /* ô góc ghim theo cả hai chiều, nằm trên cùng */
 
 /* hộp Thêm/Sửa khoản: tiêu đề và nút Lưu/Huỷ luôn hiện khi cuộn nội dung ở giữa */
 dialog.cost-dlg:has(> form.cost-form) { display: flex; flex-direction: column; max-height: 88vh; padding: 0; overflow: hidden; }
@@ -80,5 +75,5 @@ form.cost-form > h3 { position: sticky; top: 0; z-index: 2; margin: 0; padding: 
 form.cost-form > :not(h3):not(.cost-dlg-btns) { margin-left: 18px; margin-right: 18px; }
 form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); }
 
-/* xem ngang: vùng cuộn đã được thu 56px (xem .rot-inner) để chừa chỗ cho nút; bảng chỉ cần lề đều */
-.rot-inner > .split-table.members { margin: 14px 14px 14px 64px; }   /* lề trái 64px: đáy màn hình (CCW) chừa cho nút ✕ và Xoay */
+/* xem ngang: vùng cuộn đã chừa dải 56px cho nút (xem .rot-inner); bảng chỉ cần lề đều */
+.rot-inner > .split-table.members { margin: 14px; }
