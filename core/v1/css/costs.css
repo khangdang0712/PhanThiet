@@ -483,6 +483,11 @@ table.cost small {
   color: var(--muted);
 }
 
+/* công thức cần đóng: dòng ghi chú trên bảng và phần dưới mỗi thẻ (căn lề theo .sc-body) */
+.settle-formula { margin: 0 0 10px; color: var(--text); font-size: var(--fs-sm); line-height: 1.6; }
+.settle-card > .sc-formula { margin: 0; padding: 10px 14px 12px; border-top: 1px dashed var(--line); color: var(--text); font-size: var(--fs-sm); line-height: 1.6; }
+.settle-formula b, .sc-formula b { color: var(--sea); font-weight: 700; }
+
 .sc-body {
   margin: 0;
   padding: 8px 14px 12px;

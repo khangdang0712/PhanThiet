@@ -595,6 +595,27 @@ function openSpent(m) {
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
+// công thức cần đóng / hoàn lại, dùng chung cho dòng ghi chú trên bảng và phần dưới mỗi thẻ
+const numVn = v => Math.round(v).toLocaleString("vi-VN");
+// r.m là tên thành viên; holderM là tên người giữ tiền (hoặc null). Số âm = hoàn lại (đổi công thức cho dễ hiểu).
+function formulaParts(r, holderM) {
+  const isHolder = r.m === holderM;
+  if (r.left < -0.5) {   // hoàn lại: Đã cọc + Ứng trước − Tổng/người (− Giữ tiền nhóm)
+    return { formula: `Hoàn lại = Đã cọc + Ứng trước − Tổng/người${isHolder ? " − Giữ tiền nhóm" : ""}`,
+      steps: `${numVn(r.dep)} + ${numVn(r.spent)} − ${numVn(r.due)}${isHolder ? " − " + numVn(r.held) : ""} = <b>${numVn(-r.left)}</b>` };
+  }
+  return { formula: `Cần đóng = Tổng/người − Đã cọc − Ứng trước${isHolder ? " + Giữ tiền nhóm" : ""}`,
+    steps: `${numVn(r.due)} − ${numVn(r.dep)} − ${numVn(r.spent)}${isHolder ? " + " + numVn(r.held) : ""} = <b>${numVn(r.left)}</b>` };
+}
+function formulaLine(r, holderM) {
+  const { formula, steps } = formulaParts(r, holderM);
+  return `<p class="sc-formula">${formula}<br>${steps}</p>`;
+}
+function formulaNote(rows, holderM) {
+  const sample = rows.find(r => r.m !== holderM && r.left > 0.5) || rows[0];
+  const { formula, steps } = formulaParts(sample, holderM);
+  return `<p class="settle-formula">${formula}.<br>Ví dụ ${esc(sample.m)}: ${steps}</p>`;
+}
 function memberTables(items, members) {
   const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
   const key = s => s.trim().toLowerCase();
@@ -702,6 +723,7 @@ function memberTables(items, members) {
       <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
       <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div>
       <button type="button" class="rot-open">↻ Xem ngang</button></div>
+    ${settle ? formulaNote(rows, holderM) : ""}
     <div class="table-wrap desk">${people}</div>
     <div class="settle-cards">${shown.map(r => {
       const v = r.left, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
@@ -715,7 +737,7 @@ function memberTables(items, members) {
           <div><dt>Đã cọc</dt><dd>${num(r.dep)}</dd></div>
           <div><dt>Ứng trước</dt><dd>${num(r.spent)}</dd></div>
           ${spent.map(i => `<div class="sub"><dt>${esc(shortLabel(i))}</dt><dd>${num(i.amount)}</dd></div>`).join("")}
-        </dl></details>`;
+        </dl>${settle ? formulaLine(r, holderM) : ""}</details>`;
     }).join("")}</div>
     </div>
     ${check}${warn}`, moves };
