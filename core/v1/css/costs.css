@@ -495,6 +495,11 @@ table.cost small {
 .formula-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .formula-parts li { display: flex; justify-content: space-between; gap: 12px; color: var(--text); font-size: var(--fs-base); }
 .formula-parts b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.settle-box ul.settle-how { margin: 0 0 18px; padding: 0 0 0 20px; text-align: left; color: var(--text); font-size: var(--fs-base); line-height: 1.6; }   /* danh sách ngắn giải thích cách tính */
+.settle-box ul.settle-how li + li { margin-top: 6px; }
+.settle-how b { color: var(--sea); font-weight: 800; }
+.formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+.sc-formula small { display: block; margin-top: 4px; color: var(--muted); font-size: var(--fs-sm); }
 
 .sc-body {
   margin: 0;

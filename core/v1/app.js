@@ -600,17 +600,23 @@ function openSpent(m) {
 const numVn = v => Math.round(v).toLocaleString("vi-VN");
 // r.m là tên thành viên; holderM là tên người giữ tiền (hoặc null). Số âm = hoàn lại (đổi công thức cho dễ hiểu).
 function formulaParts(r, holderM) {
-  const isHolder = r.m === holderM;
-  if (r.left < -0.5) {   // hoàn lại: Đã cọc + Ứng trước − Tổng/người (− Giữ tiền nhóm)
-    return { formula: `Hoàn lại = Đã cọc + Ứng trước − Tổng/người${isHolder ? " − Giữ tiền nhóm" : ""}`,
-      steps: `${numVn(r.dep)} + ${numVn(r.spent)} − ${numVn(r.due)}${isHolder ? " − " + numVn(r.held) : ""} = <b>${numVn(-r.left)}</b>` };
+  if (r.left < -0.5) {   // hoàn lại: Ứng trước − Tổng/người
+    return { formula: "Hoàn lại = Ứng trước − Tổng/người",
+      steps: `${numVn(r.spent)} − ${numVn(r.due)} = <b>${numVn(-r.left)}</b>` };
   }
-  return { formula: `Cần đóng = Tổng/người − Đã cọc − Ứng trước${isHolder ? " + Giữ tiền nhóm" : ""}`,
-    steps: `${numVn(r.due)} − ${numVn(r.dep)} − ${numVn(r.spent)}${isHolder ? " + " + numVn(r.held) : ""} = <b>${numVn(r.left)}</b>` };
+  return { formula: "Cần đóng = Tổng/người − Ứng trước",
+    steps: `${numVn(r.due)} − ${numVn(r.spent)} = <b>${numVn(r.left)}</b>` };
+}
+// dòng nhắc về tiền cọc: người đã cọc được trả lại khi quyết toán; người giữ tiền thì giữ tiền cọc của cả nhóm
+function depNote(r, holderM) {
+  if (!r.dep) return "";
+  if (r.m === holderM) return `Người giữ tiền: tiền cọc của chính bạn ${numVn(r.dep)} vẫn là của bạn.`;
+  return `Đã cọc ${numVn(r.dep)} sẽ được ${esc(holderM)} trả lại khi quyết toán.`;
 }
 function formulaLine(r, holderM) {
   const { formula, steps } = formulaParts(r, holderM);
-  return `<p class="sc-formula">${formula}<br>${steps}</p>`;
+  const dep = depNote(r, holderM);
+  return `<p class="sc-formula">${formula}<br>${steps}${dep ? `<br><small>${dep}</small>` : ""}</p>`;
 }
 // popup: cách tính Cần đóng / Hoàn lại của một người (bấm vào ô trong bảng quyết toán)
 function openFormula(m) {
@@ -625,10 +631,10 @@ function openFormula(m) {
     <p class="formula-steps">${steps}</p>
     <ul class="formula-parts">
       <li><span>Tổng/người</span><b>${numVn(r.due)}</b></li>
-      <li><span>Đã cọc</span><b>${numVn(r.dep)}</b></li>
       <li><span>Ứng trước</span><b>${numVn(r.spent)}</b></li>
-      ${r.m === formulaHolder ? `<li><span>Giữ tiền nhóm</span><b>${numVn(r.held)}</b></li>` : ""}
+      <li><span>Đã cọc</span><b>${numVn(r.dep)}</b></li>
     </ul>
+    ${depNote(r, formulaHolder) ? `<p class="formula-dep">${depNote(r, formulaHolder)}</p>` : ""}
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
@@ -652,9 +658,9 @@ function memberTables(items, members) {
     ${reserve ? row(`Dự phòng ${pct}%`, reserve, `Chia ${n} người`) : ""}
     ${row("Tổng chi phí", total, "", "sum")}
   </tbody></table>`;
-  // 2. từng thành viên — Còn lại = Tổng/người − Đã cọc − Ứng trước + Giữ tiền nhóm (âm = được nhận lại).
-  //    Tiền cọc của cả nhóm nằm ở người giữ (TRIP.fundHolder), nên người đó "giữ tiền nhóm" = tổng cọc → tổng Còn lại khép về 0
-  //    khi mọi khoản đều có người chi. Tổng/người làm tròn đến 1.000đ, phần lẻ dồn vào người giữ tiền để tổng khớp tuyệt đối.
+  // 2. từng thành viên — Cần đóng = Tổng/người − Ứng trước (âm = hoàn lại). Tổng các dòng = 0 khi mọi khoản đều có người chi.
+  //    Tiền cọc không trừ vào đây: người giữ tiền (TRIP.fundHolder) trả lại tiền cọc cho từng người ở nhóm "trả lại tiền cọc".
+  //    Tổng/người làm tròn đến 1.000đ, phần lẻ dồn vào người giữ tiền để tổng khớp tuyệt đối.
   const deposits = TRIP.deposits || {}, num = v => Math.round(v).toLocaleString("vi-VN");
   const memberOf = p => members.find(m => key(m) === key(p || ""));
   const spentItems = m => items.filter(i => i.payer && memberOf(i.payer) === m);
@@ -671,11 +677,12 @@ function memberTables(items, members) {
   const rows = members.map(m => {
     const s = partial.map(i => (payers(i).includes(m) ? i.amount / payers(i).length : 0));
     const raw = commonEach + s.reduce((a, b) => a + b, 0);
-    return { m, s, due: Math.round(raw / ROUND) * ROUND, dep: deposits[m] || 0, spent: paidBy(m), held: m === holderM ? totalDep : 0 };
+    return { m, s, due: Math.round(raw / ROUND) * ROUND, dep: deposits[m] || 0, spent: paidBy(m) };
   });
   const drift = Math.round(total) - rows.reduce((a, r) => a + r.due, 0);    // phần lẻ do làm tròn
   (rows.find(r => r.m === holderM) || rows[0]).due += drift;
-  rows.forEach(r => { r.paid = r.dep + r.spent; r.left = r.due - r.dep - r.spent + r.held; });
+  // Cần đóng = Tổng/người − Ứng trước. Tiền cọc đã đưa không trừ ở đây: người giữ tiền trả lại khi quyết toán (dòng "trả lại tiền cọc")
+  rows.forEach(r => { r.paid = r.dep + r.spent; r.left = r.due - r.spent; });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
   const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Xem cho"
   formulaRows = rows; formulaHolder = holderM;   // cho popup công thức (bấm ô Cần phải đóng)
@@ -706,8 +713,10 @@ function memberTables(items, members) {
   let moves = "";
   if (settle && balanced) {
     const item = (from, to, v) => `<li><span><b>${esc(from)}</b> → <b>${esc(to)}</b></span><b class="amt">${fmtVnd(v)}</b></li>`;
-    const debt = rows.filter(r => r.left > 0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(r.left) })).sort((x, y) => y.v - x.v);
-    const cred = rows.filter(r => r.left < -0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(-r.left) })).sort((x, y) => y.v - x.v);
+    // mỗi người chỉ một dòng: số ròng đã trừ tiền cọc họ đã đưa (Cần đóng − Đã cọc)
+    const net = r => r.left - r.dep;
+    const debt = rows.filter(r => net(r) > 0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(net(r)) })).sort((x, y) => y.v - x.v);
+    const cred = rows.filter(r => net(r) < -0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(-net(r)) })).sort((x, y) => y.v - x.v);
     let body;
     if (holderM) {
       const group = (cls, title, list, line) => list.length ? `<div class="settle-group ${cls}">
@@ -727,7 +736,11 @@ function memberTables(items, members) {
       }
       body = list.length ? `<ul class="settle-list">${list.join("")}</ul>` : "";
     }
-    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>${body || `<p>Không ai cần chuyển tiền.</p>`}</section>`;
+    // giải thích ngắn: số ở đây đã trừ tiền cọc, lấy một người làm ví dụ
+    const ex = rows.find(r => r.m !== holderM && net(r) > 0.5);
+    const how = ex && holderM ? `<ul class="settle-how"><li>Số dưới đây <b>đã trừ tiền cọc</b> đã đưa.</li>
+      <li>Ví dụ ${esc(ex.m)}: ${numVn(ex.left)} − cọc ${numVn(ex.dep)} = <b>${numVn(net(ex))}</b> chuyển cho ${esc(holderM)}.</li></ul>` : "";
+    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>${how}${body || `<p>Không ai cần chuyển tiền.</p>`}</section>`;
   }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   lastSettle = { rows, total, n };
@@ -739,7 +752,7 @@ function memberTables(items, members) {
       <p><b class="owe">Cần đóng</b>: còn phải đóng thêm.</p>
       <p><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</p>
       <p>Đã trừ tiền cọc và tiền ứng trước.</p>
-      ${totalDep ? `<p><b class="ok">Tiền đã cọc</b>: ${depEach ? `mỗi người ${num(depEach)}đ` : "theo từng người"}, đã trừ vào Còn lại.</p>` : ""}</div>` : ""}
+      ${totalDep ? `<p><b class="ok">Tiền đã cọc</b>: ${depEach ? `mỗi người ${num(depEach)}đ` : "theo từng người"}, sẽ được trả lại khi quyết toán.</p>` : ""}</div>` : ""}
     <div class="settle-view" data-view="${settleView}">
     <div class="view-bar"><div class="mode-seg">
       <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
