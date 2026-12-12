@@ -1469,6 +1469,7 @@ function openSlotDialog(di, si) {
     <p class="geo-msg" id="geo-msg"></p>
     <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
     <div class="slot-est">${slotEstimateHtml(di, si)}</div>
+    <div class="choice-edit" id="choice-edit"></div>
     <div class="img-edit" id="img-edit"></div>
     <p class="ed-msg" id="slot-msg"></p>
     <div class="cost-dlg-btns">${si == null ? "" : `<button type="button" class="slot-del">Xoá</button>`}<span class="grow"></span>
@@ -1476,6 +1477,31 @@ function openSlotDialog(di, si) {
   </form>`;
   addCloseX(dlg); dlg.showModal();
   renderImgEdit();
+  renderChoiceEdit();
+  refreshSlotForm();
+}
+// lựa chọn A/B/C của khung giờ: sửa tên, ghi chú, địa điểm, giá, chi phí; thêm mới; xoá (bấm ✕ để đánh dấu, lưu mới xoá thật)
+const chRowHtml = (c, id) => `<div class="ch-row${id === "" ? " new" : ""}" data-id="${esc(id)}">
+    <div class="ch-head"><input name="chname" value="${esc(c.name || "")}" placeholder="Tên lựa chọn *" autocomplete="off">
+      <button type="button" class="ch-del" aria-label="Xoá lựa chọn">✕</button></div>
+    <input name="chnote" value="${esc(c.note || "")}" placeholder="Ghi chú" autocomplete="off">
+    <input name="chmap" value="${esc(c.map || "")}" placeholder="Tìm trên Google Maps (tên + địa chỉ)" autocomplete="off">
+    <div class="ch-line"><input name="chprice" value="${esc(c.price || "")}" placeholder="Giá tham khảo" autocomplete="off">
+      <input name="chcost" value="${esc(c.cost || "")}" placeholder="Chi phí phát sinh" autocomplete="off"></div>
+    ${c.stops ? `<p class="ed-msg">Tuyến nhiều điểm: sửa các điểm dừng ở bước sau.</p>` : ""}
+  </div>`;
+function renderChoiceEdit() {
+  const box = $("choice-edit"); if (!box) return;
+  const { di, si } = slotEditing, sl = si == null ? {} : ITINERARY[di].slots[si];
+  const have = sl.choices || [];
+  box.innerHTML = `<details class="ch-fold"><summary>Lựa chọn A/B/C <small>(${have.length})</small></summary>
+    <div class="ch-list">${have.map(c => chRowHtml(c, c._id)).join("")}</div>
+    <button type="button" class="ch-add">＋ Thêm lựa chọn</button></details>`;
+}
+function addChoiceRow() {
+  const list = document.querySelector("#choice-edit .ch-list"); if (!list) return;
+  list.insertAdjacentHTML("beforeend", chRowHtml({}, ""));
+  list.lastElementChild.querySelector("input").focus();
   refreshSlotForm();
 }
 // ảnh của khung giờ: ảnh hiện có (bấm ✕ để đánh dấu xoá, lưu mới xoá thật) và ảnh mới thêm bằng link
@@ -1591,8 +1617,9 @@ function timeOptions(current) {
 function refreshSlotForm() {
   const dlg = $("slot-dlg"), f = dlg?.querySelector("form"); if (!f) return;
   const miss = !f.elements.title.value.trim();
-  f.querySelector(".slot-save").disabled = miss;
-  $("slot-msg").textContent = miss ? "Còn thiếu: Tiêu đề" : "";
+  const noName = [...f.querySelectorAll(".ch-row:not(.off) [name=chname]")].some(i => !i.value.trim());
+  f.querySelector(".slot-save").disabled = miss || noName;
+  $("slot-msg").textContent = miss ? "Còn thiếu: Tiêu đề" : noName ? "Còn thiếu: tên lựa chọn" : "";
 }
 async function saveSlot() {
   const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
@@ -1621,6 +1648,20 @@ async function saveSlot() {
       const start = Math.max(-1, ...have.filter(im => !imgRemoved.includes(im._id)).map(im => im._pos ?? 0)) + 1;
       await sbFetch(`/rest/v1/images`, { method: "POST", body: JSON.stringify(imgAdded.map((a, k) => ({ slot_id: slotId, src: a.src, credit: a.credit, source_page: a.page, position: start + k }))), headers: { Prefer: "return=minimal" } });
     }
+    // lựa chọn A/B/C: cập nhật từng dòng, xoá dòng đã đánh dấu, thêm dòng mới nối sau
+    const have = si == null ? [] : (day.slots[si].choices || []);
+    let nextPos = Math.max(0, ...have.map(c => c._pos || 0)) + 1;
+    const fresh = [];
+    for (const row of document.querySelectorAll("#choice-edit .ch-row")) {
+      const id = row.dataset.id, removed = row.classList.contains("off");
+      const v2 = n => (row.querySelector(`[name=${n}]`)?.value || "").trim();
+      const vals = { name: v2("chname"), note: v2("chnote") || null, map_query: v2("chmap") || null, price_text: v2("chprice") || null, cost_text: v2("chcost") || null };
+      if (id) {
+        if (removed) await sbFetch(`/rest/v1/choices?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        else await sbFetch(`/rest/v1/choices?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(vals), headers: { Prefer: "return=minimal" } });
+      } else if (!removed && vals.name) fresh.push({ ...vals, slot_id: slotId, position: nextPos++ });
+    }
+    if (fresh.length) await sbFetch(`/rest/v1/choices`, { method: "POST", body: JSON.stringify(fresh), headers: { Prefer: "return=minimal" } });
     imgRemoved = []; imgAdded = [];
     $("slot-dlg").close();
     await reloadAfterEdit();
@@ -2177,6 +2218,8 @@ const CLICKS = [
   [".day-edit", el => openDayDialog(+el.dataset.d)],
   [".slot-cancel", () => $("slot-dlg").close()],
   [".img-add-btn", () => addImgFromForm()],
+  [".ch-add", () => addChoiceRow()],
+  [".ch-del", el => { const row = el.closest(".ch-row"); if (row.dataset.id) row.classList.toggle("off"); else row.remove(); refreshSlotForm(); }],
   [".img-del", el => {
     if (el.dataset.id) { imgRemoved = imgRemoved.includes(el.dataset.id) ? imgRemoved.filter(x => x !== el.dataset.id) : [...imgRemoved, el.dataset.id]; }
     else imgAdded.splice(+el.dataset.i, 1);

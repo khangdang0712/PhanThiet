@@ -47,7 +47,7 @@
         const imgs = imagesOf(sl.images);
         if (imgs.length) s.images = imgs;
         const choices = (sl.choices || []).sort(bySort("position")).map(c => {
-          const o = { name: c.name };
+          const o = { name: c.name, _id: c.id, _pos: c.position };   // _id, _pos: để editor sửa A/B/C trên web
           put(o, "note", c.note); put(o, "map", c.map_query); put(o, "label", c.map_label);
           const cp = ll(c.lat, c.lng); if (cp) o.ll = cp;
           put(o, "approx", c.is_approximate); put(o, "price", c.price_text); put(o, "cost", c.cost_text);

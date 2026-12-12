@@ -54,8 +54,8 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 ## 5. Các tính năng đã có
 
 - **Trang chủ:** danh sách chuyến từ database (chuyến công khai), đăng nhập editor (chọn người sửa, mật khẩu, link email), chuyến riêng tư chỉ editor thấy.
-- **Lịch trình:** ngày, khung giờ, lựa chọn A/B/C, bản đồ với đường đi (`routes.js` do `tools/build_routes.py` sinh).
-- **Sửa lịch trình (chế độ Sửa):** sửa/thêm/xoá khung giờ, đổi thứ tự (↑ ↓), sửa ngày. Form khung giờ có: giờ (chọn mỗi 15 phút), loại, tiêu đề (có mẫu gợi ý), ghi chú, chi phí phát sinh (có dấu chấm), tìm địa điểm (gợi ý khi gõ qua Photon, nút 🔎 tìm toạ độ), toạ độ gần đúng, ảnh (xoá, thêm bằng link https://, có nguồn và trang gốc, mặc định gập lại).
+- **Lịch trình:** ngày, khung giờ, lựa chọn A/B/C, bản đồ với đường đi (`routes.js` do `tools/build_routes.py` sinh). Tab Lịch trình tải khi mở trang.
+- **Sửa lịch trình (chế độ Sửa):** sửa/thêm/xoá khung giờ, đổi thứ tự (↑ ↓), sửa ngày. Form khung giờ có: giờ (chọn mỗi 15 phút), loại, tiêu đề (có mẫu gợi ý), ghi chú, chi phí phát sinh (có dấu chấm), tìm địa điểm (gợi ý khi gõ qua Photon, nút 🔎 tìm toạ độ), toạ độ gần đúng, ảnh (xoá, thêm bằng link https://, có nguồn và trang gốc, mặc định gập lại), lựa chọn A/B/C (sửa tên, ghi chú, địa điểm, giá, chi phí; thêm; xoá; mặc định gập lại). Lựa chọn mới chưa có toạ độ nên chưa hiện ghim trên bản đồ.
 - **Chi phí:** khoản ước tính (gắn với khung giờ bằng ngày + giờ) và thực tế; chia theo người, loại trừ người không góp; ứng trước; người giữ tiền; quyết toán (bảng, thẻ, popup công thức, xem ngang); chuyển tiền qua người giữ tiền (mỗi người một dòng, đã trừ tiền cọc); ảnh hoá đơn.
 - **Thành viên:** đổi tên, thêm, xoá, người chi chính.
 - **Phòng:** hiện đang **ẩn** (nút tab bị `hidden`). Có bộ tính phòng (theo số người, giá, sức chứa) tự nhớ trên máy. Lựa chọn chỗ ở vẫn lấy từ `PLACES` trong `data.js`.
@@ -80,6 +80,7 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 | 010 | Quyền ghi `days`, `slots` cho editor | **Xác nhận lại** |
 | 011 | Quyền ghi `images` cho editor | **Xác nhận lại** |
 | 012 | `trips.is_public`, `trips.created_by`; quyền đọc chuyến theo công khai; chỉ editor tạo chuyến | **Đã chạy** (cột `is_public` tồn tại, chuyến Phan Thiết = công khai) |
+| 013 | Quyền ghi `choices` (lựa chọn A/B/C) cho editor | **Xác nhận lại** (cần để lưu lựa chọn trên web) |
 
 Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính năng tương ứng sẽ báo lỗi khi lưu.
 
@@ -104,6 +105,8 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Lựa chọn A/B/C** chưa sửa được trên web (chỉ sửa khung giờ).
 - **Ô "Giá tham khảo"** đã bỏ khỏi form; dữ liệu cũ vẫn hiện trên lịch trình (chưa quyết định ẩn hay giữ).
 - **Phòng:** tab đang ẩn; lựa chọn chỗ ở vẫn sửa bằng tay trong `data.js`.
+- **Lựa chọn A/B/C:** chưa sửa được điểm dừng của tuyến nhiều điểm, và chưa tìm toạ độ cho lựa chọn trên web.
+- **Khung Đến Mũi Né, ăn trưa (Ngày 1, 13:00):** đã có 3 lựa chọn (Cơm Đông Phát, Sóc Nâu, Cơm niêu Panda) thêm bằng SQL. Giá là tham khảo từ review, cần kiểm tra lại trước khi đi.
 
 ## 8. Những chỗ dễ sai (đã gặp)
 
@@ -123,6 +126,6 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 
 ## 9. Trạng thái code hiện tại
 
-- Commit mới nhất trên `main`: `3a351e0` (đã push, đã lên GitHub Pages).
-- Phiên bản: `app.js?v=236` (trang chuyến), `index.html` của trang chủ dùng `trips.js?v=4`.
-- Chưa commit: `template/tabs/anh/style.css` (xem mục 7).
+- Commit mới nhất trên `main`: xem `git log -1` (sau khi push phiên này, gồm: lựa chọn A/B/C trên web, db/013, sửa tab Ảnh của template).
+- Phiên bản: `app.js?v=238` (trang chuyến), `popups.css?v=37`, `index.html` của trang chủ dùng `trips.js?v=4`.
+- Template đã đồng bộ tab Ảnh với chuyến.

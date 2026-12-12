@@ -62,6 +62,19 @@
 .cost-form .slot-geo:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 .geo-msg { margin: 6px 18px 12px; color: var(--text); font-size: var(--fs-sm); line-height: 1.5; }
 .geo-msg:empty { display: none; }
+/* lựa chọn A/B/C trong form sửa khung giờ */
+.cost-form .choice-edit { margin: 0 18px; }
+.ch-fold > summary { cursor: pointer; padding: 6px 0; color: var(--sea); font-size: var(--fs-sm); font-weight: 700; }
+.ch-fold > summary small { color: var(--muted); font-weight: 400; }
+.ch-list { display: grid; gap: 8px; margin: 6px 0 8px; }
+.ch-row { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.ch-row.off { opacity: .45; border-style: dashed; }
+.ch-row.off input { text-decoration: line-through; }
+.ch-head, .ch-line { display: flex; gap: 6px; align-items: center; }
+.ch-head input, .ch-line input { flex: 1 1 0; min-width: 0; }
+.ch-row input { padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ch-del { flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); font: inherit; cursor: pointer; }
+.ch-add { margin: 0 0 8px; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 /* ảnh của khung giờ trong form sửa */
 .cost-form .img-edit { margin: 0 18px; display: grid; gap: 8px; }
 .img-fold > summary { cursor: pointer; padding: 6px 0; color: var(--sea); font-size: var(--fs-sm); font-weight: 700; }
