@@ -1068,8 +1068,14 @@ function acctName() {
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
 function renderMembersTab(msg = "") {
-  if (!tabLoaded.thanhvien || !canEdit()) return;   // HTML của tab Thành viên chưa tải, hoặc không phải chế độ Sửa
+  if (!tabLoaded.thanhvien) return;   // HTML của tab Thành viên chưa tải
   const names = TRIP.members || [];
+  if (!canEdit()) {   // chế độ Xem (hoặc khách): chỉ đọc danh sách, không có nút thêm / sửa / xoá
+    $("members-tab").innerHTML = `<section class="mt-card">
+      <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
+      <ul class="mt-list">${names.map(n => `<li><span class="mt-name">${esc(n)}${n === TRIP.fundHolder ? ` <small>(giữ tiền cọc)</small>` : ""}</span></li>`).join("")}</ul></section>`;
+    return;
+  }
   $("members-tab").innerHTML = `
     <section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
@@ -1134,6 +1140,7 @@ async function setTabVisible(k, on) {
 }
 function updateAcctBtn() {
   renderMembersTab();
+  if (tabLoaded.phong) renderRoomCalc();   // bộ tính phòng khoá khi ở chế độ Xem
   updateTabs();
   // nút chuyển chế độ ngay ngoài thanh tab, khỏi phải mở popup đăng nhập
   $("mode-row").hidden = !isEditorNow || !TRIP.supabase;
@@ -1839,15 +1846,18 @@ function rcCalc() {
 }
 // vẽ lại ô nhập (chỉ khi thêm / xoá loại phòng)
 function renderRoomCalc() {
-  const st = rcLoad();
+  const st = rcLoad(), ro = !canEdit();   // chế độ Xem: ẩn cả bộ tính
+  $("roomcalc").hidden = ro;
+  if (ro) return;
   $("rc-people").value = st.people; $("rc-nights").value = st.nights;
+  $("rc-people").disabled = $("rc-nights").disabled = false;
   $("rc-rows").innerHTML = st.rooms.map((r, i) => `<div class="rc-row">
-      <div class="rc-line"><input class="rc-name" type="text" data-i="${i}" data-k="name" value="${esc(r.name)}" aria-label="Tên loại phòng">
-        ${st.rooms.length > 1 ? `<button type="button" class="rc-del" data-i="${i}" aria-label="Xoá loại phòng">✕</button>` : ""}</div>
-      <div class="rc-line"><label>Sức chứa <input type="number" min="1" inputmode="numeric" data-i="${i}" data-k="cap" value="${r.cap}"></label>
-        <label>Giá/đêm <input type="number" min="0" inputmode="numeric" data-i="${i}" data-k="price" value="${r.price || ""}" placeholder="0"></label></div>
+      <div class="rc-line"><input class="rc-name" type="text" data-i="${i}" data-k="name" value="${esc(r.name)}" aria-label="Tên loại phòng"${ro ? " disabled" : ""}>
+        ${!ro && st.rooms.length > 1 ? `<button type="button" class="rc-del" data-i="${i}" aria-label="Xoá loại phòng">✕</button>` : ""}</div>
+      <div class="rc-line"><label>Sức chứa <input type="number" min="1" inputmode="numeric" data-i="${i}" data-k="cap" value="${r.cap}"${ro ? " disabled" : ""}></label>
+        <label>Giá/đêm <input type="number" min="0" inputmode="numeric" data-i="${i}" data-k="price" value="${r.price || ""}" placeholder="0"${ro ? " disabled" : ""}></label></div>
       <p class="rc-out" data-i="${i}"></p></div>`).join("");
-  $("roomcalc").querySelector(".rc-add").hidden = st.rooms.length >= RC_MAX;
+  $("roomcalc").querySelector(".rc-add").hidden = ro || st.rooms.length >= RC_MAX;
   renderRoomCalcOut();
 }
 // cập nhật kết quả (không vẽ lại ô nhập, để không mất con trỏ khi đang gõ)
@@ -2091,7 +2101,7 @@ const TAB_MODULES = ["lichtrinh", "homnay", "phong", "thanhvien", "chiphi", "anh
 function ensureTab(key) {
   if (tabLoaded[key] || !TAB_MODULES.includes(key)) return Promise.resolve();
   if (!tabLoading[key]) tabLoading[key] = (async () => {
-    const res = await fetch(`tabs/${key}/index.html?v=1`);
+    const res = await fetch(`tabs/${key}/index.html?v=2`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
     const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=1` });
