@@ -25,7 +25,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Cuối phiên** (hoặc khi người dùng chuyển máy): cập nhật `docs/HANDOFF.md` gồm: việc đã làm, mục **"Đang làm"** (file nào đang sửa dở), migration Supabase đã chạy hoặc cần chạy, và thay đổi chưa push. Chỉ commit và push khi người dùng nói "push".
 - **Thay đổi chưa commit** không đồng bộ giữa các máy. Phải báo người dùng liệt kê những gì chưa push.
 - **Không sửa cùng một file ở hai máy cùng lúc.** Nếu phát hiện file đang ghi trong mục "Đang làm" của máy khác, hỏi người dùng trước.
-- **Không chuyển được qua git:** `package-lock.json` (không commit), bộ nhớ tự động của Claude, dữ liệu localStorage trên trình duyệt, và máy chủ thử `localhost`. Mọi thông tin cần cho phiên sau phải nằm trong repo (AGENTS.md, HANDOFF.md) hoặc trên Supabase.
+- **Không chuyển được qua git:** `package-lock.json` (không commit), bộ nhớ riêng của công cụ AI (ví dụ bộ nhớ tự động của Claude), dữ liệu localStorage trên trình duyệt, và máy chủ thử `localhost`. Mọi thông tin cần cho phiên sau phải nằm trong repo (AGENTS.md, HANDOFF.md) hoặc trên Supabase.
 
 ## Cấu trúc tab (bắt buộc)
 

@@ -1,6 +1,6 @@
 # Handoff: trang các chuyến đi (Phan Thiết)
 
-Tài liệu để tiếp tục công việc ở phiên khác. Quy tắc làm việc chi tiết nằm trong `AGENTS.md`; cách chạy và cấu trúc tổng quan nằm trong `README.md`. File này ghi **trạng thái hiện tại, việc còn dang dở và các điều dễ quên**.
+Tài liệu để tiếp tục công việc ở phiên khác, với **bất kỳ AI agent nào** (Claude, Antigravity, Codex, Cursor hoặc agent khác), không phụ thuộc một công cụ cụ thể. Quy tắc làm việc chi tiết nằm trong `AGENTS.md`; cách chạy và cấu trúc tổng quan nằm trong `README.md`. File này ghi **trạng thái hiện tại, việc còn dang dở và các điều dễ quên**.
 
 ## 1. Tổng quan
 
@@ -23,11 +23,12 @@ Tài liệu để tiếp tục công việc ở phiên khác. Quy tắc làm vi�
 - Số tiền: có dấu chấm hàng nghìn.
 - Hiệu năng: tải nội dung khi cần, không vẽ lại thừa, ảnh lazy-load, đo số yêu cầu trước khi báo xong.
 - Dọn code sau refactor: xoá hàm/biến/CSS không dùng. Giữ nguyên các file migration trong `db/`.
-- Nhiều máy / nhiều phiên: `git pull` đầu phiên, cập nhật file này cuối phiên, không sửa cùng một file ở hai máy cùng lúc.
+- Nhiều máy / nhiều phiên / nhiều agent: `git pull` đầu phiên, cập nhật file này cuối phiên, không sửa cùng một file ở hai máy cùng lúc.
+- Bộ nhớ riêng của từng công cụ (ví dụ bộ nhớ tự động của Claude, cấu hình của Antigravity) **không** chuyển sang agent khác. Mọi quy tắc cần giữ phải nằm trong `AGENTS.md` và file này.
 
 ## 3. Cách test (không ghi vào dữ liệu thật)
 
-- Công cụ trình duyệt của Claude chạy trên `localhost:8795`. Đọc dữ liệu từ Supabase được (GET), **không** gọi các hàm lưu/xoá thật.
+- Dùng trình duyệt tự động (nếu agent có) hoặc tự mở `localhost:8795` để kiểm tra; cách nào cũng được, miễn kiểm tra đúng các mục dưới đây. Đọc dữ liệu từ Supabase được (GET), **không** gọi các hàm lưu/xoá thật.
 - Giả lập ngày: thêm `?today=2026-12-18T13:30` vào link (chỉ ảnh hưởng trình duyệt đó).
 - Giả lập chế độ sửa: đặt `isEditorNow = true; setViewOnly(false); renderItinerary();` trong console (chỉ trong bộ nhớ trang).
 - Kiểm tra popup: mở bằng hàm rồi đo `elementFromPoint` để chắc nút ✕ bấm được.
