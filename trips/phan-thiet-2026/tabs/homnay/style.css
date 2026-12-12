@@ -1,0 +1,16 @@
+/* tab Hôm nay: thông tin ngắn cho người đang đi, không có nút sửa */
+.today { padding: 4px 0 24px; }
+.today-head h2 { margin: 0 0 4px; font-size: var(--fs-lg); }
+.today-head .hint { margin: 0 0 14px; }
+.today-card { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.today-card h3 { margin: 4px 0 6px; font-size: var(--fs-lg); }
+.today-label { margin: 0; color: var(--sea); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.today-time { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.today-note { margin: 0 0 8px; color: var(--text); font-size: var(--fs-base); line-height: 1.5; }
+.today-empty { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-base); }
+.today-list { margin: 8px 0 0; padding-left: 18px; font-size: var(--fs-sm); line-height: 1.7; }
+.today-more { margin: 0 0 12px; }
+.today-more summary { cursor: pointer; color: var(--sea); font-weight: 600; font-size: var(--fs-sm); }
+.today-cost { margin: 4px 0 12px; font-size: var(--fs-sm); color: var(--muted); }
+.today-cost b { color: var(--text); }
+.today-open { padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }

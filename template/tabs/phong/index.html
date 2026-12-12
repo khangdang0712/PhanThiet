@@ -1,0 +1,21 @@
+    <div id="chosen-wrap">
+      <h2>Chỗ ở đã chọn</h2>
+      <div id="chosen"></div>
+    </div>
+    <details class="alts" id="alts">
+      <summary><span id="alts-title">Các lựa chọn khác</span><small id="alts-count"></small></summary>
+      <p class="hint">Xếp theo giá tăng dần. Chạm vào từng chỗ để xem chi tiết.</p>
+      <div id="alt-list"></div>
+    </details>
+    <details class="roomcalc" id="roomcalc" open>
+      <summary><span>🧮 Bộ tính phòng</span><small>theo số người</small></summary>
+      <p class="hint">Nhập số người, số đêm và giá từng loại phòng. Bộ tính cho biết cần bao nhiêu phòng, tổng tiền và tiền mỗi người.</p>
+      <div class="rc-top">
+        <label>Số người <input type="number" id="rc-people" min="1" inputmode="numeric"></label>
+        <label>Số đêm <input type="number" id="rc-nights" min="1" inputmode="numeric"></label>
+      </div>
+      <div id="rc-rows"></div>
+      <button type="button" class="rc-add">＋ Thêm loại phòng</button>
+      <div id="rc-result" class="rc-result"></div>
+    </details>
+  

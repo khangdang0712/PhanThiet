@@ -781,19 +781,6 @@ table.cost small {
   font-variant-numeric: tabular-nums;
 }
 
-/* Trạng thái dùng chung cho mọi nút dạng viên thuốc: đang chọn + viền khi dùng bàn phím (để cuối file để không bị rule nền đè) */
-.tab[aria-selected="true"],
-.day-btn[aria-selected="true"],
-.opt-chip[aria-selected="true"],
-.gs-btn[aria-selected="true"],
-.map-btn[aria-selected="true"],
-.map-btn[aria-checked="true"],
-.mp-chip[aria-pressed="true"],
-.cost-mode button[aria-selected="true"] {
-  background: var(--hero-a);
-  border-color: var(--hero-a);
-  color: var(--on-hero);
-}
 
 /* Chi phí: một hàng bộ lọc, một kiểu điều khiển cho tất cả */
 .cost-filter .cf-row {

@@ -19,6 +19,31 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Chưa được yêu cầu thì không làm thêm.** Ý tưởng hay thì nêu ra để người dùng quyết, đừng tự triển khai.
 - **Trả lời ngắn, nói rõ việc đã làm và việc chưa làm.** Nêu những gì đã kiểm tra được và chưa kiểm tra được (vd trên điện thoại thật).
 
+## Làm việc qua nhiều phiên và nhiều máy (bắt buộc)
+
+- **Đầu phiên:** chạy `git pull` ở nhánh `main` trước khi sửa, rồi đọc `docs/HANDOFF.md` để biết việc đang dở.
+- **Cuối phiên** (hoặc khi người dùng chuyển máy): cập nhật `docs/HANDOFF.md` gồm: việc đã làm, mục **"Đang làm"** (file nào đang sửa dở), migration Supabase đã chạy hoặc cần chạy, và thay đổi chưa push. Chỉ commit và push khi người dùng nói "push".
+- **Thay đổi chưa commit** không đồng bộ giữa các máy. Phải báo người dùng liệt kê những gì chưa push.
+- **Không sửa cùng một file ở hai máy cùng lúc.** Nếu phát hiện file đang ghi trong mục "Đang làm" của máy khác, hỏi người dùng trước.
+- **Không chuyển được qua git:** `package-lock.json` (không commit), bộ nhớ tự động của Claude, dữ liệu localStorage trên trình duyệt, và máy chủ thử `localhost`. Mọi thông tin cần cho phiên sau phải nằm trong repo (AGENTS.md, HANDOFF.md) hoặc trên Supabase.
+
+## Cấu trúc tab (bắt buộc)
+
+- Mỗi tab có **thư mục riêng** `trips/<chuyến>/tabs/<tab>/` gồm `index.html` (phần nội dung) và `style.css` (CSS riêng của tab). Template `template/tabs/` giữ cùng cấu trúc.
+- Tab nào đã chuyển thì khai báo trong `TAB_MODULES` (`core/v1/app.js`); tab đó tải khi mở lần đầu qua `ensureTab()`.
+- Hàm vẽ của tab đăng ký trong `TAB_ON_LOAD[<tab>]` và phải tự bỏ qua khi tab chưa tải (`if (!tabLoaded.<tab>) return;`).
+- CSS dùng chung (tokens, base, layout, popups) vẫn nằm trong `core/v1/css/`. CSS chỉ của một tab đặt trong `style.css` của tab đó.
+- Tăng `?v=N` trong `ensureTab()` khi sửa `index.html` hoặc `style.css` của tab.
+
+## Hiệu năng (bắt buộc, áp dụng mọi thay đổi)
+
+- **Tải nội dung khi cần:** mỗi tab (HTML và CSS trong thư mục riêng `trips/<chuyến>/tabs/<tab>/`) chỉ tải khi người dùng mở tab lần đầu. Không tải trước toàn bộ tab khi mở trang.
+- **Không vẽ lại thừa:** chỉ vẽ lại phần bị ảnh hưởng. Không dựng lại cả trang khi chỉ đổi một ô.
+- **Không chặn luồng chính:** tính toán nặng (ví dụ xử lý danh sách lớn, gọi mạng) làm sau khi trang đã hiện, hoặc tách nhỏ.
+- **Ảnh:** dùng `loading="lazy"`, kích thước vừa đủ, không tải ảnh ngoài màn hình hay ảnh của tab chưa mở.
+- **Mạng:** gộp truy vấn khi có thể; không gọi lặp lại dữ liệu không đổi; dùng bộ nhớ đệm có sẵn (localStorage) cho dữ liệu hiển thị ban đầu.
+- **Đo trước khi báo xong:** với thay đổi ảnh hưởng tải trang hoặc chuyển tab, kiểm tra số yêu cầu và kích thước tải (công cụ trình duyệt) và ghi kết quả vào báo cáo.
+
 ## Quy ước giao diện (theo lời người dùng dặn)
 
 - **Popup:** không dùng `confirm()` / `alert()` mặc định của trình duyệt. Dùng popup riêng trong trang, có nút ✕ ở góc trên bên phải, bấm ✕ hoặc Huỷ là đóng.

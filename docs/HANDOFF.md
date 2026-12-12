@@ -36,7 +36,8 @@ Tài liệu để tiếp tục công việc ở phiên khác. Quy tắc làm vi�
 - `core/v1/app.js`: toàn bộ giao diện (JS thuần). Một bộ xử lý click duy nhất: mảng `CLICKS` ở cuối file, mỗi dòng `[selector, handler]`. Thứ tự quan trọng.
 - `core/v1/db.js`: đọc chuyến từ Supabase, một truy vấn lồng; có chuỗi fallback khi thiếu cột/bảng (cột mới phải được thêm vào danh sách `attempts`).
 - `core/v1/sheet.js`: đọc/ghi lịch trình từ Google Sheets (dự phòng).
-- `core/v1/css/*.css`: CSS chia theo chức năng; **thứ tự nạp trong `<link>` là thứ tự cascade**.
+- `trips/<chuyến>/tabs/<tab>/`: mỗi tab một thư mục gồm `index.html` (nội dung) và `style.css` (CSS riêng). Đã chuyển đủ 6 tab: `lichtrinh`, `homnay`, `phong`, `chiphi`, `anh`, `thanhvien`. Tab tải khi mở lần đầu (`ensureTab`), khai báo trong `TAB_MODULES`, vẽ qua `TAB_ON_LOAD`. Template có cùng cấu trúc trong `template/tabs/`.
+- `core/v1/css/*.css`: CSS dùng chung (tokens, base, layout, buttons, states, photos, popups, auth, home). **Thứ tự nạp trong `<link>` là thứ tự cascade.** CSS của một tab nằm trong `tabs/<tab>/style.css`.
 - `core/v1/types.d.ts`: kiểu dữ liệu `data.js`. Trường mới phải thêm vào đây và `template/data.js`.
 - `trips/phan-thiet-2026/data.js`: cấu hình chuyến (`TRIP`: Supabase, editors, qr, costSuggest...).
 - `db/`: migration SQL theo thứ tự 001 → 011 (xem mục 6).
@@ -100,4 +101,4 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 ## 9. Phiên bản hiện tại
 
 - `app.js?v=227`, `popups.css?v=36`, `layout.css?v=13`, `itinerary.css?v=3`, `costs.css?v=30` (xem `trips/phan-thiet-2026/index.html`).
-- Commit mới nhất trên `main`: `d918dbc` (đã push, đã lên GitHub Pages).
+- Đang chuyển tab sang thư mục riêng (chưa commit). Chi tiết trong `AGENTS.md` mục "Cấu trúc tab".

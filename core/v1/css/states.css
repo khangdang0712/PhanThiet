@@ -1,0 +1,15 @@
+/* states.css — trạng thái đang chọn / viền focus của nút dạng viên thuốc dùng chung cho mọi tab.
+   Nạp SAU các file CSS chung (popups…) để không bị rule nền đè; tab nào cũng dùng được. */
+/* Trạng thái dùng chung cho mọi nút dạng viên thuốc: đang chọn + viền khi dùng bàn phím (để cuối file để không bị rule nền đè) */
+.tab[aria-selected="true"],
+.day-btn[aria-selected="true"],
+.opt-chip[aria-selected="true"],
+.gs-btn[aria-selected="true"],
+.map-btn[aria-selected="true"],
+.map-btn[aria-checked="true"],
+.mp-chip[aria-pressed="true"],
+.cost-mode button[aria-selected="true"] {
+  background: var(--hero-a);
+  border-color: var(--hero-a);
+  color: var(--on-hero);
+}

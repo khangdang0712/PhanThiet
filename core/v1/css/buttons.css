@@ -1,0 +1,9 @@
+/* buttons.css — nút dùng chung cho nhiều tab (chỉ đường). Các nút dạng viên thuốc đang chọn: states.css */
+/* Nút chỉ đường, ngày tiếp theo */
+.btn-map {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+  padding: 8px 14px; border-radius: var(--r-sm); text-decoration: none;
+  background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); font-weight: 600;
+}
+.place .btn-map { margin-top: 8px; }
+.rb-actions .btn-map { margin-top: 0; }

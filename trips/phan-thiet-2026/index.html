@@ -8,15 +8,12 @@
 <title>Chuyến đi</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="../../core/v1/css/tokens.css?v=1">
-<link rel="stylesheet" href="../../core/v1/css/base.css?v=3">
+<link rel="stylesheet" href="../../core/v1/css/base.css?v=4">
 <link rel="stylesheet" href="../../core/v1/css/layout.css?v=13">
-<link rel="stylesheet" href="../../core/v1/css/itinerary.css?v=3">
-<link rel="stylesheet" href="../../core/v1/css/map.css?v=1">
-<link rel="stylesheet" href="../../core/v1/css/rooms.css?v=2">
+<link rel="stylesheet" href="../../core/v1/css/buttons.css?v=1">
 <link rel="stylesheet" href="../../core/v1/css/photos.css?v=2">
-<link rel="stylesheet" href="../../core/v1/css/costs.css?v=30">
-<link rel="stylesheet" href="../../core/v1/css/members.css?v=1">
 <link rel="stylesheet" href="../../core/v1/css/popups.css?v=36">
+<link rel="stylesheet" href="../../core/v1/css/states.css?v=1">
 <link rel="stylesheet" href="../../core/v1/css/auth.css?v=3">
 <link rel="stylesheet" href="../../core/v1/css/home.css?v=1">
 </head>
@@ -50,52 +47,26 @@
   </nav>
 
   <section id="tab-homnay" role="tabpanel" aria-labelledby="tabbtn-homnay" hidden>
-    <div id="today" class="today"></div>
+    <p class="tab-loading">Đang tải…</p>
   </section>
 
   <section id="tab-lichtrinh" role="tabpanel" aria-labelledby="tabbtn-lichtrinh">
-    <h2 id="itin-title"></h2>
-    <p class="itin-intro" id="itin-intro"></p>
-    <nav class="day-nav" id="day-nav" role="tablist" aria-label="Chọn ngày"></nav>
-    <div id="itinerary"></div>
-    <div class="trip-map-box" id="trip-map-box"></div>
+    <p class="tab-loading">Đang tải…</p>
   </section>
 
   <section id="tab-chiphi" role="tabpanel" aria-labelledby="tabbtn-chiphi" hidden>
-    <div class="cost-filter" id="cost-filter"></div>
-    <div id="costs"></div>
+    <p class="tab-loading">Đang tải…</p>
   </section>
 
   <section id="tab-phong" role="tabpanel" aria-labelledby="tabbtn-phong" hidden>
-    <div id="chosen-wrap">
-      <h2>Chỗ ở đã chọn</h2>
-      <div id="chosen"></div>
-    </div>
-    <details class="alts" id="alts">
-      <summary><span id="alts-title">Các lựa chọn khác</span><small id="alts-count"></small></summary>
-      <p class="hint">Xếp theo giá tăng dần. Chạm vào từng chỗ để xem chi tiết.</p>
-      <div id="alt-list"></div>
-    </details>
-    <details class="roomcalc" id="roomcalc" open>
-      <summary><span>🧮 Bộ tính phòng</span><small>theo số người</small></summary>
-      <p class="hint">Nhập số người, số đêm và giá từng loại phòng. Bộ tính cho biết cần bao nhiêu phòng, tổng tiền và tiền mỗi người.</p>
-      <div class="rc-top">
-        <label>Số người <input type="number" id="rc-people" min="1" inputmode="numeric"></label>
-        <label>Số đêm <input type="number" id="rc-nights" min="1" inputmode="numeric"></label>
-      </div>
-      <div id="rc-rows"></div>
-      <button type="button" class="rc-add">＋ Thêm loại phòng</button>
-      <div id="rc-result" class="rc-result"></div>
-    </details>
+    <p class="tab-loading">Đang tải…</p>
   </section>
 
   <section id="tab-thanhvien" role="tabpanel" aria-labelledby="tabbtn-thanhvien" hidden>
-    <h2>Quản lý thành viên</h2>
-    <div id="members-tab"></div>
+    <p class="tab-loading">Đang tải…</p>
   </section>
   <section id="tab-anh" role="tabpanel" aria-labelledby="tabbtn-anh" hidden>
-    <h2>Ảnh chuyến đi</h2>
-    <div id="photos"></div>
+    <p class="tab-loading">Đang tải…</p>
   </section>
 
   <footer id="footer"></footer>
@@ -115,6 +86,6 @@
 <script src="routes.js?v=2"></script>
 <script src="../../core/v1/sheet.js?v=12"></script>
 <script src="../../core/v1/db.js?v=12"></script>
-<script src="../../core/v1/app.js?v=227"></script>
+<script src="../../core/v1/app.js?v=232"></script>
 </body>
 </html>

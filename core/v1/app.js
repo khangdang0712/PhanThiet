@@ -191,6 +191,7 @@ function slotHtml(it, si) {
   </li>`;
 }
 function renderDay(i) {
+  if (!tabLoaded.lichtrinh) return;   // HTML của tab Lịch trình chưa tải: vẽ khi tải xong
   currentDay = i;
   store(() => localStorage.setItem(DAY_KEY, String(i)));
   document.querySelectorAll(".day-btn").forEach((b, k) => b.setAttribute("aria-selected", k === i));
@@ -223,6 +224,7 @@ function daysUntilTrip(now = nowDate()) {
   return Math.round((start - today) / 864e5);
 }
 function renderToday() {
+  if (!tabLoaded.homnay) return;   // HTML của tab Hôm nay chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   const box = $("today"); if (!box) return;
   if (!ITINERARY.length) { box.innerHTML = ""; return; }
   const now = nowDate(), di = todayDayIndex(now), nowMin = now.getHours() * 60 + now.getMinutes();
@@ -255,6 +257,7 @@ function renderToday() {
     <button type="button" class="today-open" data-d="${di}">Xem cả ngày ›</button>`;
 }
 function renderItinerary() {
+  if (!tabLoaded.lichtrinh) return;   // HTML của tab Lịch trình chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   $("itin-title").textContent = TRIP.itineraryTitle || "Lịch trình";
   $("itin-intro").textContent = itinIntro;
   $("itin-intro").insertAdjacentHTML("afterend", dataSourceNote());
@@ -322,8 +325,8 @@ async function loadItinerary() {
     applyItinerary(cached.d, "cache", cached.at);
     renderItinerary(); renderCosts(); renderPhotos();
   } else {
-    $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
-    $("costs").innerHTML = `<p class="data-src">Đang tải chi phí…</p>`;
+    if (tabLoaded.lichtrinh) $("itinerary").innerHTML = `<p class="data-src">Đang tải lịch trình…</p>`;
+    if (tabLoaded.chiphi) $("costs").innerHTML = `<p class="data-src">Đang tải chi phí…</p>`;
   }
   try {
     const { d, src } = await fetchTrip();
@@ -604,6 +607,7 @@ function mapTileLayer() {
 }
 
 function initMap() {
+  if (!tabLoaded.lichtrinh) return;   // bản đồ nằm trong tab Lịch trình: tạo khi tab đã tải
   const box = $("trip-map-box");
   if (!box) return;
   const hasPoints = ITINERARY.some((_, i) => { const { main, alts } = dayPoints(i); return main.some(p => !p.base) || alts.length; });
@@ -899,6 +903,7 @@ function costCards(items) {
 }
 
 function renderCosts() {
+  if (!tabLoaded.chiphi) return;   // HTML của tab Chi phí chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   const mode = costMode, items = costItems(mode).filter(i => includeOptional || !i.optional), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
   const modeBar = `<div class="cost-mode" role="tablist">
@@ -1050,7 +1055,7 @@ function acctName() {
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
 function renderMembersTab(msg = "") {
-  if (!canEdit()) return;
+  if (!tabLoaded.thanhvien || !canEdit()) return;   // HTML của tab Thành viên chưa tải, hoặc không phải chế độ Sửa
   const names = TRIP.members || [];
   $("members-tab").innerHTML = `
     <section class="mt-card">
@@ -1821,6 +1826,7 @@ document.addEventListener("input", e => {
   rcSave(); renderRoomCalcOut();
 });
 function renderRooms() {
+  if (!tabLoaded.phong) return;   // nội dung tab Phòng chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   const chosen = PLACES.find(p => p.id === TRIP.chosen);
   const others = sortedPlaces().filter(p => p !== chosen);
   $("chosen-wrap").hidden = !chosen;
@@ -1852,7 +1858,8 @@ function collectReceiptGroups() {
 function renderPhotos() {
   receiptGroups = collectReceiptGroups();
   const hasAny = receiptGroups.length || PHOTO_LIST.length || TRIP.albumUrl;
-  updateTabs();
+  updateTabs();   // luôn cập nhật hiện/ẩn tab, kể cả khi HTML tab Ảnh chưa tải
+  if (!tabLoaded.anh) return;
   if (!hasAny) {
     $("photos").innerHTML = `<div class="empty-photos">
       <p class="ep-icon" aria-hidden="true">📸</p>
@@ -2013,7 +2020,35 @@ function closeLightbox() {
 
 /* ---------- Tabs ---------- */
 const TABS = { homnay: "tab-homnay", lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong", anh: "tab-anh", thanhvien: "tab-thanhvien" };
+/* ---------- Tab tải khi cần: mỗi tab là tabs/<tab>/index.html + style.css trong thư mục riêng ----------
+   Chỉ tải khi người dùng mở tab lần đầu (tiết kiệm mạng khi mở trang). Khi tải xong, gọi TAB_ON_LOAD[tab] để vẽ. */
+const tabLoaded = {}, tabLoading = {};
+const TAB_ON_LOAD = {};   // tab → hàm vẽ nội dung sau khi HTML của tab đã có trong trang
+TAB_ON_LOAD.phong = () => renderRooms();
+TAB_ON_LOAD.homnay = () => renderToday();
+TAB_ON_LOAD.thanhvien = () => renderMembersTab();
+TAB_ON_LOAD.chiphi = () => renderCosts();
+TAB_ON_LOAD.anh = () => renderPhotos();
+TAB_ON_LOAD.lichtrinh = () => { renderItinerary(); initMap(); };
+const TAB_MODULES = ["lichtrinh", "homnay", "phong", "thanhvien", "chiphi", "anh"];   // tab đã chuyển sang thư mục riêng (tabs/<tab>/); các tab khác vẫn nằm sẵn trong index.html
+function ensureTab(key) {
+  if (tabLoaded[key] || !TAB_MODULES.includes(key)) return Promise.resolve();
+  if (!tabLoading[key]) tabLoading[key] = (async () => {
+    const res = await fetch(`tabs/${key}/index.html?v=1`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    $(TABS[key]).innerHTML = await res.text();
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=1` });
+    document.head.appendChild(link);
+    tabLoaded[key] = true;
+    TAB_ON_LOAD[key]?.();
+  })().catch(() => {
+    tabLoading[key] = null;
+    $(TABS[key]).innerHTML = `<p class="tab-loading">Không tải được nội dung. Thử tải lại trang.</p>`;
+  });
+  return tabLoading[key];
+}
 function showTab(name, push) {
+  ensureTab(name);
   Object.entries(TABS).forEach(([key, id]) => {
     $(id).hidden = key !== name;
     $("tabbtn-" + key).setAttribute("aria-selected", key === name);
@@ -2076,7 +2111,7 @@ const CLICKS = [
     box.dataset.view = settleView;
     box.querySelectorAll(".vw-btn").forEach(b => b.classList.toggle("on", b === el));
   }],
-  [".rot-open", el => openRotated(el.parentElement.nextElementSibling.querySelector("table"))],
+  [".rot-open", el => openRotated(el.closest(".settle-view").querySelector(".table-wrap.desk table"))],
   [".rot-close", () => $("rot-view").hidden = true],
   [".rot-flip", () => $("rot-view").classList.toggle("cw")],   // đổi chiều xoay: ngược kim đồng hồ / thuận
   [".ed-toggle", () => { editCollapsed = !editCollapsed; renderCosts(); }],

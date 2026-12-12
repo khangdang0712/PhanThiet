@@ -1,0 +1,156 @@
+/* itinerary.css — Tab Lịch trình: chọn ngày, dòng thời gian, khung giờ, lựa chọn A/B/C.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/* ======================================================================
+   [LỊCH TRÌNH] ngày (chọn ngày, nội dung ngày), dòng thời gian, khung giờ, lựa chọn A/B/C, nút xem thêm
+   ====================================================================== */
+.day-theme { margin: 0; padding: 10px 16px 0; color: var(--muted); font-size: var(--fs-sm); }
+.choices {
+    display: flex; gap: 10px;
+    overflow-x: auto; scroll-snap-type: x mandatory;
+    padding-bottom: 6px; margin-right: -16px; padding-right: 16px;
+  }
+.itin-intro { color: var(--muted); font-size: var(--fs-sm); margin: 4px 0 16px; }
+/* ===== Lịch trình: thiết kế cho điện thoại ===== */
+/* Chọn ngày */
+.day-nav { display: flex; gap: 8px; margin: 4px 0 14px; }
+.day-btn {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 8px 6px; border-radius: var(--r-md); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600;
+}
+.day-btn small { font-size: var(--fs-xs); font-weight: 500; }
+.day-view .day-theme { padding: 0; margin: 0 0 12px; }
+/* Dòng thời gian */
+.tl-list { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl { position: relative; padding: 0 0 22px 24px; }
+.tl::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line); }
+.tl:last-child::before { display: none; }
+.tl-dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--hero-a); box-shadow: 0 0 0 3px var(--bg); }
+.tl-body { min-width: 0; }
+.tl-head { display: flex; align-items: baseline; gap: 8px; }
+.tl-time { flex: 0 0 auto; font-weight: 700; font-size: var(--fs-sm); color: var(--sea); font-variant-numeric: tabular-nums; }
+.tl-title { margin: 0; font-size: var(--fs-base); line-height: 1.35; font-weight: 600; text-wrap: balance; }
+.tl-tags { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+/* Chọn phương án A/B/C */
+.opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.opt-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 7px 12px; border-radius: var(--r-pill); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-size: var(--fs-sm); text-align: left;
+}
+.opt-chip b { font-size: var(--fs-xs); color: var(--sea); }
+.opt-chip[aria-selected="true"] b { color: var(--on-hero); }
+.opt-panel { margin-top: 10px; }
+.next-day {
+  width: 100%; margin: 4px 0 8px; padding: 12px; border-radius: var(--r-md); cursor: pointer;
+  border: 1px solid var(--hero-a); background: var(--surface); color: var(--sea);
+  font: inherit; font-size: var(--fs-base); font-weight: 600;
+}
+.badge.opt { background: var(--sea-soft); color: var(--text); }
+.itin-gal .gallery { aspect-ratio: 4 / 3; }
+.itin-gal .gallery img { object-fit: contain; background: var(--surface-2); }
+.itin-gal.with-info .gallery { aspect-ratio: auto; align-items: flex-start; }
+.itin-gal.with-info figure { display: flex; flex-direction: column; }
+/* khung ảnh cao bằng khung 4:3 để ảnh phủ kín (object-fit: cover) */
+.itin-gal.with-info .ph { height: auto; }
+.itin-gal.with-info figure img { aspect-ratio: 4 / 3; height: auto; }
+.itin-gal.with-info .gal-btn { top: 0; transform: none; margin-top: calc(37.5% - 15px); }
+.itin-gal .gal-btn { width: 30px; height: 30px; line-height: 30px; font-size: var(--fs-base); }
+.itin-gal .gal-count { top: 8px; bottom: auto; right: 8px; }
+/* Ảnh rộng hết chiều ngang, chạm để phóng to */
+.tl-body .itin-gal { margin-top: 10px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.tl-body .itin-gal .gallery { aspect-ratio: 4 / 3; }
+.tl-body .itin-gal.with-info .gallery { aspect-ratio: auto; }
+.tl-body .itin-gal img { cursor: zoom-in; }
+.tl-body .itin-gal .credit { right: 42px; }
+.tl-body .itin-gal .gal-count { top: 8px; right: 8px; bottom: auto; }
+.map-variants .opt-chip { margin: 0; }
+.tab:focus-visible, .day-btn:focus-visible, .opt-chip:focus-visible, .next-day:focus-visible,
+.map-btn:focus-visible, .jump-map:focus-visible, .mp-chip:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+
+/* sửa lịch trình (chế độ Sửa): nút nhỏ, không làm rối khung giờ */
+.day-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.day-tools button { padding: 6px 12px; border: 1px dashed var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.sl-tools { display: inline-flex; gap: 4px; margin-left: auto; flex: 0 0 auto; }
+.sl-tools button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+
+/* map.css — Bản đồ lộ trình, ghim, nhãn địa điểm, chỉ đường, chọn điểm.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/* Bản đồ lộ trình */
+.trip-map-box { margin: 18px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.map-h { margin: 0 0 10px; font-size: var(--fs-lg); }
+.map-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.map-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600;
+}
+.map-btn i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.map-variants { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; font-size: var(--fs-sm); color: var(--muted); }
+.trip-map {
+  aspect-ratio: 4 / 3; max-height: 70vh; width: 100%; border-radius: var(--r-md); overflow: hidden;
+  border: 1px solid var(--line); background: var(--surface-2); z-index: 0;
+}
+.map-hint { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.mk-wrap { background: none; border: 0; }
+.mk {
+  display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--c); color: var(--on-accent); font: 700 13px/1 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); box-sizing: border-box;
+}
+.mk.alt { width: 20px; height: 20px; margin: 3px; background: #fff; color: var(--c); border: 2px dashed var(--c); font-size: var(--fs-xs); }
+.mk.base { background: #fff; font-size: var(--fs-base); border-color: #1d2a33; }
+.mk-arrow {
+  display: block; width: 0; height: 0; margin: 2px 3px;
+  border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-left: 12px solid var(--c);
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff);
+}
+.mp { display: grid; gap: 3px; min-width: 160px; font: 13px/1.35 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; color: #1d2a33; }
+.mp b { font-size: var(--fs-sm); }
+.mp small { color: #5f6d76; }
+.mp a { margin-top: 4px; font-weight: 600; color: #0e7c8c; }
+/* Tên địa điểm cạnh ghim — nền tối để tách khỏi nền sáng của bản đồ */
+.leaflet-tooltip.mk-label {
+  padding: 1px 7px; border: 1px solid rgba(255,255,255,.85); border-radius: var(--r-sm); box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  background: #1d2a33; color: var(--on-accent); font: 600 12px/1.4 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; white-space: nowrap;
+}
+.leaflet-tooltip.mk-label::before { display: none; }
+.leaflet-tooltip.mk-label.alt { background: #4a5a64; font-weight: 500; }
+.leaflet-tooltip.mk-label.base { background: #e8590c; }
+.jump-map {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 8px 14px; border-radius: var(--r-pill); cursor: pointer;
+  border: 1px solid var(--hero-a); background: var(--sea-soft); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600;
+}
+/* Tổng km mỗi ngày */
+.map-total { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; font-size: var(--fs-sm); color: var(--muted); }
+.map-total:empty { display: none; }
+.map-total span { display: inline-flex; align-items: center; gap: 6px; }
+.map-total i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.map-total b { color: var(--text); }
+.leaflet-tooltip.mk-label em { font-style: normal; font-weight: 500; opacity: .8; margin-left: 2px; }
+.leaflet-tooltip.mk-label em::before { content: "· "; }
+.map-gmaps { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.map-gmaps .gmaps-day { margin-top: 0; justify-content: flex-start; }
+.map-gmaps .gmaps-day i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
+/* Tự chọn điểm mở trên Google Maps */
+.map-pick { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); display: grid; gap: 8px; }
+.mp-h { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.mp-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: var(--r-pill); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm);
+}
+.mp-chip i {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 50%;
+  background: var(--c); color: var(--on-accent); font: 700 11px/1 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; font-style: normal;
+}
+.mp-chip[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--on-hero); }
+.mp-from { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-from .map-btn { font-size: var(--fs-sm); padding: 5px 10px; }
+.mp-sum { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.mp-clear { margin-left: 6px; padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.mp-go { margin-top: 0; justify-content: center; }
+.mp-note { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.mp a { display: block; }
