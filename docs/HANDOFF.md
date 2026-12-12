@@ -61,7 +61,8 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 - **Phòng:** hiện đang **ẩn** (nút tab bị `hidden`). Có bộ tính phòng (theo số người, giá, sức chứa) tự nhớ trên máy. Lựa chọn chỗ ở vẫn lấy từ `PLACES` trong `data.js`.
 - **Ảnh:** ảnh sau chuyến và ảnh hoá đơn.
 - **Hôm nay:** tự chọn ngày theo ngày hiện tại, hiện khung đang diễn ra và khung tiếp theo (khung cuối trong ngày giữ đến nửa đêm), tự mở khi đang trong chuyến.
-- **Ẩn/hiện tab cho khách:** thanh "Tab hiển thị" chỉ hiện ở chế độ Sửa; không cho tắt tab cuối cùng.
+- **Ẩn/hiện tab cho khách:** thanh "Tab hiển thị" chỉ hiện ở chế độ Sửa. Không cho tắt tab cuối cùng, và không cho tắt tab mặc định của giai đoạn hiện tại.
+- **Tab mặc định khi mở trang** (chỉ khi link không có `#tab`): trước chuyến → Lịch trình; trong chuyến → Hôm nay; sau chuyến → Chi phí. Nếu tab đó bị ẩn với khách thì về Lịch trình (hoặc tab đầu tiên đang hiện).
 - **QR chuyển khoản:** editor tải ảnh lên bucket `qr`; hiện trong popup "Nộp cho <người giữ tiền>".
 - **Chế độ:** nút 👁 Đang xem / ✏️ Đang sửa nằm ngoài thanh tab (chỉ editor đã đăng nhập thấy).
 - **Đăng nhập trong chuyến:** nút "Đăng nhập" hiện với khách (như trước), mở popup chọn người sửa, mật khẩu, hoặc link email.
@@ -99,7 +100,7 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Tìm địa điểm / toạ độ:** gợi ý và tìm toạ độ gọi Photon trực tiếp từ trình duyệt. Chưa kiểm chứng hết trên điện thoại thật. Có thể thêm Google Places qua Supabase Edge Function (cần khoá Google Maps trong Secrets).
 - **Đăng nhập bằng link email:** đã có ở trang chủ và trong chuyến; cần kiểm tra thật vì cần email đăng nhập.
 - **Email đăng nhập:** chưa cấu hình SMTP riêng (Brevo đang chờ xác minh). Gửi email mặc định bị giới hạn.
-- **Tab Hôm nay trong dữ liệu đang bị tắt** (`homnay: false` trong `tab_visibility`). Cần bật lại trong thanh "Tab hiển thị" ở chế độ Sửa.
+- **Tab hiển thị đang cấu hình cho khách:** hiện chỉ bật Chi phí (`tab_visibility` có `lichtrinh: false`, `homnay: false`). Khách mở trang sẽ vào Chi phí. Cần editor bật lại Lịch trình và Hôm nay trong thanh "Tab hiển thị" ở chế độ Sửa, để khách thấy đúng tab mặc định.
 - **Rút gọn link:** các phương án đã nêu: (1) dịch vụ rút gọn link, (2) tên miền riêng gắn vào GitHub Pages bằng file `CNAME`, (3) đổi tên repo (không khuyến nghị). Chưa chọn.
 - **Đường trên bản đồ:** sửa điểm trên web chưa cập nhật `routes.js`. Muốn cập nhật thì chạy `python3 tools/build_routes.py phan-thiet-2026`.
 - **Lựa chọn A/B/C** chưa sửa được trên web (chỉ sửa khung giờ).
@@ -127,5 +128,5 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 ## 9. Trạng thái code hiện tại
 
 - Commit mới nhất trên `main`: xem `git log -1` (sau khi push phiên này, gồm: lựa chọn A/B/C trên web, db/013, sửa tab Ảnh của template).
-- Phiên bản: `app.js?v=238` (trang chuyến), `popups.css?v=37`, `index.html` của trang chủ dùng `trips.js?v=4`.
+- Phiên bản: `app.js?v=240` (trang chuyến), `popups.css?v=37`, `index.html` của trang chủ dùng `trips.js?v=4`.
 - Template đã đồng bộ tab Ảnh với chuyến.

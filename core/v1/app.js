@@ -217,6 +217,15 @@ const minOf = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); retu
 function todayDayIndex(now = nowDate()) {
   return ITINERARY.findIndex(d => { const x = dmOf(d.date); return x && x.d === now.getDate() && x.m === now.getMonth() + 1; });
 }
+// vị trí hôm nay so với chuyến: trước (before), đang đi (during) hay đã kết thúc (after)
+function tripPhase(now = nowDate()) {
+  const first = dmOf(ITINERARY[0]?.date), last = dmOf(ITINERARY[ITINERARY.length - 1]?.date);
+  if (!first || !last) return "before";
+  const y = now.getFullYear(), today = new Date(y, now.getMonth(), now.getDate());
+  if (today < new Date(y, first.m - 1, first.d)) return "before";
+  if (today > new Date(y, last.m - 1, last.d)) return "after";
+  return "during";
+}
 // chuyến đi còn bao nhiêu ngày so với hôm nay (lấy ngày đầu tiên của lịch trình)
 function daysUntilTrip(now = nowDate()) {
   const first = dmOf(ITINERARY[0]?.date); if (!first) return null;
@@ -267,10 +276,14 @@ function renderItinerary() {
     </button>`).join("");
   renderDay(currentDay);
   renderToday();
-  // đang trong chuyến đi (và không mở link có #tab): mở thẳng tab Hôm nay, chỉ một lần khi tải trang
+  // tab mặc định khi mở trang (chỉ một lần, và không có #tab trên link):
+  // trước chuyến → Lịch trình; trong chuyến → Hôm nay; sau chuyến → Chi phí. Tab đó bị ẩn với khách thì về Lịch trình.
   if (!autoTabDone) {
     autoTabDone = true;
-    if (!location.hash && todayDayIndex() >= 0 && tabOn("homnay")) showTab("homnay", false);
+    if (!location.hash) {
+      const want = { before: "lichtrinh", during: "homnay", after: "chiphi" }[tripPhase()];
+      if (tabOn(want)) showTab(want, false);
+    }
   }
 }
 let autoTabDone = false;
@@ -1106,6 +1119,9 @@ function renderVisBar() {
     `<small class="vis-msg" id="vis-msg"></small>`;
 }
 async function setTabVisible(k, on) {
+  // tab mặc định của giai đoạn hiện tại (trước: Lịch trình; trong: Hôm nay; sau: Chi phí) không được ẩn
+  const defaultNow = { before: "lichtrinh", during: "homnay", after: "chiphi" }[tripPhase()];
+  if (!on && k === defaultNow) { $("vis-msg").textContent = "Không thể ẩn tab này vì đang là tab mặc định của giai đoạn chuyến đi."; return; }
   await checkEditor();
   if (!canEdit()) { $("vis-msg").textContent = "Chưa có quyền sửa."; return; }
   if (!on && !Object.keys(TAB_DEFAULT).some(x => x !== k && storedTab(x))) { $("vis-msg").textContent = "Phải có ít nhất 1 tab được hiển thị."; return; }
