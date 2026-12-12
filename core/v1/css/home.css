@@ -11,3 +11,8 @@
 .trip-card h3 { margin: 0; font-size: var(--fs-lg); }
 .trip-card .tc-meta { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
 .home-section h2 { margin-top: 24px; }
+
+/* trang chủ: nút đăng nhập ở góc phải, chuyến riêng tư */
+.home-login { float: right; margin-top: -4px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.home-login.in { background: var(--on-hero); color: var(--hero-b); }
+.trip-private { margin-left: 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }

@@ -12,19 +12,30 @@
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
 <link rel="stylesheet" href="core/v1/css/popups.css?v=1">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
-<link rel="stylesheet" href="core/v1/css/home.css?v=1">
+<link rel="stylesheet" href="core/v1/css/home.css?v=3">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình</p>
+    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
     <h1>🧳 Các chuyến đi</h1>
   </div>
 </header>
 <main class="wrap">
-  <div id="home"></div>
+  <div id="home"><p class="tab-loading">Đang tải danh sách…</p></div>
 </main>
-<script src="trips.js?v=2"></script>
+<dialog id="login-dlg" class="cost-dlg">
+  <form method="dialog" class="cost-form" id="login-form">
+    <h3>Đăng nhập editor</h3>
+    <div class="ed-login"><span class="sel"><select name="email" aria-label="Người sửa"></select></span>
+      <input type="password" name="password" placeholder="Mật khẩu" autocomplete="current-password"></div>
+    <details class="ed-magic"><summary>Không nhớ mật khẩu? Gửi link qua email</summary>
+      <div class="ed-login"><button type="button" class="login-magic">Gửi link đăng nhập</button></div></details>
+    <p class="ed-msg" id="login-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="login-cancel">Huỷ</button><button type="submit" class="login-submit">Đăng nhập</button></div>
+  </form>
+</dialog>
+<script src="trips.js?v=4"></script>
 <script>
 (function () {
   // Mở thẳng chuyến mặc định, trừ khi link có ?all
@@ -34,21 +45,111 @@
   }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const LABEL = { upcoming: "Sắp đi", ongoing: "Đang đi", done: "Đã đi" };
+  const KEY = "trip-auth";   // cùng khoá với các chuyến (core/v1/app.js)
+  const SB = SITE_SUPABASE;
+
+  // ---- phiên đăng nhập ----
+  let session = null;
+  try { session = JSON.parse(localStorage.getItem(KEY)); } catch (e) { session = null; }
+  const saveSession = s => { session = s; try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch (e) {} };
+  const authHeaders = () => ({ apikey: SB.anonKey, Authorization: "Bearer " + (session?.access_token || SB.anonKey), "Content-Type": "application/json" });
+  async function login(email, password) {
+    const res = await fetch(SB.url + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: SB.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+    if (!res.ok) throw new Error(res.status === 400 ? "Email hoặc mật khẩu chưa đúng" : "Không đăng nhập được (" + res.status + ")");
+    const j = await res.json();
+    saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email });
+  }
+  // đăng nhập bằng link qua email: Supabase trả token trong #hash, nhận rồi xoá khỏi thanh địa chỉ
+  (function captureFromHash() {
+    const h = new URLSearchParams(location.hash.slice(1)), access = h.get("access_token");
+    if (!access) return;
+    saveSession({ access_token: access, refresh_token: h.get("refresh_token"), expires_at: Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600) });
+    history.replaceState(null, "", location.pathname + location.search);
+  })();
+  // kiểm tra quyền editor ở server (hàm is_editor), không tin dữ liệu trên máy
+  async function isEditor() {
+    if (!session) return false;
+    try {
+      const res = await fetch(SB.url + "/rest/v1/rpc/is_editor", { method: "POST", headers: authHeaders(), body: "{}" });
+      return res.ok && (await res.json()) === true;
+    } catch (e) { return false; }
+  }
+
+  // ---- danh sách chuyến ----
   const card = t => `
     <a class="trip-card" href="trips/${esc(t.slug)}/">
       <div class="cover">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
       <div class="tc-body">
-        <h3>${esc(t.emoji || "")} ${esc(t.title)}</h3>
-        <p class="tc-meta">${esc(t.dates)} · ${t.people} người · ${t.nights} đêm</p>
-        <span class="trip-status st-${esc(t.status)}">${LABEL[t.status] || ""}</span>
+        <h3>${esc(t.emoji || "")} ${esc(t.title)}${t.is_public === false ? ` <small class="trip-private">🔒 Riêng tư</small>` : ""}</h3>
+        <p class="tc-meta">${esc(t.dates || "")}${t.people ? ` · ${t.people} người` : ""}${t.nights ? ` · ${t.nights} đêm` : ""}</p>
+        ${t.status ? `<span class="trip-status st-${esc(t.status)}">${LABEL[t.status] || ""}</span>` : ""}
       </div>
     </a>`;
-  const list = TRIPS.filter(t => !t.hidden);
-  const sec = (title, items) => items.length ? `<section class="home-section"><h2>${title}</h2><div class="trip-list">${items.map(card).join("")}</div></section>` : "";
-  document.getElementById("home").innerHTML =
-    sec("Sắp đi và đang đi", list.filter(t => t.status !== "done")) +
-    sec("Đã đi", list.filter(t => t.status === "done")) ||
-    `<p class="hint">Chưa có chuyến nào. Thêm chuyến vào trips.js.</p>`;
+  const render = (list, note) => {
+    const sec = (title, items) => items.length ? `<section class="home-section"><h2>${title}</h2><div class="trip-list">${items.map(card).join("")}</div></section>` : "";
+    document.getElementById("home").innerHTML = note +
+      (sec("Sắp đi và đang đi", list.filter(t => t.status !== "done")) + sec("Đã đi", list.filter(t => t.status === "done")) ||
+      `<p class="hint">Chưa có chuyến nào.</p>`);
+  };
+  // thông tin hiển thị (emoji, ảnh, trạng thái) lấy từ trips.js theo tên chuyến; database quyết định chuyến nào hiện
+  const meta = Object.fromEntries(TRIPS.map(t => [t.slug, t]));
+  async function loadTrips() {
+    try {
+      const res = await fetch(SB.url + "/rest/v1/trips?select=slug,title,date_range,people_count,nights,is_public&order=created_at.asc", { headers: authHeaders() });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const rows = await res.json();
+      const list = rows.filter(r => !(meta[r.slug]?.hidden)).map(r => ({
+        status: "upcoming", ...meta[r.slug], slug: r.slug, title: r.title, dates: r.date_range,
+        people: r.people_count, nights: r.nights, is_public: r.is_public,
+      }));
+      render(list, "");
+    } catch (e) {
+      // không đọc được database: dùng danh sách có sẵn trong trips.js
+      render(TRIPS.filter(t => !t.hidden).map(t => ({ ...t, is_public: true })), `<p class="hint">Đang hiện danh sách dự phòng (không tải được dữ liệu mới).</p>`);
+    }
+  }
+
+  // ---- nút đăng nhập / đăng xuất ----
+  const btn = document.getElementById("home-login"), dlg = document.getElementById("login-dlg"), form = document.getElementById("login-form");
+  async function refreshAuthUi() {
+    const ok = await isEditor();
+    if (session && !ok) saveSession(null);   // đăng nhập nhưng không phải editor: coi như chưa đăng nhập
+    btn.textContent = session ? "Đăng xuất" : "Đăng nhập";
+    btn.classList.toggle("in", !!session);
+    loadTrips();
+  }
+  // danh sách người sửa lấy từ trips.js (SITE_EDITORS)
+  form.elements.email.innerHTML = SITE_EDITORS.map(e => `<option value="${esc(e.email)}">${esc(e.name || e.email)}</option>`).join("");
+  btn.addEventListener("click", async () => {
+    if (session) { saveSession(null); refreshAuthUi(); return; }
+    document.getElementById("login-msg").textContent = "";
+    form.elements.password.value = ""; dlg.showModal();
+  });
+  dlg.querySelector(".login-magic").addEventListener("click", async () => {
+    const msg = document.getElementById("login-msg"), email = form.elements.email.value;
+    msg.textContent = "Đang gửi link…";
+    try {
+      const res = await fetch(SB.url + "/auth/v1/otp?redirect_to=" + encodeURIComponent(location.origin + location.pathname + "?all"), { method: "POST",
+        headers: { apikey: SB.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email, create_user: true }) });
+      if (!res.ok) throw new Error(res.status);
+      msg.textContent = "Đã gửi link. Mở thư và bấm link để đăng nhập (xem cả mục Spam).";
+    } catch (e) { msg.textContent = "Không gửi được link (" + e.message + ")."; }
+  });
+  dlg.querySelector(".login-cancel").addEventListener("click", () => dlg.close());
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const msg = document.getElementById("login-msg");
+    msg.textContent = "Đang đăng nhập…";
+    try {
+      await login(form.elements.email.value, form.elements.password.value);
+      if (!(await isEditor())) { saveSession(null); msg.textContent = "Tài khoản này chưa có quyền sửa."; return; }
+      dlg.close(); refreshAuthUi();
+    } catch (err) { msg.textContent = err.message; }
+  });
+
+  refreshAuthUi();
+  // mở từ link (…?all&login): tự mở hộp đăng nhập
+  if (new URLSearchParams(location.search).has("login") && !session) dlg.showModal();
 })();
 </script>
 </body>

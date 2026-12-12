@@ -996,7 +996,7 @@ function summaryCards() {
 /* ---------- Đăng nhập + sửa chi phí (chỉ khi dữ liệu lấy từ Supabase) ----------
    Đăng nhập bằng magic link: Supabase gửi email, bấm link → trang nhận token trên URL (#access_token).
    Ai có trong bảng editors (db/002_editors.sql) mới ghi được; RLS kiểm tra, trang chỉ ẩn/hiện nút cho dễ dùng. */
-const AUTH_KEY = "trip-auth-" + (TRIP.slug || TRIP.title);
+const AUTH_KEY = "trip-auth";   // dùng chung: đăng nhập ở trang chủ vẫn còn khi mở chuyến
 let session = null, isEditorNow = false, editing = null;
 const pageUrl = () => location.origin + location.pathname;
 // chế độ xem: người có quyền sửa vẫn có thể xem như khách (lưu trên máy này)
@@ -1124,7 +1124,7 @@ function updateAcctBtn() {
   $("eye-btn").textContent = viewOnly ? "👁 Đang xem · Sửa" : "✏️ Đang sửa · Xem";
   const btn = $("acct-btn");
   if (!btn) return;
-  btn.hidden = !TRIP.supabase;
+  btn.hidden = !TRIP.supabase;   // nút đăng nhập của chuyến: như trước (khách bấm để đăng nhập)
   btn.textContent = (isEditorNow && viewOnly ? "👁 " : "") + acctName() + (session ? " ▾" : "");   // đang xem thì có icon con mắt
   btn.classList.toggle("in", !!session);
 }
@@ -2098,7 +2098,7 @@ const CLICKS = [
     catch (e) { msg.textContent = "Không gửi được link (" + e.message + ")."; }
   }],
   [".cost-logout", () => { saveSession(null); isEditorNow = false; $("acct-dlg").close(); updateAcctBtn(); renderCosts(); }],
-  [".acct-btn", () => openAcct()],
+  [".acct-btn", () => openAcct()],   // chỉ hiện khi đã đăng nhập: xem tài khoản và đăng xuất
   [".acct-close", () => $("acct-dlg").close()],
   [".flt-chip", el => {
     if (el.dataset.k === "opt") includeOptional = el.dataset.v === "1";
