@@ -56,9 +56,13 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 - **Trang chủ:** danh sách chuyến từ database (chuyến công khai), đăng nhập editor (chọn người sửa, mật khẩu, link email), chuyến riêng tư chỉ editor thấy.
 - **Lịch trình:** ngày, khung giờ, lựa chọn A/B/C, bản đồ với đường đi (`routes.js` do `tools/build_routes.py` sinh). Tab Lịch trình tải khi mở trang.
 - **Sửa lịch trình (chế độ Sửa):** sửa/thêm/xoá khung giờ, đổi thứ tự (↑ ↓), sửa ngày. Form khung giờ có: giờ (chọn mỗi 15 phút), loại, tiêu đề (có mẫu gợi ý), ghi chú, chi phí phát sinh (có dấu chấm), tìm địa điểm (gợi ý khi gõ qua Photon, nút 🔎 tìm toạ độ), toạ độ gần đúng, ảnh (xoá, thêm bằng link https://, có nguồn và trang gốc, mặc định gập lại), lựa chọn A/B/C (sửa tên, ghi chú, địa điểm, giá, chi phí; thêm; xoá; mặc định gập lại). Lựa chọn mới chưa có toạ độ nên chưa hiện ghim trên bản đồ.
-- **Chi phí:** khoản ước tính (gắn với khung giờ bằng ngày + giờ) và thực tế; chia theo người, loại trừ người không góp; ứng trước; người giữ tiền; mục **Quyết toán** gồm bảng/thẻ từng người (popup công thức, xem ngang) và "Ai chuyển cho ai" (mỗi người một dòng, đã trừ tiền cọc); mục **Chi tiết từng khoản** (lọc theo ngày/nhóm, dự phòng hiện ở đây); ảnh hoá đơn. Đã bỏ bảng "Tổng hợp các khoản chi phí" vì trùng với Chi tiết và thẻ tổng.
+- **Chi phí:** khoản ước tính (gắn với khung giờ bằng ngày + giờ) và thực tế; chia theo người, loại trừ người không góp; ứng trước; người giữ tiền; mục **Quyết toán** gồm bảng/thẻ từng người (bảng: Thành viên, Chi phí chung, [khoản miễn], Tiền đã cọc, Tổng/người, Ứng trước, Cần phải đóng — đã bỏ cột Trước cọc; Tổng/người = chi phí mỗi người − Tiền đã cọc, Cần phải đóng = Tổng/người − Ứng trước, theo yêu cầu 14/12; chỉ Cần phải đóng làm tròn đến nghìn, Chi phí / Tổng/người để nguyên số); bấm ô có công thức (Chi phí chung, khoản riêng, Tổng/người, Cần phải đóng — số gạch chân chấm) để xem popup cách tính; công thức Tổng/người ghi rõ từng khoản riêng, vd "Chi phí chung + Tiền thuê xe − Tiền đã cọc" (người được miễn thì không cộng); số có công thức gạch chân liền mảnh màu xanh nhạt (cột giữ kiểu thường) (popup công thức, xem ngang) và "Ai chuyển cho ai" (mỗi người một dòng, đã trừ tiền cọc); mục **Chi tiết từng khoản** (lọc theo ngày/nhóm, dự phòng hiện ở đây); ảnh hoá đơn. Đã bỏ bảng "Tổng hợp các khoản chi phí" vì trùng với Chi tiết và thẻ tổng.
 - **Thành viên:** đổi tên, thêm, xoá, người chi chính (chỉ ở chế độ Sửa). Chế độ Xem chỉ hiện danh sách tên.
-- **Phòng:** hiện đang **ẩn** (nút tab bị `hidden`). Bộ tính phòng nằm trên đầu tab, mặc định đóng, chỉ hiện ở chế độ Sửa (theo số người, giá, sức chứa, tự nhớ trên máy). Lựa chọn chỗ ở vẫn lấy từ `PLACES` trong `data.js`.
+- **Phòng:** tab ẩn/hiện với khách theo "Tab hiển thị". Bộ tính phòng đã bỏ hẳn (14/12, người dùng yêu cầu; trùng với Nhập giá thật / Chọn chỗ này). Danh sách chỗ ở lấy từ `trips.stays` (database) nếu có, không thì `PLACES` trong `data.js`.
+  - **Sửa chỗ ở trên web (chế độ Sửa, cần cột `trips.stays` — db/015):** "✨ Gợi ý chỗ ở" (tìm khách sạn / nhà nghỉ thật bằng Geoapify quanh các điểm trong lịch trình / chỗ ở đang chọn / trung tâm, lọc theo giá/phòng/đêm ước tính theo loại chỗ ở, link Booking.com điền sẵn ngày + số người + số phòng, "＋ Thêm vào danh sách"); mỗi chỗ có "✏️ Nhập giá thật" (tổng tiền, phòng, ghi chú → bỏ chữ "ước tính"), "⭐ Chọn chỗ này", "🗑 Xoá" (không xoá được chỗ đang chọn). Lưu cả danh sách vào `trips.stays`.
+  - Chỗ đang chọn giữ `costId` = khoản tiền phòng ở tab Chi phí. Chọn chỗ khác / nhập giá thật thì hộp thoại hỏi có sửa khoản đó (số tiền, tên khoản) không — nhập giá thật mặc định **không** tick nếu khoản đang khác giá chỗ ở (Phan Thiết: khoản 5.540.000 ≠ giá Hiệp Hòa 3.800.000).
+  - Chỗ đang chọn thành chỗ ở trên bản đồ / điểm xuất phát chỉ đường (TRIP.base); trùng chỗ ở gốc trong data.js thì giữ y hệt bản gốc; chỗ không có toạ độ thì không có ghim chỗ ở. **Đổi chỗ ở không tự sửa lịch trình** (khung "Nhận phòng"… sửa tay).
+  - Chỗ ở chưa có giá thật (`estimate`) có thêm link "🔎 Xem giá thật dd/mm–dd/mm" (Booking.com, ngày lấy từ ngày đầu / cuối lịch trình).
 - **Ảnh:** ảnh sau chuyến và ảnh hoá đơn.
 - **Hôm nay:** tự chọn ngày theo ngày hiện tại, hiện khung đang diễn ra và khung tiếp theo (khung cuối trong ngày giữ đến nửa đêm), tự mở khi đang trong chuyến.
 - **Ẩn/hiện tab cho khách:** thanh "Tab hiển thị" chỉ hiện ở chế độ Sửa. Không cho tắt tab cuối cùng, và không cho tắt tab mặc định của giai đoạn hiện tại.
@@ -67,7 +71,26 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 - **Chế độ:** nút 👁 Đang xem / ✏️ Đang sửa nằm ngoài thanh tab (chỉ editor đã đăng nhập thấy). Chế độ Xem không có nút thêm, sửa, xoá ở bất kỳ đâu (quy tắc chung).
 - **Đăng nhập trong chuyến:** nút "Đăng nhập" hiện với khách (như trước), mở popup chọn người sửa, mật khẩu, hoặc link email.
 
-- **Tạo chuyến mới trên web (editor):** nút "＋ Chuyến mới" ở trang chủ → điểm đến, ngày đi, ngày về, số người. Tạo chuyến riêng tư, các ngày (Thứ + dd/mm), và N thành viên tạm "Thành viên k". Lỗi giữa chừng thì xoá chuyến vừa tạo. Mở tại `chuyen/?slug=<slug>` (trang dùng chung, đọc từ database). Chưa kiểm tra với dữ liệu thật trên database.
+- **Tạo chuyến mới trên web (editor):** nút "＋ Chuyến mới" ở trang chủ, hai cách:
+  - **Chuyến trống:** điểm đến, ngày đi, ngày về, số người → chuyến riêng tư + các ngày (Thứ + dd/mm) + N thành viên tạm "Thành viên k" (người 1 là người chi chính).
+  - **✨ Tự lên kế hoạch** (không dùng AI), 3 bước — **chọn chỗ ở trước, xếp lịch sau** (người dùng chốt 14/12):
+    1. Nhập điểm đến, "Xuất phát từ", ngày, số người, "Tổng ngân sách", "Đi bằng" → "Tìm chỗ ở": tính ngân sách ra mức chỗ ở, tìm điểm tham quan, rồi tìm chỗ ở quanh **trung tâm khu tham quan** (điểm có tổng khoảng cách tới các điểm khác nhỏ nhất).
+    2. Chọn chỗ ở: 8 chỗ theo mức giá (đổi mức bằng các nút mức), mỗi chỗ có khoảng cách trung bình tới các điểm tham quan, giá ước tính, link "Xem giá thật dd/mm–dd/mm" (Booking.com điền sẵn ngày, số người, số phòng), "📷 Ảnh". Ô "Giá thật cả chuyến" (tuỳ chọn) → "Xếp lịch".
+    3. Ngân sách tính lại với tiền chỗ ở cố định (giá thật hoặc ước tính), phần còn lại chia cho ăn uống / vui chơi; lịch xếp quanh chỗ ở (khung "Nhận phòng · <tên>" có toạ độ, quán ăn tìm quanh chỗ ở). Vượt ngân sách thì báo tối thiểu bao nhiêu, nút "← Đổi chỗ ở". Xem trước → "Tạo chuyến" lưu khung giờ, lựa chọn A/B/C (quán), ảnh, khoản chi ước tính (người chi = Thành viên 1), `trips.stays` = chỗ đã chọn + 5 chỗ khác (chỗ đã chọn giữ `costId` = khoản tiền phòng).
+  - Lỗi giữa chừng thì xoá chuyến vừa tạo. Mở tại `chuyen/?slug=<slug>`. Thẻ chuyến ở trang chủ: chuyến có trong `trips.js` mở `trips/<slug>/`, chuyến tạo trên web mở `chuyen/?slug=`.
+  - Cần migration 010, 014 (quyền ghi slots, choices, images, xoá trips) và 015 (cột `trips.stays`). 14/12 người dùng thử lưu thật: bị 403 ở `choices` (013 chưa chạy) → viết 014. Chưa xác nhận lưu thành công sau khi chạy 014/015.
+  - **Tab Phòng cho chuyến tự lên kế hoạch:** chỗ đã chọn + tối đa 5 chỗ khác lưu trong `trips.stays` (JSON cùng cấu trúc `PLACES`), chỗ đã chọn là "dự kiến chọn" và thành chỗ ở (TRIP.base) trên bản đồ / chỉ đường. Giá = số phòng × số đêm × đơn giá theo loại chỗ ở (ước tính, ghi rõ). Ảnh: ảnh thật trên Wikimedia Commons nếu tên file khớp tên chỗ ở (thường chỉ khách sạn lớn), luôn kèm ảnh bản đồ vị trí (Geoapify, ghi "không phải ảnh chụp"); nút "Xem ảnh thật" (Google Hình ảnh) và link website / Booking.com. Ngày 1 của chuyến tự lên kế hoạch không xuất phát từ chỗ ở (`starts_at_base = false`).
+- **🧭 Chỉ đường trong trang** (`core/v1/directions.js` + `core/v1/css/directions.css`, tải khi bấm nút lần đầu; khoá Geoapify lấy từ `planner-config.js`):
+  - Nút ở khung giờ / lựa chọn A/B/C / điểm dừng (tab Lịch trình), tab Hôm nay, ô thông tin ghim bản đồ, thẻ chỗ ở (tab Phòng). Thay cho nút "📍 Chỉ đường" mở Google Maps (vẫn còn link "Mở Google Maps" trong ô ghim và cuối hộp chỉ đường; nút mở cả ngày trên Google Maps giữ nguyên).
+  - Từ: Vị trí của tôi (GPS) / điểm trước trong lịch / chỗ ở. Mặc định: đang trong chuyến → vị trí của tôi; trước chuyến → điểm trước. Đi bằng: xe máy / ô tô / đi bộ. Đường: Ngắn nhất (mặc định) / Nhanh nhất. Lựa chọn nhớ trên máy.
+  - Đường đi: Geoapify Routing (`type=short`), lỗi thì OSRM (routing.openstreetmap.de, xe máy dùng đường ô tô). Hướng dẫn từng bước dịch sang tiếng Việt từ loại rẽ + tên đường (API chỉ có tiếng Anh). Điểm chưa có toạ độ thì tìm theo chuỗi `map`.
+  - "▶ Bắt đầu đi": theo GPS, dải hướng dẫn lớn ("200 m nữa · Rẽ trái vào…"), tự chuyển bước, lệch đường > 45 m hai lần thì tự tìm đường mới, đến nơi (< 30 m) thì báo; loa 🔊 đọc hướng dẫn (giọng tiếng Việt của máy, nếu có); giữ màn hình sáng (Wake Lock).
+  - **Chưa thử trên điện thoại thật** (GPS, giọng đọc, giữ màn hình sáng).
+- **Bộ lên kế hoạch** (`core/v1/planner.js` + cấu hình `planner-config.js`, chỉ tải khi bấm "Lên kế hoạch"):
+  - Ngân sách: trừ đi lại xa (OSRM tính km) và dự phòng 8%; phần còn lại chia theo tỷ lệ Ở 35% / Ăn 40% / Vui chơi 15% / Đi lại tại chỗ 10%. Bắt đầu ở mức thấp nhất, lần lượt nâng hạng mục đang thấp nhất so với tỷ lệ nếu còn vừa tiền. Không bao giờ vượt ngân sách; không đủ thì báo ngân sách tối thiểu.
+  - Đơn giá (phòng/đêm, bữa ăn, vé, xăng, vé xe, vé máy bay) là **giá giả định** trong `planner-config.js`, hiện rõ là ước tính.
+  - Điểm tham quan + ảnh: Wikipedia tiếng Việt (tìm theo toạ độ, lọc bằng từ khoá nguyên từ có dấu trong config). Quán ăn, cà phê, khách sạn (và thêm điểm tham quan): **Geoapify** — cần khoá `geoapifyKey` trong `planner-config.js`. Chưa có khoá: thử OpenStreetMap (Overpass), thường quá tải → bữa ăn / chỗ ở để trống, chỉ có chi phí.
+  - Toạ độ điểm đến: Geoapify (khi có khoá; Photon từng trả tâm ranh giới cũ của Nha Trang nằm giữa biển), dự phòng Photon (xếp hạng thành phố → ranh giới thành phố cũ → thị trấn…, vì dữ liệu sau sáp nhập hành chính lộn xộn). Bản xem trước ghi tên địa danh tìm thấy để người dùng phát hiện nếu nhầm.
 
 ## 6. Migration Supabase (chạy theo thứ tự, không chạy lại file seed)
 
@@ -83,7 +106,10 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 | 010 | Quyền ghi `days`, `slots` cho editor | **Xác nhận lại** |
 | 011 | Quyền ghi `images` cho editor | **Xác nhận lại** |
 | 012 | `trips.is_public`, `trips.created_by`; quyền đọc chuyến theo công khai; chỉ editor tạo chuyến | **Đã chạy** (cột `is_public` tồn tại, chuyến Phan Thiết = công khai) |
-| 013 | Quyền ghi `choices` (lựa chọn A/B/C) cho editor | **Xác nhận lại** (cần để lưu lựa chọn trên web) |
+| 013 | Quyền ghi `choices` (lựa chọn A/B/C) cho editor | **Chưa chạy** (14/12: tạo chuyến bị 403 ở `choices`) — 014 gộp lại |
+| 014 | Quyền ghi `choices`, `images` và **xoá `trips`** cho editor (để "Chuyến mới" lưu đủ và tự xoá chuyến lỗi). Chạy lại an toàn | **Cần chạy** (chưa xác nhận) |
+| 015 | Cột `trips.stays` (jsonb): chỗ ở cho tab Phòng (chuyến tạo trên web, và Phan Thiết sau 016). Chạy lại an toàn | **Đã chạy** (14/12: cột tồn tại, Phan Thiết `stays = null`) |
+| 016 | Chép `PLACES` của Phan Thiết (data.js) vào `trips.stays`, giữ y hệt; Hiệp Hòa `chosen`, thêm `ll` (TRIP.base) và `costId` = khoản "Phòng Hiệp Hòa Resort…" (`ff3e31c6-…`). Chỉ ghi khi `stays` đang trống | **Cần chạy** — chưa chạy thì sửa chỗ ở trên web vẫn được (lần lưu đầu chép PLACES lên), nhưng không có `costId` nên không hỏi sửa khoản tiền phòng |
 
 Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính năng tương ứng sẽ báo lỗi khi lưu.
 
@@ -92,7 +118,7 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 **Refactor "chuyến lưu trong database" (đã đồng ý, đang làm):**
 - Bước 1 (xong, đã push `3a351e0`): đăng nhập ở trang chủ; danh sách chuyến lấy từ database, chỉ công khai với khách.
 - Bước 2 (chưa làm): một trang chuyến dùng chung đọc mọi thứ theo mã chuyến từ database, thay cho `data.js` riêng từng chuyến. Chuyển cấu hình (editors, gợi ý tên khoản, số người mặc định, thông tin hiển thị trên trang chủ như emoji/ảnh/trạng thái) lên database.
-- Bước 3 (chưa làm): nút tạo chuyến mới (chỉ editor), có lịch trống hoặc lịch mẫu.
+- Bước 3 (đã push 14/12): nút tạo chuyến mới (chỉ editor), chuyến trống hoặc tự lên kế hoạch theo ngân sách (mục 5).
 - Bước 4 (chưa làm): chuyển Phan Thiết sang cách mới, rồi bỏ các file cấu hình riêng.
 - **Chưa quyết định:** bảng con (ngày, khung giờ, chi phí, ảnh, thành viên) vẫn đọc công khai theo mã chuyến, nên chuyến riêng tư vẫn lộ dữ liệu nếu biết mã. Cần siết quyền đọc các bảng con theo `is_public` (sẽ làm ở bước 2).
 
@@ -102,15 +128,23 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Tìm địa điểm / toạ độ:** gợi ý và tìm toạ độ gọi Photon trực tiếp từ trình duyệt. Chưa kiểm chứng hết trên điện thoại thật. Có thể thêm Google Places qua Supabase Edge Function (cần khoá Google Maps trong Secrets).
 - **Đăng nhập bằng link email:** đã có ở trang chủ và trong chuyến; cần kiểm tra thật vì cần email đăng nhập.
 - **Email đăng nhập:** chưa cấu hình SMTP riêng (Brevo đang chờ xác minh). Gửi email mặc định bị giới hạn.
-- **Tab hiển thị đang cấu hình cho khách:** hiện chỉ bật Chi phí (`tab_visibility` có `lichtrinh: false`, `homnay: false`). Khách mở trang sẽ vào Chi phí. Cần editor bật lại Lịch trình và Hôm nay trong thanh "Tab hiển thị" ở chế độ Sửa, để khách thấy đúng tab mặc định.
+- **Tab khách thấy:** do editor quyết định trong thanh "Tab hiển thị" ở chế độ Sửa (lưu ở `trips.tab_visibility`). Tài liệu này không ghi cứng trạng thái hiện tại; muốn biết thì xem trong Supabase hoặc trên trang khi chưa đăng nhập. Khi đổi tab khách thấy, nhớ kiểm tra tab mặc định theo giai đoạn chuyến (mục 5) vẫn hiện với khách.
 - **Rút gọn link:** các phương án đã nêu: (1) dịch vụ rút gọn link, (2) tên miền riêng gắn vào GitHub Pages bằng file `CNAME`, (3) đổi tên repo (không khuyến nghị). Chưa chọn.
 - **Đường trên bản đồ:** sửa điểm trên web chưa cập nhật `routes.js`. Muốn cập nhật thì chạy `python3 tools/build_routes.py phan-thiet-2026`.
 - **Lựa chọn A/B/C** chưa sửa được trên web (chỉ sửa khung giờ).
 - **Ô "Giá tham khảo"** đã bỏ khỏi form; dữ liệu cũ vẫn hiện trên lịch trình (chưa quyết định ẩn hay giữ).
-- **Phòng:** tab đang ẩn; lựa chọn chỗ ở vẫn sửa bằng tay trong `data.js`.
+- **Phòng:** sửa chỗ ở trên web đã có (mục 5), chưa lưu thật lần nào. Phan Thiết cần chạy db/016 để có `costId`. `data.js` vẫn là bản dự phòng (không còn cần sửa tay khi đã có `trips.stays`). Chưa có: nút "Sắp lại lịch theo chỗ ở mới".
 - **Đã push (`1e46675`) nhưng chưa ghi lại đầy đủ trước đó:** chế độ Xem không sửa được gì (Thành viên chỉ đọc, bộ tính phòng ẩn); tab mặc định theo giai đoạn chuyến; không ẩn được tab mặc định của giai đoạn hiện tại.
 - **Lựa chọn A/B/C:** chưa sửa được điểm dừng của tuyến nhiều điểm, và chưa tìm toạ độ cho lựa chọn trên web.
 - **Khung Đến Mũi Né, ăn trưa (Ngày 1, 13:00):** đã có 3 lựa chọn (Cơm Đông Phát, Sóc Nâu, Cơm niêu Panda) thêm bằng SQL. Giá là tham khảo từ review, cần kiểm tra lại trước khi đi.
+
+**Tự lên kế hoạch — việc còn lại:**
+- **Khoá Geoapify:** đã điền vào `planner-config.js` (khoá miễn phí 3.000 lượt/ngày, tạo tại myprojects.geoapify.com), đã giới hạn theo tên miền.
+- Thử tạo một chuyến thật bằng "Tự lên kế hoạch", mở `chuyen/?slug=` kiểm tra lịch trình, bản đồ, chi phí; xoá chuyến thử nếu không dùng.
+- Chưa có: ảnh bìa ở trang chủ cho chuyến tạo trên web, giá thật của quán / khách sạn và ảnh chụp thật của khách sạn nhỏ (không API miễn phí nào có — giá thật nhập tay sau khi xem Booking.com).
+- Khoá Geoapify: người dùng đã giới hạn theo tên miền (14/12, đã thử: tên miền lạ 401, github.io / localhost 200).
+- Chuyến tạo trước khi có 015 không có tab Phòng (không có `stays`): tạo lại chuyến.
+- Wikipedia có ít bài quanh nhiều điểm đến (Nha Trang, Hội An chỉ 2–3 điểm); Geoapify bù phần này khi có khoá.
 
 ## 8. Những chỗ dễ sai (đã gặp)
 
@@ -127,10 +161,21 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Cache trình duyệt:** điện thoại giữ bản cũ nếu không tăng `?v=`. Sau khi push, chờ GitHub Pages rồi kiểm tra bằng `curl … | grep -o 'app.js?v=[0-9]*'`.
 - **Nút đăng nhập khách:** trong chuyến, nút đăng nhập luôn hiện với khách (theo yêu cầu). Không ẩn lại trừ khi người dùng yêu cầu.
 - **Kiểm tra quyền sửa giữa lúc lưu:** `checkEditor()` không được đặt `isEditorNow = false` trước khi hỏi server. Nếu đặt, một lần lỗi mạng khi lưu khiến `updateTabs()` coi người dùng là khách và nhảy sang tab hiển thị đầu tiên (đã gặp: lưu khoản ước tính từ Chi phí bị nhảy sang Hôm nay).
+- **Đọc chuyến riêng tư:** `db.js` phải đọc kèm token editor (`cfg.token`), nếu chỉ dùng khoá khách thì RLS (012) giấu chuyến riêng tư và trang `chuyen/` không mở được chuyến vừa tạo. Token hỏng thì đọc lại bằng khoá khách.
+- **So khớp từ khoá tiếng Việt:** so nguyên từ và giữ dấu. Bỏ dấu thì "tỉnh" khớp "Tình Yêu", "vụ" khớp "Vũng Tàu".
+- **Ký tự Unicode trong regex:** viết `\u0300-\u036f`, không dán ký tự tổ hợp trực tiếp (công cụ ghi file có thể tự đổi).
+- **Thuộc tính `data-from` đã có chủ:** CLICKS có `["[data-from]", …]` cho bộ chọn điểm bản đồ — nút mới không dùng `data-from`; hộp chỉ đường dùng `data-dir-*`.
+- **Wikimedia (Wikipedia, Commons) hay trả 429 / "đang bận"** khi gọi dồn (chạy thử nhiều lần liền): đã có thử lại; khi test liên tục sẽ thấy ít ảnh / ít điểm hơn bình thường.
+- **Trang `chuyen/`** không có data.js: tên chuyến, số đêm, ngày đi lấy từ database (`TRIP.fromDb`); thiếu thì đầu trang hiện "Chuyến đi" và tab Phòng ghi "cả undefined đêm".
+- **Nạp `planner-config.js` một lần:** file khai báo `const PLANNER_CONFIG`, nạp lần hai sẽ lỗi khai báo lại. Trong app.js luôn qua `loadPlannerConfig()` / `loadPlanner()` (chỉ đường và gợi ý chỗ ở dùng chung).
+- **Vẽ lại tab Phòng sau khi biết quyền sửa:** nút sửa chỗ ở phụ thuộc `canEdit()`; phải gọi `renderRooms()` sau `checkEditor()` lúc mở trang, khi đăng nhập / đăng xuất, khi đổi chế độ Xem / Sửa.
 - **Khoá publishable** (anon) của Supabase nằm trong code là chủ ý; **không** đưa `service_role` vào repo hoặc trình duyệt.
 
 ## 9. Trạng thái code hiện tại
 
-- Commit mới nhất trên `main`: `1e46675` (đã push). Chưa push: cập nhật file process này và `AGENTS.md` (quy tắc luôn cập nhật file process).
-- Phiên bản: `app.js?v=266` (trang chuyến), `popups.css?v=40`, tab HTML tải với `?v=2`, `index.html` của trang chủ dùng `trips.js?v=4`.
+- Đã push lên `main` ngày 14/12 (commit "Planner 3 bước, chỉ đường trong trang, sửa chỗ ở trên web, quyết toán…"): tự lên kế hoạch 3 bước (`core/v1/planner.js`, `planner-config.js`, `index.html`, `home.css`), đọc chuyến riêng tư kèm token (`db.js`), chỉ đường trong trang (`directions.js`, `directions.css`), tab Phòng từ `trips.stays` + sửa chỗ ở trên web, bỏ bộ tính phòng, bảng quyết toán đổi cột/công thức/làm tròn, `db/014`–`016`. **Chưa push:** không có. **Supabase:** `016` chưa chạy (Phan Thiết vẫn đọc chỗ ở từ `data.js` cho tới khi chạy); `014` cần xác nhận đã chạy.
+- Phiên bản: `app.js?v=281`, `db.js?v=15`, `popups.css?v=41`, `base.css?v=7`, `buttons.css?v=2`, `states.css?v=2` (trang chuyến, template, `chuyen/`), `home.css?v=5`, `planner-config.js?v=3`, `planner.js?v=5` (tải từ `index.html` và app.js), `directions.js?v=1` và `directions.css?v=1` (app.js tự tải), tab HTML `?v=4`, tab CSS `?v=11`, `trips.js?v=4`.
+- **Đã thử trên trình duyệt (14/12, khổ 320px, không lưu gì):** trang chủ "Tự lên kế hoạch" 3 bước với Đà Lạt (tìm chỗ ở, đổi mức, chọn chỗ, nhập giá thật, giá thật quá cao → báo thiếu ngân sách, quay lại đổi chỗ ở); tab Phòng Phan Thiết: nút sửa hiện ở chế độ Sửa, hộp Gợi ý chỗ ở ra 10 chỗ ở Mũi Né, hộp Chọn chỗ này / Nhập giá thật hiện đúng; tab Lịch trình không lỗi console, không cuộn ngang.
+- **Chưa thử:** bấm Lưu thật (Tạo chuyến, Thêm chỗ ở, Chọn, Nhập giá, Xoá) vì sẽ ghi vào database; chỉ đường trên điện thoại thật.
+- **Đang làm (máy này):** không còn file sửa dở.
 - Template đã đồng bộ tab Ảnh với chuyến.

@@ -1049,3 +1049,10 @@ table.cost small {
 /* Xem cho: ô chọn gọn, cùng hàng với nhãn */
 .cost-filter .cf-pick { flex: 0 1 auto; }
 .cost-filter .sum-pick label { display: inline-flex; align-items: center; gap: 8px; }
+
+/* số có công thức bấm được (Chi phí chung, khoản riêng, Tổng/người, Cần phải đóng): gạch chân liền, mảnh, màu xanh nhạt — bấm để xem cách tính */
+.split-table.members td.f-cell { cursor: pointer; }
+.split-table.members td.f-cell, .split-table.members td.left-cell b {
+  text-decoration: underline solid color-mix(in srgb, var(--sea) 55%, transparent);
+  text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.how-tap { color: var(--muted); font-size: var(--fs-sm); }

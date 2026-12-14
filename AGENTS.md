@@ -78,6 +78,9 @@ trips/<slug>/data.js          TRIP, PLACES, ITINERARY_INTRO, ITINERARY, COSTS (I
 core/v1/sheet.js              đọc/ghi lịch trình dạng bảng Google Sheets (trình duyệt + Node)
 chuyen/index.html             trang dùng chung cho chuyến tạo trong web (?slug=…, đọc từ database, không có data.js riêng)
 chuyen/tabs/                  bản sao của trips/<slug>/tabs/ cho trang dùng chung — sửa tab thì sửa cả hai nơi
+core/v1/planner.js            tự lên kế hoạch chuyến theo ngân sách (thuật toán, không AI): tìm chỗ ở → xếp lịch; tải khi bấm "Tìm chỗ ở" ở trang chủ hoặc "Gợi ý chỗ ở" ở tab Phòng
+core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
+planner-config.js             cấu hình planner: khoá Geoapify, đơn giá giả định, tỷ lệ ngân sách, từ khoá lọc điểm tham quan
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)
 trips/<slug>/routes.js        đường xe chạy thật từng chặng (tools/build_routes.py sinh ra — không sửa tay)
 template/                     khung để tạo chuyến mới
@@ -112,7 +115,7 @@ template/                     khung để tạo chuyến mới
 ## Backend và database (Supabase)
 
 - **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
-- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → `003_grants` → `004_receipts` → `005_primary_payer` → `006_members_edit`. Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
 - **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
 - **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.
 - **Tiền lưu số nguyên VND** (`bigint`), không lưu chữ.

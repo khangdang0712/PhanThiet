@@ -131,3 +131,18 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 
 /* xem ngang: vùng cuộn đã chừa dải 56px cho nút (xem .rot-inner); bảng chỉ cần lề đều */
 .rot-inner > .split-table.members { margin: 14px; }
+
+/* Tab Phòng: hộp Gợi ý chỗ ở, hộp Nhập giá thật / Chọn chỗ ở */
+.cost-form label.st-check { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); }
+.st-check input { margin-top: 3px; flex: none; }
+.sug-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sug-row label { min-width: 0; }
+.sug-list { display: grid; gap: 8px; }
+.sug-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.sug-main { min-width: 0; overflow-wrap: anywhere; }
+.sug-item small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.sug-price { text-align: right; }
+.sug-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.sug-acts .btn-link { padding: 5px 10px; font-size: var(--fs-xs); }
+.cost-form .st-add { padding: 5px 10px; border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.st-add:disabled { opacity: .6; cursor: default; }

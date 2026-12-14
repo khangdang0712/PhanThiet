@@ -34,6 +34,8 @@ interface Trip {
   sheet?: string;
   /** Supabase (ưu tiên hơn Sheet nếu có): url = https://<ref>.supabase.co, anonKey = khoá publishable, slug = tên chuyến trong bảng trips. */
   supabase?: { url: string; anonKey: string; slug: string };
+  /** true = trang dùng chung chuyen/ (không có data.js): tên chuyến, số đêm, ngày đi lấy từ database. */
+  fromDb?: boolean;
   /** Người được sửa chi phí (đăng nhập bằng email + mật khẩu). Phải trùng với bảng editors trong Supabase. */
   editors?: { email: string; name?: string }[];
   /** Mã QR chuyển khoản tĩnh: src = ảnh trong thư mục chuyến (vd "qr.jpg"), name = chủ tài khoản. Không có thì không hiện nút QR. */
@@ -95,6 +97,18 @@ interface Place {
   pros?: string[];
   cons?: string[];
   photos?: { site?: Photo[]; room?: Photo[] };
+  /** Toạ độ [lat, lng] — có thì nút "🧭 Chỉ đường" dùng luôn, không phải tìm theo địa chỉ. */
+  ll?: LatLng;
+  /** Số sao (theo dữ liệu bản đồ). */
+  stars?: number;
+  /** true = giá chỉ là ước tính (chuyến tự lên kế hoạch), hiện chữ "giá ước tính" cạnh tổng tiền. */
+  estimate?: boolean;
+  /** Link xem ảnh thật (vd Google Hình ảnh) khi chưa có ảnh chụp trong photos. */
+  photoSearch?: string;
+  /** true = chỗ dự kiến chọn (dùng cho chuyến lưu trong database, cột trips.stays; chuyến có data.js dùng TRIP.chosen). */
+  chosen?: boolean;
+  /** Id khoản tiền phòng ở tab Chi phí (costs.id), chỉ ở chỗ đang chọn: đổi chỗ / nhập giá thật trên web thì hỏi có sửa khoản này không. */
+  costId?: string;
 }
 
 /** Điểm dừng của một tuyến nhiều điểm (vd tuyến A/B/C buổi chiều). */

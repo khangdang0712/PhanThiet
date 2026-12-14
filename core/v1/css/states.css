@@ -8,6 +8,7 @@
 .map-btn[aria-selected="true"],
 .map-btn[aria-checked="true"],
 .mp-chip[aria-pressed="true"],
+.dir-chip[aria-pressed="true"],
 .cost-mode button[aria-selected="true"] {
   background: var(--hero-a);
   border-color: var(--hero-a);

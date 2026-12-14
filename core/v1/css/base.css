@@ -135,7 +135,6 @@ footer { color: var(--muted); font-size: var(--fs-sm); text-align: center; margi
 .stops { margin: 10px 0 0; padding: 0 0 0 22px; display: grid; gap: 4px; font-size: var(--fs-sm); }
 .stops li { padding-left: 2px; }
 .stops li span { margin-right: 6px; }
-.stops li a { text-decoration: none; }
 /* Ghi chú nguồn lịch trình (chỉ hiện khi đang tải hoặc khi Google Sheets có vấn đề) */
 .data-src { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--muted); }
 .data-src.warn { padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); }

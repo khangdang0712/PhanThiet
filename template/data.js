@@ -58,7 +58,9 @@ const PLACES = [
     photos: {
       site: [{ src: "https://..." }],                       // ảnh khuôn viên
       room: [{ src: "https://...", caption: "Phòng 3 người" }] // ảnh phòng
-    }
+    },
+    ll: [10.93, 108.28],             // tuỳ chọn: toạ độ cho nút Chỉ đường trong trang (không có thì tìm theo address)
+    // tuỳ chọn khác: stars (số sao), estimate: true (giá chỉ là ước tính), photoSearch (link xem ảnh thật)
   }
 ];
 
