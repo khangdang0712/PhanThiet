@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
 <link rel="stylesheet" href="core/v1/css/popups.css?v=42">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
-<link rel="stylesheet" href="core/v1/css/home.css?v=7">
+<link rel="stylesheet" href="core/v1/css/home.css?v=9">
 </head>
 <body>
 <header>
@@ -54,6 +54,11 @@
     <button type="button" class="dlg-x edit-cancel" aria-label="Đóng">✕</button>
     <h3>Sửa chuyến</h3>
     <label><span class="lbl">Tên chuyến <span class="req">*</span></span><input name="title" autocomplete="off"></label>
+    <fieldset class="cover-field"><legend>Ảnh bìa ở trang chủ</legend>
+      <div class="cover-prev" id="cover-prev"></div>
+      <div class="cover-btns"><label class="rc-add">📷 Chọn ảnh<input type="file" id="cover-file" accept="image/*" hidden></label><button type="button" class="cover-clear">Bỏ ảnh</button></div>
+      <p class="hint" id="cover-note"></p>
+    </fieldset>
     <label class="ed-dates"><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
     <p class="hint" id="edit-days"></p>
     <label class="chk"><input type="checkbox" name="pub"> Khách (chưa đăng nhập) xem được chuyến này</label>
@@ -113,6 +118,8 @@
   // ---- danh sách chuyến ----
   let editorNow = false;   // đã đăng nhập bằng tài khoản editor (kiểm tra ở server)
   let tripRows = [];       // danh sách chuyến đọc từ database (có id) — để sửa / xoá
+  let coverCol = false;    // database đã có cột trips.cover_path (db/017)
+  const coverUrl = path => `${SB.url}/storage/v1/object/public/covers/${path}`;
   // chuyến có thư mục riêng (trips.js, vd Phan Thiết) không xoá được trên web; sửa ngày của chuyến đó làm trong trang chuyến
   const tools = t => editorNow && t.id ? `<div class="trip-tools"><button type="button" class="trip-edit" data-id="${esc(t.id)}">✏️ Sửa</button>${t.folder ? "" : `<button type="button" class="trip-del" data-id="${esc(t.id)}">🗑 Xoá</button>`}</div>` : "";
   const card = t => `<div class="trip-item">
@@ -134,13 +141,18 @@
   const meta = Object.fromEntries(TRIPS.map(t => [t.slug, t]));
   async function loadTrips() {
     try {
-      const res = await fetch(SB.url + "/rest/v1/trips?select=id,slug,title,date_range,people_count,nights,is_public&order=created_at.asc", { headers: authHeaders() });
+      const q = cols => fetch(SB.url + `/rest/v1/trips?select=${cols}&order=created_at.asc`, { headers: authHeaders() });
+      const base = "id,slug,title,date_range,people_count,nights,is_public";
+      let res = await q(base + ",cover_path");
+      coverCol = res.ok;
+      if (!res.ok) res = await q(base);   // chưa chạy db/017: chưa có cột ảnh bìa
       if (!res.ok) throw new Error("HTTP " + res.status);
       const rows = await res.json();
       tripRows = rows;
       const list = rows.filter(r => !(meta[r.slug]?.hidden)).map(r => ({
         status: "upcoming", ...meta[r.slug], folder: !!meta[r.slug], id: r.id, slug: r.slug, title: r.title, dates: r.date_range,
         people: r.people_count, nights: r.nights, is_public: r.is_public,
+        ...(r.cover_path ? { cover: coverUrl(r.cover_path) } : {}),   // ảnh bìa tải lên trên web thay ảnh trong trips.js
       }));
       render(list, "");
     } catch (e) {
@@ -278,7 +290,45 @@
   const editDlg = document.getElementById("edit-dlg"), editForm = document.getElementById("edit-form"), editMsg = document.getElementById("edit-msg");
   const delDlg = document.getElementById("del-dlg"), delMsg = document.getElementById("del-msg");
   let editTrip = null, editDays = [], editSnap = "";
-  const editState = () => JSON.stringify([editForm.elements.title.value.trim(), editForm.elements.start.value, editForm.elements.pub.checked]);
+  let coverFile = null, coverPreview = "", coverRemove = false;   // ảnh bìa mới chọn (chưa tải lên) / bỏ ảnh đang có
+  const editState = () => JSON.stringify([editForm.elements.title.value.trim(), editForm.elements.start.value, editForm.elements.pub.checked, !!coverFile, coverRemove]);
+  // khung ảnh bìa: ảnh mới chọn > ảnh đã tải lên > ảnh trong trips.js
+  function renderCover() {
+    const t = editTrip, cur = t.cover_path ? coverUrl(t.cover_path) : meta[t.slug]?.cover ? new URL(meta[t.slug].cover, location.href).href : "";
+    const src = coverFile ? coverPreview : coverRemove ? (t.cover_path ? (meta[t.slug]?.cover || "") : "") : cur;
+    document.getElementById("cover-prev").innerHTML = src ? `<img src="${esc(src)}" alt="Ảnh bìa" referrerpolicy="no-referrer">` : `<span>Chưa có ảnh</span>`;
+    const clear = editForm.querySelector(".cover-clear"), pick = editForm.querySelector(".cover-btns .rc-add");
+    clear.hidden = !(coverFile || (t.cover_path && !coverRemove));
+    pick.hidden = !coverCol; editForm.querySelector("#cover-file").disabled = !coverCol;
+    document.getElementById("cover-note").textContent = !coverCol ? "Cần chạy db/017_trip_covers.sql trong Supabase để đổi ảnh bìa."
+      : coverFile ? "Ảnh mới, bấm Lưu để tải lên (tự nén)." : coverRemove ? "Sẽ bỏ ảnh đã tải lên khi bấm Lưu." : "";
+  }
+  // nén ảnh (JPEG, cạnh dài tối đa 1600px) trước khi tải lên, giống ảnh hoá đơn
+  async function shrinkImage(file, max = 1600) {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", 0.8));
+  }
+  const storage = async (method, path, body) => {
+    const res = await fetch(`${SB.url}/storage/v1/object/covers/${path}`, { method, body,
+      headers: { apikey: SB.anonKey, Authorization: "Bearer " + (session?.access_token || ""), ...(body ? { "Content-Type": "image/jpeg" } : {}) } });
+    if (!res.ok) throw new Error(`ảnh: HTTP ${res.status}`);
+  };
+  editForm.querySelector("#cover-file").addEventListener("change", e => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    coverFile = f; coverPreview = URL.createObjectURL(f); coverRemove = false;
+    renderCover(); refreshEdit();
+  });
+  editForm.querySelector(".cover-clear").addEventListener("click", () => {
+    if (coverFile) { URL.revokeObjectURL(coverPreview); coverFile = null; coverPreview = ""; }
+    else coverRemove = true;
+    renderCover(); refreshEdit();
+  });
   const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   // ngày đi từ date_range "dd/mm → dd/mm/yyyy" (chuyến qua năm mới: ngày đi thuộc năm trước)
   function startOf(range) {
@@ -303,6 +353,9 @@
   async function openEdit(id) {
     const r = tripRows.find(x => x.id === id); if (!r) return;
     editTrip = { ...r, folder: !!meta[r.slug] }; editDays = [];
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    coverFile = null; coverPreview = ""; coverRemove = false;
+    renderCover();
     const f = editForm.elements;
     f.title.value = r.title || ""; f.start.value = startOf(r.date_range); f.pub.checked = r.is_public !== false;
     // chuyến có thư mục riêng (data.js): không dời ngày ở đây
@@ -341,7 +394,17 @@
           await patch(`days?id=eq.${d.id}`, { date_label: `${WD[x.getDay()]} ${dmy(x)}` });
         }
       }
-      await patch(`trips?id=eq.${t.id}`, body);
+      // ảnh bìa: tải ảnh mới lên trước, lưu đường dẫn; ảnh cũ xoá sau khi lưu xong (lỗi xoá thì bỏ qua)
+      let newPath = null;
+      if (coverFile) {
+        editMsg.textContent = "Đang tải ảnh lên…";
+        newPath = `${t.slug}/${Date.now()}.jpg`;
+        await storage("POST", newPath, await shrinkImage(coverFile));
+        body.cover_path = newPath;
+      } else if (coverRemove) body.cover_path = null;
+      try { await patch(`trips?id=eq.${t.id}`, body); }
+      catch (e) { if (newPath) await storage("DELETE", newPath).catch(() => {}); throw e; }
+      if ((coverFile || coverRemove) && t.cover_path) await storage("DELETE", t.cover_path).catch(() => {});
       busy = false; editDlg.close(); loadTrips();
     } catch (e) { busy = false; refreshEdit(); editMsg.classList.add("err"); editMsg.textContent = "Không lưu được: " + e.message; }
   }

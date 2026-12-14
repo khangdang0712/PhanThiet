@@ -18,6 +18,14 @@
 .trip-tools .trip-del { color: var(--warn); }
 #del-dlg .del-yes { color: var(--warn); }
 .cost-form label.ed-dates[hidden] { display: none; }
+/* hộp Sửa chuyến: ảnh bìa (xem trước 16:9 như thẻ chuyến, nút Chọn ảnh / Bỏ ảnh) */
+.cost-form fieldset.cover-field { grid-template-columns: minmax(0, 1fr); }
+.cover-prev { aspect-ratio: 16 / 9; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); }
+.cover-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cover-btns [hidden] { display: none !important; }
+.cover-clear { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--warn); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+#cover-note:empty { display: none; }
 
 /* trang chủ: nút đăng nhập ở góc phải, chuyến riêng tư */
 .home-login { float: right; margin-top: -4px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
