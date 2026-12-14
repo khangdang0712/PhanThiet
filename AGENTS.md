@@ -50,6 +50,14 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 
 - **Popup:** không dùng `confirm()` / `alert()` mặc định của trình duyệt. Dùng popup riêng trong trang, có nút ✕ ở góc trên bên phải, bấm ✕ hoặc Huỷ là đóng.
 - **Form nhập:** trường bắt buộc có dấu `*` đỏ cùng dòng với nhãn; thiếu trường thì nút Lưu bị khoá và có dòng thông báo đỏ "Còn thiếu: …".
+- **Kiểm tra dữ liệu nhập (bắt buộc với mọi ô nhập, mới và cũ khi sửa tới):** sai thì khoá nút Lưu và hiện dòng đỏ nói rõ lỗi, như "Còn thiếu".
+  - **Số:** chặn số âm (trừ trường có nghĩa âm rõ ràng), chặn chữ / ký tự lạ, có giới hạn nhỏ nhất – lớn nhất; số người, số ngày là số nguyên; tiền là số nguyên VND ≥ 0. Kiểm tra cả khi dán, không chỉ dựa vào `min` của ô `number`.
+  - **Email:** bỏ khoảng trắng đầu cuối, đúng dạng `ten@ten-mien.duoi` theo chuẩn (như ô `type="email"` của HTML), không có khoảng trắng hay ký tự điều khiển.
+  - **Số điện thoại:** chỉ chữ số (cho phép `+` đầu, khoảng trắng, dấu `.` `-`); Việt Nam 10 số bắt đầu bằng 0 hoặc dạng quốc tế `+84…` (E.164, tối đa 15 chữ số).
+  - **Link:** chỉ `http://` hoặc `https://`.
+  - **Chữ (tên, ghi chú):** bỏ khoảng trắng đầu cuối, chuẩn hoá Unicode NFC, bỏ ký tự điều khiển / ký tự vô hình (zero-width), có độ dài tối đa; **không** chặn dấu tiếng Việt hay chữ nước ngoài. Tên dùng làm link (slug) phải còn ít nhất một chữ hoặc số.
+  - **Ngày:** ngày có thật (vd không có 31/02), ngày về không trước ngày đi.
+  - Kiểm tra ở trình duyệt chỉ để báo sớm; dữ liệu quan trọng nên có ràng buộc trong database (`check`) khi thêm bảng / cột mới.
 - **Số tiền:** hiển thị có dấu chấm phân cách hàng nghìn (1.000.000), không hiện 1000000.
 - **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.

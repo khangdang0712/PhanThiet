@@ -271,6 +271,12 @@ function renderItinerary() {
   $("itin-intro").textContent = itinIntro;
   $("itin-intro").insertAdjacentHTML("afterend", dataSourceNote());
   renderPlanCta();
+  // chưa có ngày nào: đang chờ dữ liệu từ database (trang chuyen/ không có data.js) hoặc chuyến thật sự trống
+  if (!ITINERARY.length) {
+    $("day-nav").innerHTML = "";
+    $("itinerary").innerHTML = `<p class="data-src">${dataSource.src === "file" && !dataSource.failed ? "Đang tải lịch trình…" : "Chuyến chưa có ngày nào."}</p>`;
+    return;
+  }
   $("day-nav").innerHTML = ITINERARY.map((d, i) => `
     <button type="button" class="day-btn" role="tab" aria-selected="${i === currentDay}" data-day="${i}">
       <span>${esc(d.day)}</span><small>${esc(shortDate(d.date))}</small>
@@ -300,7 +306,7 @@ let planUiReady = null;
 // core/v1/plan-ui.js (+ planner-config.js, planner.js): chỉ tải khi bấm "✨ Tự lên kế hoạch"
 async function openPlanUi() {
   try {
-    planUiReady ||= loadPlanner().then(() => loadScript(new URL("plan-ui.js?v=1", CORE_URL)));
+    planUiReady ||= loadPlanner().then(() => loadScript(new URL("plan-ui.js?v=2", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -1403,6 +1409,14 @@ function renderPick(box) {
     (hits.map(o => `<li class="pick-opt" data-v="${esc(o)}">${esc(o)}</li>`).join("") || (isNew ? "" : `<li class="pick-empty">Không có gợi ý</li>`));
   ul.hidden = false;
 }
+// ô số nguyên không âm (data-int: số người, số phòng…): chỉ giữ chữ số khi gõ / dán — không nhập được số âm, "e", ","
+// (chạy ở pha capture, trước các bộ kiểm tra của form)
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (!el.matches?.("input[data-int]")) return;
+  const v = el.value.replace(/\D+/g, "");
+  if (v !== el.value) el.value = v;
+}, true);
 document.addEventListener("change", e => { if (e.target.id === "sum-member") { viewMember = e.target.value; renderCosts(); } });
 document.addEventListener("input", e => {
   const box = e.target.closest?.(".pick"); if (!box) return;
@@ -2175,8 +2189,8 @@ function openStaySuggest() {
       <label><span class="lbl">đến (đ)</span><input name="pmax" class="money-input" inputmode="numeric" autocomplete="off" placeholder="vd 1.000.000"></label></div>
     <div class="sug-row"><label><span class="lbl">Nhận phòng <span class="req">*</span></span><input type="date" name="ci" value="${d?.ci || ""}"></label>
       <label><span class="lbl">Trả phòng <span class="req">*</span></span><input type="date" name="co" value="${d?.co || ""}"></label></div>
-    <div class="sug-row"><label><span class="lbl">Số người <span class="req">*</span></span><input type="number" name="people" min="1" max="50" inputmode="numeric" value="${people}"></label>
-      <label><span class="lbl">Số phòng <span class="req">*</span></span><input type="number" name="rooms" min="1" max="30" inputmode="numeric" value="${Math.ceil(people / 2)}"></label></div>
+    <div class="sug-row"><label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
+      <label><span class="lbl">Số phòng <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="rooms" value="${Math.ceil(people / 2)}"></label></div>
     <label><span class="lbl">Tìm quanh</span><span class="sel"><select name="near">
       <option value="itin">Các điểm trong lịch trình</option>${baseLL() ? `<option value="base">Chỗ ở đang chọn</option>` : ""}<option value="city">Trung tâm ${esc(TRIP.title)}</option></select></span></label>
     <p class="ed-msg" id="sug-msg"></p>
@@ -2447,7 +2461,8 @@ function ensureTab(key) {
     const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=14` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
-    TAB_ON_LOAD[key]?.();
+    // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
+    try { TAB_ON_LOAD[key]?.(); } catch (e) { console.error(`Lỗi khi vẽ tab ${key}:`, e); }
   })().catch(() => {
     tabLoading[key] = null;
     $(TABS[key]).innerHTML = `<p class="tab-loading">Không tải được nội dung. Thử tải lại trang.</p>`;

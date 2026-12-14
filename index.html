@@ -12,12 +12,12 @@
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
 <link rel="stylesheet" href="core/v1/css/popups.css?v=42">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
-<link rel="stylesheet" href="core/v1/css/home.css?v=9">
+<link rel="stylesheet" href="core/v1/css/home.css?v=19">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button><button type="button" class="home-login" id="new-trip" hidden>＋ Chuyến mới</button></p>
+    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button><button type="button" class="home-login" id="new-trip" hidden>＋ Thêm chuyến</button></p>
     <h1>🧳 Các chuyến đi</h1>
   </div>
 </header>
@@ -40,10 +40,18 @@
     <button type="button" class="dlg-x new-cancel" aria-label="Đóng">✕</button>
     <h3>Chuyến mới</h3>
     <p class="hint">Tạo chuyến trống (các ngày và thành viên tạm). Muốn tự xếp lịch theo ngân sách: mở chuyến, vào tab Lịch trình, bấm "✨ Tự lên kế hoạch".</p>
-    <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="title" placeholder="vd Đà Lạt" autocomplete="off"></label>
+    <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="title" placeholder="Gõ để chọn, vd Đà Lạt" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="prov-sug" aria-expanded="false"></label>
+    <ul class="prov-sug" id="prov-sug" role="listbox" hidden></ul>
+    <div class="prov-seg" role="group" aria-label="Danh sách tỉnh thành gợi ý">
+      <button type="button" data-prov="old" aria-pressed="true" title="63 tỉnh thành trước ngày 1/7/2025">63 tỉnh cũ</button><button type="button" data-prov="new" aria-pressed="false" title="34 tỉnh thành sau sáp nhập, từ ngày 1/7/2025">34 tỉnh mới</button>
+    </div>
     <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
-    <label><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
-    <label><span class="lbl">Số người <span class="req">*</span></span><input type="number" name="people" min="1" max="50" inputmode="numeric"></label>
+    <div class="dur-row">
+      <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select id="dur-sel"><option value="">Chọn…</option><option value="1">1 ngày</option><option value="2">2 ngày 1 đêm</option><option value="3">3 ngày 2 đêm</option><option value="4">4 ngày 3 đêm</option><option value="5">5 ngày 4 đêm</option><option value="6">6 ngày 5 đêm</option><option value="7">7 ngày 6 đêm</option><option value="8">8 ngày 7 đêm</option><option value="9">9 ngày 8 đêm</option><option value="10">10 ngày 9 đêm</option><option value="x">Khác (chọn ngày về)</option></select></span></label>
+      <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people"></label>
+    </div>
+    <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
+    <p class="qd-sum" id="qd-sum"></p>
     <p class="ed-msg" id="new-msg"></p>
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="new-cancel">Huỷ</button>
       <button type="button" class="new-save" disabled>Tạo chuyến</button></div>
@@ -54,17 +62,31 @@
     <button type="button" class="dlg-x edit-cancel" aria-label="Đóng">✕</button>
     <h3>Sửa chuyến</h3>
     <label><span class="lbl">Tên chuyến <span class="req">*</span></span><input name="title" autocomplete="off"></label>
-    <fieldset class="cover-field"><legend>Ảnh bìa ở trang chủ</legend>
+    <details class="cost-ex cover-field" id="cover-field"><summary>📷 Ảnh bìa ở trang chủ <small id="cover-state"></small></summary>
       <div class="cover-prev" id="cover-prev"></div>
       <div class="cover-btns"><label class="rc-add">📷 Chọn ảnh<input type="file" id="cover-file" accept="image/*" hidden></label><button type="button" class="cover-clear">Bỏ ảnh</button></div>
       <p class="hint" id="cover-note"></p>
-    </fieldset>
-    <label class="ed-dates"><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
+    </details>
+    <div class="ed-dates">
+      <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
+      <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select id="edit-dur"><option value="">Chọn…</option><option value="1">1 ngày</option><option value="2">2 ngày 1 đêm</option><option value="3">3 ngày 2 đêm</option><option value="4">4 ngày 3 đêm</option><option value="5">5 ngày 4 đêm</option><option value="6">6 ngày 5 đêm</option><option value="7">7 ngày 6 đêm</option><option value="8">8 ngày 7 đêm</option><option value="9">9 ngày 8 đêm</option><option value="10">10 ngày 9 đêm</option><option value="x">Khác (chọn ngày về)</option></select></span></label>
+      <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
+    </div>
+    <p class="qd-sum" id="edit-sum"></p>
     <p class="hint" id="edit-days"></p>
     <label class="chk"><input type="checkbox" name="pub"> Khách (chưa đăng nhập) xem được chuyến này</label>
     <p class="ed-msg" id="edit-msg"></p>
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="edit-cancel">Huỷ</button><button type="button" class="edit-save" disabled>Lưu</button></div>
   </form>
+</dialog>
+<dialog id="shrink-dlg" class="cost-dlg">
+  <div class="cost-cfm">
+    <button type="button" class="dlg-x shrink-cancel" aria-label="Đóng">✕</button>
+    <h3>Bớt ngày của chuyến?</h3>
+    <p id="shrink-text"></p>
+    <p class="ed-msg err" id="shrink-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="shrink-cancel">Giữ lại</button><button type="button" class="del-yes shrink-yes">Bớt ngày và lưu</button></div>
+  </div>
 </dialog>
 <dialog id="del-dlg" class="cost-dlg">
   <div class="cost-cfm">
@@ -203,6 +225,119 @@
 
   // ---- tạo chuyến mới (editor): chuyến trống = chuyến + các ngày + thành viên tạm ----
   // Tự lên kế hoạch theo ngân sách nằm trong tab Lịch trình của chuyến (core/v1/plan-ui.js), không ở trang chủ.
+  // gợi ý Điểm đến: tỉnh thành Việt Nam, 63 đơn vị trước 1/7/2025 hoặc 34 đơn vị sau sáp nhập (Nghị quyết 202/2025/QH15);
+  // vẫn gõ tự do được (vd tên thành phố "Phan Thiết", "Đà Lạt")
+  const PROV_OLD = ["Hà Nội", "TP Hồ Chí Minh", "Hải Phòng", "Đà Nẵng", "Cần Thơ", "Huế",
+    "An Giang", "Bà Rịa - Vũng Tàu", "Bắc Giang", "Bắc Kạn", "Bạc Liêu", "Bắc Ninh", "Bến Tre", "Bình Định", "Bình Dương",
+    "Bình Phước", "Bình Thuận", "Cà Mau", "Cao Bằng", "Đắk Lắk", "Đắk Nông", "Điện Biên", "Đồng Nai", "Đồng Tháp", "Gia Lai",
+    "Hà Giang", "Hà Nam", "Hà Tĩnh", "Hải Dương", "Hậu Giang", "Hòa Bình", "Hưng Yên", "Khánh Hòa", "Kiên Giang", "Kon Tum",
+    "Lai Châu", "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Long An", "Nam Định", "Nghệ An", "Ninh Bình", "Ninh Thuận", "Phú Thọ",
+    "Phú Yên", "Quảng Bình", "Quảng Nam", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sóc Trăng", "Sơn La", "Tây Ninh",
+    "Thái Bình", "Thái Nguyên", "Thanh Hóa", "Tiền Giang", "Trà Vinh", "Tuyên Quang", "Vĩnh Long", "Vĩnh Phúc", "Yên Bái"];
+  // [tên, các tỉnh cũ gộp vào]
+  const PROV_NEW = [["Hà Nội"], ["Huế"], ["Lai Châu"], ["Điện Biên"], ["Sơn La"], ["Lạng Sơn"], ["Quảng Ninh"], ["Thanh Hóa"],
+    ["Nghệ An"], ["Hà Tĩnh"], ["Cao Bằng"], ["Tuyên Quang", "Hà Giang"], ["Lào Cai", "Yên Bái"], ["Thái Nguyên", "Bắc Kạn"],
+    ["Phú Thọ", "Vĩnh Phúc, Hòa Bình"], ["Bắc Ninh", "Bắc Giang"], ["Hưng Yên", "Thái Bình"], ["Hải Phòng", "Hải Dương"],
+    ["Ninh Bình", "Hà Nam, Nam Định"], ["Quảng Trị", "Quảng Bình"], ["Đà Nẵng", "Quảng Nam"], ["Quảng Ngãi", "Kon Tum"],
+    ["Gia Lai", "Bình Định"], ["Khánh Hòa", "Ninh Thuận"], ["Lâm Đồng", "Đắk Nông, Bình Thuận"], ["Đắk Lắk", "Phú Yên"],
+    ["TP Hồ Chí Minh", "Bình Dương, Bà Rịa - Vũng Tàu"], ["Đồng Nai", "Bình Phước"], ["Tây Ninh", "Long An"],
+    ["Cần Thơ", "Sóc Trăng, Hậu Giang"], ["Vĩnh Long", "Bến Tre, Trà Vinh"], ["Đồng Tháp", "Tiền Giang"],
+    ["Cà Mau", "Bạc Liêu"], ["An Giang", "Kiên Giang"]];
+  // ô số nguyên không âm (data-int): chỉ giữ chữ số khi gõ / dán — không gõ được "-", "+", "e", "," (chạy trước các bộ kiểm tra của form)
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (!el.matches?.("input[data-int]")) return;
+    const v = el.value.replace(/\D+/g, "");
+    if (v !== el.value) el.value = v;
+  }, true);
+  // ---- chọn ngày bằng 3 ô chọn Ngày / Tháng / Năm (thay ô lịch của trình duyệt); giá trị vẫn nằm trong input ẩn dạng yyyy-mm-dd ----
+  function dmyPicker(input) {
+    input.type = "hidden";
+    const box = document.createElement("div");
+    box.className = "dmy";
+    const sel = (cls, ph) => `<span class="sel"><select class="${cls}" aria-label="${ph}"><option value="">${ph}</option></select></span>`;
+    box.innerHTML = sel("dmy-d", "Ngày") + sel("dmy-m", "Tháng") + sel("dmy-y", "Năm");
+    input.after(box);
+    const [dS, mS, yS] = box.querySelectorAll("select");
+    const y0 = new Date().getFullYear();
+    const fill = (s, vals, fmt = v => v) => { const cur = s.value; s.innerHTML = s.options[0].outerHTML + vals.map(v => `<option value="${v}">${fmt(v)}</option>`).join(""); s.value = vals.includes(+cur) ? cur : ""; };
+    fill(mS, Array.from({ length: 12 }, (_, i) => i + 1), v => "Th " + v);
+    const fillYears = extra => fill(yS, [...new Set([y0 - 1, y0, y0 + 1, y0 + 2, y0 + 3, ...(extra ? [extra] : [])])].sort());
+    const fillDays = () => { const y = +yS.value || 2024, m = +mS.value || 1; fill(dS, Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => i + 1)); };
+    fillYears(); fillDays();
+    // input → 3 ô chọn (khi giá trị được đặt từ code: nút chọn nhanh, tự tính ngày về, mở hộp Sửa)
+    input._dmySet = () => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.value || "");
+      if (!m) { dS.value = mS.value = yS.value = ""; fillDays(); return; }
+      fillYears(+m[1]); yS.value = String(+m[1]); mS.value = String(+m[2]); fillDays(); dS.value = String(+m[3]);
+    };
+    // 3 ô chọn → input; đủ cả 3 mới có giá trị
+    box.addEventListener("change", e => {
+      e.stopPropagation();
+      if (e.target !== dS) fillDays();
+      input.value = dS.value && mS.value && yS.value ? `${yS.value}-${String(mS.value).padStart(2, "0")}-${String(dS.value).padStart(2, "0")}` : "";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  // điểm du lịch quen thuộc (không phải tỉnh): [tên, tỉnh cũ, tỉnh mới]
+  const SPOTS = [["Đà Lạt", "Lâm Đồng", "Lâm Đồng"], ["Bảo Lộc", "Lâm Đồng", "Lâm Đồng"], ["Phan Thiết", "Bình Thuận", "Lâm Đồng"],
+    ["Mũi Né", "Bình Thuận", "Lâm Đồng"], ["Nha Trang", "Khánh Hòa", "Khánh Hòa"], ["Cam Ranh", "Khánh Hòa", "Khánh Hòa"],
+    ["Vũng Tàu", "Bà Rịa - Vũng Tàu", "TP Hồ Chí Minh"], ["Côn Đảo", "Bà Rịa - Vũng Tàu", "TP Hồ Chí Minh"],
+    ["Hội An", "Quảng Nam", "Đà Nẵng"], ["Sa Pa", "Lào Cai", "Lào Cai"], ["Hạ Long", "Quảng Ninh", "Quảng Ninh"],
+    ["Cát Bà", "Hải Phòng", "Hải Phòng"], ["Phú Quốc", "Kiên Giang", "An Giang"], ["Châu Đốc", "An Giang", "An Giang"],
+    ["Quy Nhơn", "Bình Định", "Gia Lai"], ["Pleiku", "Gia Lai", "Gia Lai"], ["Tuy Hòa", "Phú Yên", "Đắk Lắk"],
+    ["Buôn Ma Thuột", "Đắk Lắk", "Đắk Lắk"], ["Phong Nha", "Quảng Bình", "Quảng Trị"], ["Mộc Châu", "Sơn La", "Sơn La"],
+    ["Mai Châu", "Hòa Bình", "Phú Thọ"], ["Tam Đảo", "Vĩnh Phúc", "Phú Thọ"]];
+  // bỏ dấu để gõ "da" hay "ĐA" đều ra "Đà Lạt", "Đà Nẵng"…
+  const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+  const provSeg = document.querySelector(".prov-seg"), provSug = document.getElementById("prov-sug");
+  const destInput = document.querySelector('#new-form input[name="title"]');
+  let provKind = "old", provItems = [], provHi = -1;
+  function setProv(kind) {
+    provKind = kind;
+    provSeg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.prov === kind)));
+    try { localStorage.setItem("prov-list", kind); } catch (e) {}   // nhớ lựa chọn trên máy này
+    if (!provSug.hidden) showSug();
+  }
+  // danh sách gợi ý: tỉnh thành theo danh sách đang chọn + điểm du lịch (ghi tỉnh của nó)
+  function sugSource() {
+    const provs = provKind === "new" ? PROV_NEW.map(([n, g]) => [n, g ? "gộp " + g : "tỉnh / thành phố"]) : PROV_OLD.map(n => [n, "tỉnh / thành phố"]);
+    return [...provs, ...SPOTS.map(([n, o, w]) => [n, provKind === "new" ? w : o])];
+  }
+  function showSug() {
+    const q = fold(destInput.value.trim());
+    if (!q) { hideSug(); return; }
+    const rank = n => { const f = fold(n); return f.startsWith(q) ? 0 : f.split(/[\s-]+/).some(w => w.startsWith(q)) ? 1 : f.includes(q) ? 2 : 9; };
+    provItems = sugSource().map(x => [...x, rank(x[0])]).filter(x => x[2] < 9)
+      .sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0], "vi")).slice(0, 8);
+    if (!provItems.length || (provItems.length === 1 && fold(provItems[0][0]) === q)) { hideSug(); return; }
+    provHi = -1;
+    provSug.innerHTML = provItems.map(([n, note], i) => `<li role="option" data-i="${i}"><b>${esc(n)}</b><small>${esc(note)}</small></li>`).join("");
+    provSug.hidden = false; destInput.setAttribute("aria-expanded", "true");
+  }
+  function hideSug() { provSug.hidden = true; provSug.innerHTML = ""; provItems = []; destInput.setAttribute("aria-expanded", "false"); }
+  function pickSug(i) {
+    destInput.value = provItems[i][0]; hideSug();
+    destInput.dispatchEvent(new Event("input", { bubbles: true }));   // cập nhật "Còn thiếu" / nút Tạo chuyến
+    hideSug();
+  }
+  destInput.addEventListener("input", e => { if (e.isTrusted) showSug(); });
+  destInput.addEventListener("focus", showSug);
+  destInput.addEventListener("blur", () => setTimeout(hideSug, 150));
+  destInput.addEventListener("keydown", e => {
+    if (provSug.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      provHi = (provHi + (e.key === "ArrowDown" ? 1 : -1) + provItems.length) % provItems.length;
+      provSug.querySelectorAll("li").forEach((li, i) => li.setAttribute("aria-selected", String(i === provHi)));
+    } else if (e.key === "Enter" && provHi >= 0) { e.preventDefault(); pickSug(provHi); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hideSug(); }
+  });
+  // pointerdown (không phải click) để chọn trước khi ô nhập mất focus
+  provSug.addEventListener("pointerdown", e => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); pickSug(+li.dataset.i); } });
+  provSeg.addEventListener("click", e => { const b = e.target.closest("[data-prov]"); if (b) { setProv(b.dataset.prov); destInput.focus(); } });
+  let provPref = "old"; try { provPref = localStorage.getItem("prov-list") === "new" ? "new" : "old"; } catch (e) {}
+  setProv(provPref);
   const newDlg = document.getElementById("new-dlg"), newForm = document.getElementById("new-form"), newMsg = document.getElementById("new-msg");
   const saveBtn = newForm.querySelector(".new-save");
   const WD = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
@@ -212,7 +347,7 @@
     const f = newForm.elements, miss = [];
     if (!f.title.value.trim()) miss.push("Điểm đến");
     if (!f.start.value) miss.push("Ngày đi");
-    if (!f.end.value) miss.push("Ngày về");
+    if (!f.end.value) miss.push(durN === "x" ? "Ngày về" : "Số ngày");
     if (!f.people.value) miss.push("Số người");
     return miss;
   };
@@ -231,12 +366,45 @@
     const miss = newMissing(), err = newCheck();
     saveBtn.disabled = busy || miss.length > 0 || !!err;
     if (busy) return;
-    newMsg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : err;
+    newMsg.textContent = [miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "", err].filter(Boolean).join(" ");   // báo cả lỗi nhập lẫn trường còn thiếu
     newMsg.classList.toggle("err", miss.length > 0 || !!err);
   };
+  // ---- chọn ngày: ngày đi (3 ô Ngày / Tháng / Năm) + ô chọn "Đi mấy ngày" (1–10 ngày), "Khác" mới hiện ô Ngày về ----
+  let durN = null;   // số ngày đang chọn (1–10), "x" = tự chọn ngày về, null = chưa chọn
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const addDays = (v, n) => iso(new Date(new Date(v + "T00:00:00").getTime() + n * DAY_MS));
+  const WD_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  const shortDate = v => { const d = new Date(v + "T00:00:00"); return `${WD_SHORT[d.getDay()]} ${dmy(d)}`; };
+  // đồng bộ ngày về theo số ngày, nút đang chọn, ô Ngày về, dòng tóm tắt
+  function syncDates() {
+    const f = newForm.elements;
+    if (durN && durN !== "x" && f.start.value) f.end.value = addDays(f.start.value, durN - 1);
+    if (durN && durN !== "x" && !f.start.value) f.end.value = "";
+    if (durN && durN !== "x") f.end._dmySet?.();   // ngày về tự tính → hiện lên 3 ô chọn
+    newForm.querySelector(".end-field").hidden = durN !== "x";
+    document.getElementById("dur-sel").value = durN == null ? "" : String(durN);
+    const sum = document.getElementById("qd-sum");
+    if (f.start.value && f.end.value && f.end.value >= f.start.value) {
+      const n = Math.round((new Date(f.end.value) - new Date(f.start.value)) / DAY_MS) + 1;
+      sum.textContent = `📅 ${shortDate(f.start.value)} → ${shortDate(f.end.value)} · ${n} ngày${n > 1 ? ` ${n - 1} đêm` : ""}`;
+    } else sum.textContent = "";
+    refreshNew();
+  }
+  document.getElementById("dur-sel").addEventListener("change", e => {
+    e.stopPropagation();
+    const v = e.target.value;
+    durN = v === "x" ? "x" : v ? Number(v) : null;
+    if (!durN) newForm.elements.end.value = "";
+    if (durN === "x") { newForm.elements.end.value = ""; newForm.elements.end._dmySet(); }
+    syncDates();
+    if (durN === "x") newForm.querySelector(".end-field select")?.focus();
+  });
+  dmyPicker(newForm.elements.start); dmyPicker(newForm.elements.end);
+  newForm.elements.start.addEventListener("change", syncDates);
+  newForm.elements.end.addEventListener("change", syncDates);
   newForm.addEventListener("input", refreshNew);
   newForm.addEventListener("change", refreshNew);
-  document.getElementById("new-trip").addEventListener("click", () => { newForm.reset(); refreshNew(); newDlg.showModal(); });
+  document.getElementById("new-trip").addEventListener("click", () => { newForm.reset(); newForm.elements.start.value = newForm.elements.end.value = ""; newForm.elements.start._dmySet(); newForm.elements.end._dmySet(); durN = null; hideSug(); syncDates(); newDlg.showModal(); });
   newDlg.querySelectorAll(".new-cancel").forEach(b => b.addEventListener("click", () => newDlg.close()));
   const slugify = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -285,18 +453,28 @@
   });
 
   // ---- sửa / xoá chuyến (editor), nút trên từng thẻ chuyến ----
-  // Sửa: tên chuyến, ngày đi (dời cả chuyến, giữ số ngày: cập nhật date_range và nhãn từng ngày), công khai / riêng tư.
+  // Sửa: tên chuyến, ngày đi (dời cả chuyến: cập nhật date_range và nhãn từng ngày), số ngày (thêm ngày trống ở cuối / xoá ngày cuối,
+  // xoá thì hỏi lại; khoản chi của ngày bị xoá giữ lại nhưng bỏ gắn ngày / giờ), công khai / riêng tư.
   // Xoá: chỉ chuyến tạo trên web (không có thư mục trong trips.js); xoá dòng trips, các bảng con xoá theo (cần db/014).
   const editDlg = document.getElementById("edit-dlg"), editForm = document.getElementById("edit-form"), editMsg = document.getElementById("edit-msg");
   const delDlg = document.getElementById("del-dlg"), delMsg = document.getElementById("del-msg");
   let editTrip = null, editDays = [], editSnap = "";
+  let editLoaded = false, editDur = null;   // đã tải các ngày; số ngày đang chọn (1–10) hoặc "x" = tự chọn ngày về
   let coverFile = null, coverPreview = "", coverRemove = false;   // ảnh bìa mới chọn (chưa tải lên) / bỏ ảnh đang có
-  const editState = () => JSON.stringify([editForm.elements.title.value.trim(), editForm.elements.start.value, editForm.elements.pub.checked, !!coverFile, coverRemove]);
+  // số ngày mới theo ô "Đi mấy ngày" (hoặc theo ngày về khi chọn Khác); 0 = chưa đủ
+  const editCount = () => {
+    const f = editForm.elements;
+    if (editDur !== "x") return editDur || 0;
+    return f.start.value && f.end.value ? Math.round((new Date(f.end.value) - new Date(f.start.value)) / DAY_MS) + 1 : 0;
+  };
+  const editState = () => JSON.stringify([editForm.elements.title.value.trim(), editForm.elements.start.value, editCount(), editForm.elements.pub.checked, !!coverFile, coverRemove]);
   // khung ảnh bìa: ảnh mới chọn > ảnh đã tải lên > ảnh trong trips.js
   function renderCover() {
     const t = editTrip, cur = t.cover_path ? coverUrl(t.cover_path) : meta[t.slug]?.cover ? new URL(meta[t.slug].cover, location.href).href : "";
     const src = coverFile ? coverPreview : coverRemove ? (t.cover_path ? (meta[t.slug]?.cover || "") : "") : cur;
-    document.getElementById("cover-prev").innerHTML = src ? `<img src="${esc(src)}" alt="Ảnh bìa" referrerpolicy="no-referrer">` : `<span>Chưa có ảnh</span>`;
+    document.getElementById("cover-prev").innerHTML = src ? `<img src="${esc(src)}" alt="Ảnh bìa" loading="lazy" referrerpolicy="no-referrer">` : `<span>Chưa có ảnh</span>`;
+    // dòng trạng thái cạnh tiêu đề khi khung đang gập
+    document.getElementById("cover-state").textContent = coverFile ? "· ảnh mới, chưa lưu" : coverRemove ? "· sẽ bỏ ảnh" : src ? "· đã có ảnh" : "· chưa có ảnh";
     const clear = editForm.querySelector(".cover-clear"), pick = editForm.querySelector(".cover-btns .rc-add");
     clear.hidden = !(coverFile || (t.cover_path && !coverRemove));
     pick.hidden = !coverCol; editForm.querySelector("#cover-file").disabled = !coverCol;
@@ -338,29 +516,41 @@
     return isoOf(new Date(y, +m[2] - 1, +m[1]));
   }
   function refreshEdit() {
-    const f = editForm.elements, miss = [];
+    const f = editForm.elements, miss = [], dated = !editTrip?.folder && editLoaded;
+    let err = "";
     if (!f.title.value.trim()) miss.push("Tên chuyến");
-    if (!editTrip?.folder && editDays.length && !f.start.value) miss.push("Ngày đi");
-    if (f.start.value && editDays.length) {
-      const a = new Date(f.start.value + "T00:00:00"), b = new Date(a.getTime() + (editDays.length - 1) * DAY_MS);
-      document.getElementById("edit-days").textContent = `${editDays.length} ngày: ${dmy(a)} → ${dmy(b)}/${b.getFullYear()} (số ngày giữ nguyên; thêm / bớt ngày làm trong trang chuyến)`;
+    const sum = document.getElementById("edit-sum");
+    sum.textContent = "";
+    editForm.querySelector(".ed-dates .end-field").hidden = editDur !== "x";
+    if (dated) {
+      if (!f.start.value) miss.push("Ngày đi");
+      if (!editDur) miss.push("Số ngày"); else if (editDur === "x" && !f.end.value) miss.push("Ngày về");
+      const n = editCount(), old = editDays.length;
+      if (editDur === "x" && f.start.value && f.end.value) err = n < 1 ? "Ngày về phải từ ngày đi trở đi." : n > MAX_DAYS ? `Chuyến tối đa ${MAX_DAYS} ngày.` : "";
+      if (f.start.value && n >= 1 && !err) {
+        const change = n < old ? ` · sẽ xoá ${old - n === 1 ? `ngày ${old}` : `ngày ${n + 1}–${old}`}` : n > old ? ` · thêm ${n - old} ngày trống` : "";
+        sum.textContent = `📅 ${shortDate(f.start.value)} → ${shortDate(addDays(f.start.value, n - 1))} · ${n} ngày${n > 1 ? ` ${n - 1} đêm` : ""}${change}`;
+      }
     }
-    editForm.querySelector(".edit-save").disabled = busy || miss.length > 0 || editState() === editSnap;
+    editForm.querySelector(".edit-save").disabled = busy || miss.length > 0 || !!err || (!editTrip?.folder && !editLoaded) || editState() === editSnap;
     if (busy) return;
-    editMsg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "";
-    editMsg.classList.toggle("err", miss.length > 0);
+    editMsg.textContent = [miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "", err].filter(Boolean).join(" ");
+    editMsg.classList.toggle("err", miss.length > 0 || !!err);
   }
   async function openEdit(id) {
     const r = tripRows.find(x => x.id === id); if (!r) return;
     editTrip = { ...r, folder: !!meta[r.slug] }; editDays = [];
     if (coverPreview) URL.revokeObjectURL(coverPreview);
     coverFile = null; coverPreview = ""; coverRemove = false;
+    document.getElementById("cover-field").open = false;   // khung ảnh bìa luôn gập khi mở hộp Sửa
+    editLoaded = false; editDur = null; document.getElementById("edit-dur").value = "";
+    editForm.elements.end.value = ""; editForm.elements.end._dmySet();
     renderCover();
     const f = editForm.elements;
-    f.title.value = r.title || ""; f.start.value = startOf(r.date_range); f.pub.checked = r.is_public !== false;
+    f.title.value = r.title || ""; f.start.value = startOf(r.date_range); f.start._dmySet(); f.pub.checked = r.is_public !== false;
     // chuyến có thư mục riêng (data.js): không dời ngày ở đây
     editForm.querySelector(".ed-dates").hidden = editTrip.folder;
-    document.getElementById("edit-days").textContent = editTrip.folder ? "Ngày của chuyến này sửa trong trang chuyến (✏️ Sửa ngày ở tab Lịch trình)." : "Đang tải các ngày…";
+    document.getElementById("edit-days").textContent = editTrip.folder ? "Chuyến này có thư mục riêng trong repo nên không đổi ngày đi / số ngày ở đây." : "Đang tải các ngày…";
     editMsg.textContent = ""; busy = false; editSnap = editState();
     editDlg.showModal(); refreshEdit();
     if (editTrip.folder) return;
@@ -368,7 +558,13 @@
       const res = await fetch(`${SB.url}/rest/v1/days?trip_id=eq.${id}&select=id,day_number&order=day_number`, { headers: authHeaders() });
       if (!res.ok) throw new Error("HTTP " + res.status);
       editDays = await res.json();
-      if (!editDays.length) document.getElementById("edit-days").textContent = "Chuyến chưa có ngày nào.";
+      // ô "Đi mấy ngày" theo số ngày hiện có (quá 10 ngày thì chọn Khác + ngày về)
+      const n = editDays.length;
+      editDur = n >= 1 && n <= 10 ? n : n ? "x" : null;
+      document.getElementById("edit-dur").value = editDur == null ? "" : String(editDur);
+      if (editDur === "x" && f.start.value) { f.end.value = addDays(f.start.value, n - 1); f.end._dmySet(); }
+      document.getElementById("edit-days").textContent = n ? "Thêm ngày: các ngày trống được thêm vào cuối lịch trình. Bớt ngày: xoá các ngày cuối (có hỏi lại)." : "Chuyến chưa có ngày nào.";
+      editLoaded = true; editSnap = editState();
       refreshEdit();
     } catch (e) { editMsg.classList.add("err"); editMsg.textContent = "Không tải được các ngày (" + e.message + ")."; }
   }
@@ -379,20 +575,53 @@
     if (!rows.length) throw new Error("không có quyền sửa (đăng nhập lại bằng tài khoản editor)");
     return rows;
   };
-  async function saveEdit() {
+  const req = async (method, path, body, prefer = "return=minimal") => {
+    const res = await fetch(`${SB.url}/rest/v1/${path}`, { method, headers: { ...authHeaders(), Prefer: prefer }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return prefer.includes("representation") ? res.json() : null;
+  };
+  // bớt ngày: đếm khung giờ và khoản chi của các ngày sẽ xoá, hỏi lại trước khi lưu
+  const shrinkDlg = document.getElementById("shrink-dlg"), shrinkMsg = document.getElementById("shrink-msg");
+  async function askShrink(n) {
+    const gone = editDays.filter(d => d.day_number > n), old = editDays.length;
+    const which = gone.length === 1 ? `Ngày ${old}` : `Ngày ${n + 1}–${old}`;
+    let slots = 0, costs = 0;
+    try {
+      slots = (await req("GET", `slots?day_id=in.(${gone.map(d => d.id).join(",")})&select=id`, null, "return=representation")).length;
+      costs = (await req("GET", `costs?trip_id=eq.${editTrip.id}&day_number=gt.${n}&select=id`, null, "return=representation")).length;
+    } catch (e) { editMsg.classList.add("err"); editMsg.textContent = "Không kiểm tra được các ngày sẽ xoá (" + e.message + ")."; return; }
+    document.getElementById("shrink-text").innerHTML = `Chuyến còn <b>${n} ngày</b>. <b>${which}</b> sẽ bị xoá` +
+      (slots ? `, cùng <b>${slots} khung giờ</b> trong ${gone.length === 1 ? "ngày đó" : "các ngày đó"}` : " (chưa có khung giờ nào)") + ". Không khôi phục được." +
+      (costs ? `<br><br>${costs} khoản chi gắn với ${gone.length === 1 ? "ngày đó" : "các ngày đó"} vẫn giữ ở tab Chi phí, chỉ không còn gắn với ngày / giờ.` : "");
+    shrinkMsg.textContent = ""; shrinkDlg.querySelector(".shrink-yes").disabled = false;
+    shrinkDlg.showModal();
+  }
+  shrinkDlg.querySelectorAll(".shrink-cancel").forEach(b => b.addEventListener("click", () => shrinkDlg.close()));
+  shrinkDlg.querySelector(".shrink-yes").addEventListener("click", () => { shrinkDlg.close(); saveEdit(true); });
+  async function saveEdit(confirmed) {
     const f = editForm.elements, t = editTrip;
+    const dated = !t.folder && editLoaded, n = dated ? editCount() : 0, old = editDays.length;
+    if (dated && n < old && confirmed !== true) { await askShrink(n); return; }
     busy = true; refreshEdit(); editMsg.classList.remove("err"); editMsg.textContent = "Đang lưu…";
     try {
       const body = { title: f.title.value.trim(), is_public: f.pub.checked };
-      const moved = !t.folder && editDays.length && f.start.value && f.start.value !== startOf(t.date_range);
-      if (moved) {
-        const a = new Date(f.start.value + "T00:00:00"), b = new Date(a.getTime() + (editDays.length - 1) * DAY_MS);
+      const moved = dated && f.start.value !== startOf(t.date_range);
+      if (dated && (moved || n !== old)) {
+        const a = new Date(f.start.value + "T00:00:00"), b = new Date(a.getTime() + (n - 1) * DAY_MS);
+        const label = k => { const x = new Date(a.getTime() + (k - 1) * DAY_MS); return `${WD[x.getDay()]} ${dmy(x)}`; };
         body.date_range = `${dmy(a)} → ${dmy(b)}/${b.getFullYear()}`;
-        // nhãn từng ngày (Thứ + dd/mm) theo ngày mới
-        for (const d of editDays) {
-          const x = new Date(a.getTime() + (d.day_number - 1) * DAY_MS);
-          await patch(`days?id=eq.${d.id}`, { date_label: `${WD[x.getDay()]} ${dmy(x)}` });
+        body.nights = n - 1;
+        if (n < old) {
+          // khoản chi của ngày bị xoá: giữ, bỏ gắn ngày / giờ; rồi xoá ngày (khung giờ xoá theo)
+          await req("PATCH", `costs?trip_id=eq.${t.id}&day_number=gt.${n}`, { day_number: null, time_label: null });
+          const gone = editDays.filter(d => d.day_number > n);
+          const del = await req("DELETE", `days?id=in.(${gone.map(d => d.id).join(",")})`, null, "return=representation");
+          if (del.length !== gone.length) throw new Error("không có quyền xoá ngày (đăng nhập lại bằng tài khoản editor)");
         }
+        // nhãn ngày (Thứ + dd/mm) của các ngày còn giữ, khi dời ngày đi
+        if (moved) for (const d of editDays.filter(d => d.day_number <= n)) await patch(`days?id=eq.${d.id}`, { date_label: label(d.day_number) });
+        // thêm ngày trống ở cuối
+        if (n > old) await req("POST", "days", Array.from({ length: n - old }, (_, i) => ({ trip_id: t.id, day_number: old + i + 1, date_label: label(old + i + 1) })));
       }
       // ảnh bìa: tải ảnh mới lên trước, lưu đường dẫn; ảnh cũ xoá sau khi lưu xong (lỗi xoá thì bỏ qua)
       let newPath = null;
@@ -408,10 +637,17 @@
       busy = false; editDlg.close(); loadTrips();
     } catch (e) { busy = false; refreshEdit(); editMsg.classList.add("err"); editMsg.textContent = "Không lưu được: " + e.message; }
   }
+  dmyPicker(editForm.elements.start); dmyPicker(editForm.elements.end);
+  document.getElementById("edit-dur").addEventListener("change", e => {
+    const f = editForm.elements, prev = editCount(), v = e.target.value;
+    editDur = v === "x" ? "x" : v ? Number(v) : null;
+    // chuyển sang Khác: điền sẵn ngày về theo số ngày đang có
+    if (editDur === "x") { f.end.value = f.start.value && prev ? addDays(f.start.value, prev - 1) : ""; f.end._dmySet(); }
+  });
   editForm.addEventListener("input", refreshEdit);
   editForm.addEventListener("change", refreshEdit);
   editDlg.querySelectorAll(".edit-cancel").forEach(b => b.addEventListener("click", () => editDlg.close()));
-  editForm.querySelector(".edit-save").addEventListener("click", saveEdit);
+  editForm.querySelector(".edit-save").addEventListener("click", () => saveEdit());
 
   let delTrip = null;
   function openDel(id) {

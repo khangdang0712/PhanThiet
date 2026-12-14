@@ -25,7 +25,7 @@
       <label><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="vd TP Hồ Chí Minh" autocomplete="off"></label>
       <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start" value="${dates ? dates.ci : ""}"></label>
       <p class="nt-note" id="plan-days"></p>
-      <label><span class="lbl">Số người <span class="req">*</span></span><input type="number" name="people" min="1" max="50" inputmode="numeric" value="${people}"></label>
+      <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
       <label><span class="lbl">Tổng ngân sách (đ) <span class="req">*</span></span><input name="budget" inputmode="numeric" placeholder="vd 10.000.000" autocomplete="off"></label>
       <label><span class="lbl">Đi bằng</span><span class="sel"><select name="travel">
         <option value="auto">Tự chọn theo quãng đường</option><option value="car">Ô tô</option><option value="bus">Xe khách</option><option value="plane">Máy bay</option>
