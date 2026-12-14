@@ -630,6 +630,13 @@ table.cost small {
   margin-left: auto;
 }
 
+/* chữ nhỏ "cần đóng" / "hoàn lại": màu chữ thường, khác với số tiền đang tô cam / xanh */
+.split-table td.owe small,
+.split-table td.refund small {
+  color: var(--text);
+  font-weight: 700;
+}
+
 /* ghi chú khoản chi hộ: xuống dòng, không kéo rộng cột */
 .split-table small {
   display: block;

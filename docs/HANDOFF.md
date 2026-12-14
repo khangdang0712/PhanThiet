@@ -56,15 +56,15 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 - **Trang chủ:** danh sách chuyến từ database (chuyến công khai), đăng nhập editor (chọn người sửa, mật khẩu, link email), chuyến riêng tư chỉ editor thấy.
 - **Lịch trình:** ngày, khung giờ, lựa chọn A/B/C, bản đồ với đường đi (`routes.js` do `tools/build_routes.py` sinh). Tab Lịch trình tải khi mở trang.
 - **Sửa lịch trình (chế độ Sửa):** sửa/thêm/xoá khung giờ, đổi thứ tự (↑ ↓), sửa ngày. Form khung giờ có: giờ (chọn mỗi 15 phút), loại, tiêu đề (có mẫu gợi ý), ghi chú, chi phí phát sinh (có dấu chấm), tìm địa điểm (gợi ý khi gõ qua Photon, nút 🔎 tìm toạ độ), toạ độ gần đúng, ảnh (xoá, thêm bằng link https://, có nguồn và trang gốc, mặc định gập lại), lựa chọn A/B/C (sửa tên, ghi chú, địa điểm, giá, chi phí; thêm; xoá; mặc định gập lại). Lựa chọn mới chưa có toạ độ nên chưa hiện ghim trên bản đồ.
-- **Chi phí:** khoản ước tính (gắn với khung giờ bằng ngày + giờ) và thực tế; chia theo người, loại trừ người không góp; ứng trước; người giữ tiền; quyết toán (bảng, thẻ, popup công thức, xem ngang); chuyển tiền qua người giữ tiền (mỗi người một dòng, đã trừ tiền cọc); ảnh hoá đơn.
-- **Thành viên:** đổi tên, thêm, xoá, người chi chính.
-- **Phòng:** hiện đang **ẩn** (nút tab bị `hidden`). Có bộ tính phòng (theo số người, giá, sức chứa) tự nhớ trên máy. Lựa chọn chỗ ở vẫn lấy từ `PLACES` trong `data.js`.
+- **Chi phí:** khoản ước tính (gắn với khung giờ bằng ngày + giờ) và thực tế; chia theo người, loại trừ người không góp; ứng trước; người giữ tiền; mục **Quyết toán** gồm bảng/thẻ từng người (popup công thức, xem ngang) và "Ai chuyển cho ai" (mỗi người một dòng, đã trừ tiền cọc); mục **Chi tiết từng khoản** (lọc theo ngày/nhóm, dự phòng hiện ở đây); ảnh hoá đơn. Đã bỏ bảng "Tổng hợp các khoản chi phí" vì trùng với Chi tiết và thẻ tổng.
+- **Thành viên:** đổi tên, thêm, xoá, người chi chính (chỉ ở chế độ Sửa). Chế độ Xem chỉ hiện danh sách tên.
+- **Phòng:** hiện đang **ẩn** (nút tab bị `hidden`). Bộ tính phòng nằm trên đầu tab, mặc định đóng, chỉ hiện ở chế độ Sửa (theo số người, giá, sức chứa, tự nhớ trên máy). Lựa chọn chỗ ở vẫn lấy từ `PLACES` trong `data.js`.
 - **Ảnh:** ảnh sau chuyến và ảnh hoá đơn.
 - **Hôm nay:** tự chọn ngày theo ngày hiện tại, hiện khung đang diễn ra và khung tiếp theo (khung cuối trong ngày giữ đến nửa đêm), tự mở khi đang trong chuyến.
 - **Ẩn/hiện tab cho khách:** thanh "Tab hiển thị" chỉ hiện ở chế độ Sửa. Không cho tắt tab cuối cùng, và không cho tắt tab mặc định của giai đoạn hiện tại.
 - **Tab mặc định khi mở trang** (chỉ khi link không có `#tab`): trước chuyến → Lịch trình; trong chuyến → Hôm nay; sau chuyến → Chi phí. Nếu tab đó bị ẩn với khách thì về Lịch trình (hoặc tab đầu tiên đang hiện).
 - **QR chuyển khoản:** editor tải ảnh lên bucket `qr`; hiện trong popup "Nộp cho <người giữ tiền>".
-- **Chế độ:** nút 👁 Đang xem / ✏️ Đang sửa nằm ngoài thanh tab (chỉ editor đã đăng nhập thấy).
+- **Chế độ:** nút 👁 Đang xem / ✏️ Đang sửa nằm ngoài thanh tab (chỉ editor đã đăng nhập thấy). Chế độ Xem không có nút thêm, sửa, xoá ở bất kỳ đâu (quy tắc chung).
 - **Đăng nhập trong chuyến:** nút "Đăng nhập" hiện với khách (như trước), mở popup chọn người sửa, mật khẩu, hoặc link email.
 
 ## 6. Migration Supabase (chạy theo thứ tự, không chạy lại file seed)
@@ -106,6 +106,7 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Lựa chọn A/B/C** chưa sửa được trên web (chỉ sửa khung giờ).
 - **Ô "Giá tham khảo"** đã bỏ khỏi form; dữ liệu cũ vẫn hiện trên lịch trình (chưa quyết định ẩn hay giữ).
 - **Phòng:** tab đang ẩn; lựa chọn chỗ ở vẫn sửa bằng tay trong `data.js`.
+- **Đã push (`1e46675`) nhưng chưa ghi lại đầy đủ trước đó:** chế độ Xem không sửa được gì (Thành viên chỉ đọc, bộ tính phòng ẩn); tab mặc định theo giai đoạn chuyến; không ẩn được tab mặc định của giai đoạn hiện tại.
 - **Lựa chọn A/B/C:** chưa sửa được điểm dừng của tuyến nhiều điểm, và chưa tìm toạ độ cho lựa chọn trên web.
 - **Khung Đến Mũi Né, ăn trưa (Ngày 1, 13:00):** đã có 3 lựa chọn (Cơm Đông Phát, Sóc Nâu, Cơm niêu Panda) thêm bằng SQL. Giá là tham khảo từ review, cần kiểm tra lại trước khi đi.
 
@@ -123,10 +124,11 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Tab tải động:** hàm vẽ của tab phải tự bỏ qua khi tab chưa tải (`if (!tabLoaded.<tab>) return;`), nếu không sẽ lỗi khi gọi từ chỗ khác.
 - **Cache trình duyệt:** điện thoại giữ bản cũ nếu không tăng `?v=`. Sau khi push, chờ GitHub Pages rồi kiểm tra bằng `curl … | grep -o 'app.js?v=[0-9]*'`.
 - **Nút đăng nhập khách:** trong chuyến, nút đăng nhập luôn hiện với khách (theo yêu cầu). Không ẩn lại trừ khi người dùng yêu cầu.
+- **Kiểm tra quyền sửa giữa lúc lưu:** `checkEditor()` không được đặt `isEditorNow = false` trước khi hỏi server. Nếu đặt, một lần lỗi mạng khi lưu khiến `updateTabs()` coi người dùng là khách và nhảy sang tab hiển thị đầu tiên (đã gặp: lưu khoản ước tính từ Chi phí bị nhảy sang Hôm nay).
 - **Khoá publishable** (anon) của Supabase nằm trong code là chủ ý; **không** đưa `service_role` vào repo hoặc trình duyệt.
 
 ## 9. Trạng thái code hiện tại
 
-- Commit mới nhất trên `main`: xem `git log -1` (sau khi push phiên này, gồm: lựa chọn A/B/C trên web, db/013, sửa tab Ảnh của template).
-- Phiên bản: `app.js?v=240` (trang chuyến), `popups.css?v=37`, `index.html` của trang chủ dùng `trips.js?v=4`.
+- Commit mới nhất trên `main`: `1e46675` (đã push). Chưa push: cập nhật file process này và `AGENTS.md` (quy tắc luôn cập nhật file process).
+- Phiên bản: `app.js?v=265` (trang chuyến), `popups.css?v=39`, tab HTML tải với `?v=2`, `index.html` của trang chủ dùng `trips.js?v=4`.
 - Template đã đồng bộ tab Ảnh với chuyến.

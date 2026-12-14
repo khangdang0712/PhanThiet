@@ -104,6 +104,7 @@ footer { color: var(--muted); font-size: var(--fs-sm); text-align: center; margi
 .how-note p { margin: 0; }
 .how-note b.ok { color: var(--ok); }
 .how-note p + p { margin-top: 4px; }
+.how-note .how-list { margin: 4px 0 0; padding-left: 18px; }
 /* select tự vẽ: cùng kiểu ô nhập, mũi tên theo màu giao diện */
 .sel { position: relative; display: inline-flex; flex: 0 0 auto; }
 .sel select { appearance: none; -webkit-appearance: none; width: 100%; padding: 8px 34px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm);

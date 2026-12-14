@@ -21,6 +21,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 
 ## Làm việc qua nhiều phiên và nhiều máy (bắt buộc)
 
+- **Luôn cập nhật `docs/HANDOFF.md`** mỗi khi hoàn thành một thay đổi có ý nghĩa (tính năng, migration, quy tắc, quyết định của người dùng), không đợi cuối phiên. Ghi cả trạng thái đã push hay chưa.
 - **Đầu phiên:** chạy `git pull` ở nhánh `main` trước khi sửa, rồi đọc `docs/HANDOFF.md` để biết việc đang dở.
 - **Cuối phiên** (hoặc khi người dùng chuyển máy): cập nhật `docs/HANDOFF.md` gồm: việc đã làm, mục **"Đang làm"** (file nào đang sửa dở), migration Supabase đã chạy hoặc cần chạy, và thay đổi chưa push. Chỉ commit và push khi người dùng nói "push".
 - **Thay đổi chưa commit** không đồng bộ giữa các máy. Phải báo người dùng liệt kê những gì chưa push.
@@ -34,6 +35,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - Hàm vẽ của tab đăng ký trong `TAB_ON_LOAD[<tab>]` và phải tự bỏ qua khi tab chưa tải (`if (!tabLoaded.<tab>) return;`).
 - CSS dùng chung (tokens, base, layout, popups) vẫn nằm trong `core/v1/css/`. CSS chỉ của một tab đặt trong `style.css` của tab đó.
 - Tăng `?v=N` trong `ensureTab()` khi sửa `index.html` hoặc `style.css` của tab.
+- **Lưu / sửa / xoá xong thì ở nguyên tab đó.** Không tự chuyển sang tab khác (kể cả Hôm nay, Lịch trình) khi quyền sửa hay dữ liệu tải lại thay đổi. Chỉ chuyển tab khi người dùng bấm tab, hoặc khi người dùng đổi "Tab hiển thị" làm tab đang mở bị ẩn.
 
 ## Hiệu năng (bắt buộc, áp dụng mọi thay đổi)
 

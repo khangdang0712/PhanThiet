@@ -1,6 +1,6 @@
 /* popups.css — Hộp thoại: form thêm/sửa khoản, xác nhận, nút ✕, xem ngang.
    Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
-.spent-more { display: block; margin: 2px 0 0 auto; padding: 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.spent-more, .exempt-more { display: block; margin: 2px 0 0 auto; padding: 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .spent-total { font-weight: 700; }
 .rot-view { position: fixed; inset: 0; z-index: 200; background: var(--bg); overflow: hidden; isolation: isolate; }
 .rot-view[hidden] { display: none; }
