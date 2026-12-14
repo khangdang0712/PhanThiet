@@ -10,9 +10,9 @@
 <link rel="stylesheet" href="core/v1/css/base.css?v=7">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=1">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
-<link rel="stylesheet" href="core/v1/css/popups.css?v=41">
+<link rel="stylesheet" href="core/v1/css/popups.css?v=42">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
-<link rel="stylesheet" href="core/v1/css/home.css?v=5">
+<link rel="stylesheet" href="core/v1/css/home.css?v=7">
 </head>
 <body>
 <header>
@@ -39,24 +39,36 @@
   <form method="dialog" class="cost-form" id="new-form">
     <button type="button" class="dlg-x new-cancel" aria-label="Đóng">✕</button>
     <h3>Chuyến mới</h3>
-    <div class="nt-mode" role="radiogroup" aria-label="Cách tạo">
-      <label><input type="radio" name="mode" value="plan" checked><span>✨ Tự lên kế hoạch</span></label>
-      <label><input type="radio" name="mode" value="blank"><span>Chuyến trống</span></label>
-    </div>
+    <p class="hint">Tạo chuyến trống (các ngày và thành viên tạm). Muốn tự xếp lịch theo ngân sách: mở chuyến, vào tab Lịch trình, bấm "✨ Tự lên kế hoạch".</p>
     <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="title" placeholder="vd Đà Lạt" autocomplete="off"></label>
-    <label class="nt-plan"><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="vd TP Hồ Chí Minh" autocomplete="off"></label>
     <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
     <label><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
     <label><span class="lbl">Số người <span class="req">*</span></span><input type="number" name="people" min="1" max="50" inputmode="numeric"></label>
-    <label class="nt-plan"><span class="lbl">Tổng ngân sách (đ) <span class="req">*</span></span><input name="budget" inputmode="numeric" placeholder="vd 10.000.000" autocomplete="off"></label>
-    <label class="nt-plan"><span class="lbl">Đi bằng</span><span class="sel"><select name="travel">
-      <option value="auto">Tự chọn theo quãng đường</option><option value="car">Ô tô</option><option value="bus">Xe khách</option><option value="plane">Máy bay</option>
-    </select></span></label>
-    <div class="nt-preview" id="nt-preview" hidden></div>
     <p class="ed-msg" id="new-msg"></p>
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="new-cancel">Huỷ</button>
-      <button type="button" class="nt-replan" hidden>Lên lại</button><button type="button" class="new-save" disabled>Lưu</button></div>
+      <button type="button" class="new-save" disabled>Tạo chuyến</button></div>
   </form>
+</dialog>
+<dialog id="edit-dlg" class="cost-dlg">
+  <form method="dialog" class="cost-form" id="edit-form">
+    <button type="button" class="dlg-x edit-cancel" aria-label="Đóng">✕</button>
+    <h3>Sửa chuyến</h3>
+    <label><span class="lbl">Tên chuyến <span class="req">*</span></span><input name="title" autocomplete="off"></label>
+    <label class="ed-dates"><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
+    <p class="hint" id="edit-days"></p>
+    <label class="chk"><input type="checkbox" name="pub"> Khách (chưa đăng nhập) xem được chuyến này</label>
+    <p class="ed-msg" id="edit-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="edit-cancel">Huỷ</button><button type="button" class="edit-save" disabled>Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="del-dlg" class="cost-dlg">
+  <div class="cost-cfm">
+    <button type="button" class="dlg-x del-cancel" aria-label="Đóng">✕</button>
+    <h3>Xoá chuyến này?</h3>
+    <p id="del-text"></p>
+    <p class="ed-msg err" id="del-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="del-cancel">Giữ lại</button><button type="button" class="del-yes">Xoá chuyến</button></div>
+  </div>
 </dialog>
 <script src="trips.js?v=4"></script>
 <script>
@@ -99,7 +111,11 @@
   }
 
   // ---- danh sách chuyến ----
-  const card = t => `
+  let editorNow = false;   // đã đăng nhập bằng tài khoản editor (kiểm tra ở server)
+  let tripRows = [];       // danh sách chuyến đọc từ database (có id) — để sửa / xoá
+  // chuyến có thư mục riêng (trips.js, vd Phan Thiết) không xoá được trên web; sửa ngày của chuyến đó làm trong trang chuyến
+  const tools = t => editorNow && t.id ? `<div class="trip-tools"><button type="button" class="trip-edit" data-id="${esc(t.id)}">✏️ Sửa</button>${t.folder ? "" : `<button type="button" class="trip-del" data-id="${esc(t.id)}">🗑 Xoá</button>`}</div>` : "";
+  const card = t => `<div class="trip-item">
     <a class="trip-card" href="${t.folder ? `trips/${esc(t.slug)}/` : `chuyen/?slug=${encodeURIComponent(t.slug)}`}">
       <div class="cover">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
       <div class="tc-body">
@@ -107,7 +123,7 @@
         <p class="tc-meta">${esc(t.dates || "")}${t.people ? ` · ${t.people} người` : ""}${t.nights ? ` · ${t.nights} đêm` : ""}</p>
         ${t.status ? `<span class="trip-status st-${esc(t.status)}">${LABEL[t.status] || ""}</span>` : ""}
       </div>
-    </a>`;
+    </a>${tools(t)}</div>`;
   const render = (list, note) => {
     const sec = (title, items) => items.length ? `<section class="home-section"><h2>${title}</h2><div class="trip-list">${items.map(card).join("")}</div></section>` : "";
     document.getElementById("home").innerHTML = note +
@@ -118,11 +134,12 @@
   const meta = Object.fromEntries(TRIPS.map(t => [t.slug, t]));
   async function loadTrips() {
     try {
-      const res = await fetch(SB.url + "/rest/v1/trips?select=slug,title,date_range,people_count,nights,is_public&order=created_at.asc", { headers: authHeaders() });
+      const res = await fetch(SB.url + "/rest/v1/trips?select=id,slug,title,date_range,people_count,nights,is_public&order=created_at.asc", { headers: authHeaders() });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const rows = await res.json();
+      tripRows = rows;
       const list = rows.filter(r => !(meta[r.slug]?.hidden)).map(r => ({
-        status: "upcoming", ...meta[r.slug], folder: !!meta[r.slug], slug: r.slug, title: r.title, dates: r.date_range,
+        status: "upcoming", ...meta[r.slug], folder: !!meta[r.slug], id: r.id, slug: r.slug, title: r.title, dates: r.date_range,
         people: r.people_count, nights: r.nights, is_public: r.is_public,
       }));
       render(list, "");
@@ -136,6 +153,7 @@
   const btn = document.getElementById("home-login"), dlg = document.getElementById("login-dlg"), form = document.getElementById("login-form");
   async function refreshAuthUi() {
     const ok = await isEditor();
+    editorNow = ok;
     if (session && !ok) saveSession(null);   // đăng nhập nhưng không phải editor: coi như chưa đăng nhập
     btn.textContent = session ? "Đăng xuất" : "Đăng nhập";
     btn.classList.toggle("in", !!session);
@@ -171,28 +189,19 @@
     } catch (err) { msg.textContent = err.message; }
   });
 
-  // ---- tạo chuyến mới (editor) ----
-  // Hai cách: "Chuyến trống" (chuyến + các ngày + thành viên tạm) hoặc "Tự lên kế hoạch" (thêm khung giờ, quán, khách sạn,
-  // chi phí ước tính do core/v1/planner.js tính theo ngân sách; chỉ tải planner khi dùng tới).
+  // ---- tạo chuyến mới (editor): chuyến trống = chuyến + các ngày + thành viên tạm ----
+  // Tự lên kế hoạch theo ngân sách nằm trong tab Lịch trình của chuyến (core/v1/plan-ui.js), không ở trang chủ.
   const newDlg = document.getElementById("new-dlg"), newForm = document.getElementById("new-form"), newMsg = document.getElementById("new-msg");
-  const preview = document.getElementById("nt-preview"), saveBtn = newForm.querySelector(".new-save"), replanBtn = newForm.querySelector(".nt-replan");
+  const saveBtn = newForm.querySelector(".new-save");
   const WD = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-  const DAY_MS = 86400000, MAX_DAYS = 30, MIN_BUDGET = 100000;
-  const vnd = n => Math.round(n).toLocaleString("vi-VN") + "đ";
-  const money = v => Number(String(v || "").replace(/\D/g, "")) || 0;
-  const isPlan = () => newForm.elements.mode.value === "plan";
-  // Tự lên kế hoạch 3 bước: 1. nhập → "Tìm chỗ ở" (prep: điểm tham quan + chỗ ở quanh đó) → 2. chọn chỗ ở, nhập giá thật nếu đã xem
-  // → "Xếp lịch" (draft: lịch quanh chỗ ở) → 3. xem trước → "Tạo chuyến". Sửa trường nhập nào thì quay về bước 1.
-  let prep = null, draft = null, busy = false;
-  let pickTier = null, pickIdx = 0, pickList = [];   // bước 2: mức giá đang xem, chỗ đang chọn, danh sách đang hiện
+  const DAY_MS = 86400000, MAX_DAYS = 30;
+  let busy = false;
   const newMissing = () => {
     const f = newForm.elements, miss = [];
     if (!f.title.value.trim()) miss.push("Điểm đến");
-    if (isPlan() && !f.origin.value.trim()) miss.push("Xuất phát từ");
     if (!f.start.value) miss.push("Ngày đi");
     if (!f.end.value) miss.push("Ngày về");
     if (!f.people.value) miss.push("Số người");
-    if (isPlan() && !money(f.budget.value)) miss.push("Tổng ngân sách");
     return miss;
   };
   // trả về thông báo lỗi nhập (không phải trường trống), hoặc "" nếu ổn
@@ -200,7 +209,6 @@
     const f = newForm.elements;
     const n = Number(f.people.value);
     if (f.people.value && (!Number.isInteger(n) || n < 1 || n > 50)) return "Số người từ 1 đến 50.";
-    if (isPlan() && f.budget.value && money(f.budget.value) < MIN_BUDGET) return `Ngân sách tối thiểu ${vnd(MIN_BUDGET)}.`;
     if (!f.start.value || !f.end.value) return "";
     const days = (new Date(f.end.value) - new Date(f.start.value)) / DAY_MS + 1;
     if (days < 1) return "Ngày về phải từ ngày đi trở đi.";
@@ -208,151 +216,21 @@
     return "";
   };
   const refreshNew = () => {
-    const miss = newMissing(), err = newCheck(), plan = isPlan();
-    newForm.querySelectorAll(".nt-plan").forEach(el => el.hidden = !plan);
-    const step = !prep?.ok ? 1 : !draft ? 2 : 3;
-    preview.hidden = !plan || !prep;
-    replanBtn.hidden = !(plan && prep?.ok);
-    replanBtn.textContent = step === 3 ? "← Đổi chỗ ở" : "Tìm lại";
-    saveBtn.textContent = !plan ? "Lưu" : step === 1 ? "Tìm chỗ ở" : step === 2 ? "Xếp lịch" : draft.ok ? "Tạo chuyến" : "Xếp lịch";
+    const miss = newMissing(), err = newCheck();
     saveBtn.disabled = busy || miss.length > 0 || !!err;
     if (busy) return;
     newMsg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : err;
     newMsg.classList.toggle("err", miss.length > 0 || !!err);
   };
-  // sửa trường nào thì bỏ kế hoạch cũ (phải lên lại cho đúng số liệu mới)
-  newForm.addEventListener("input", e => {
-    const name = e.target.name;
-    if (name === "budget" || name === "stayreal") {          // số tiền có dấu chấm hàng nghìn
-      const n = money(e.target.value);
-      e.target.value = n ? n.toLocaleString("vi-VN") : "";
-    }
-    if (name === "stay") { pickIdx = Number(e.target.value); return; }   // bước 2: chọn chỗ ở (giữ kết quả tìm)
-    if (name === "stier") { pickTier = Number(e.target.value); pickIdx = 0; preview.innerHTML = stayHtml(prep); return; }
-    if (name === "stayreal") return;
-    if (name !== "mode") { prep = null; draft = null; }
-    refreshNew();
-  });
+  newForm.addEventListener("input", refreshNew);
   newForm.addEventListener("change", refreshNew);
-  document.getElementById("new-trip").addEventListener("click", () => { newForm.reset(); prep = draft = null; preview.innerHTML = ""; refreshNew(); newDlg.showModal(); });
+  document.getElementById("new-trip").addEventListener("click", () => { newForm.reset(); refreshNew(); newDlg.showModal(); });
   newDlg.querySelectorAll(".new-cancel").forEach(b => b.addEventListener("click", () => newDlg.close()));
   const slugify = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 
-  // ---- lên kế hoạch: tải planner khi cần, rồi hiện bản xem trước ----
-  const loadScript = src => new Promise((ok, no) => {
-    const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = () => no(new Error("Không tải được " + src)); document.head.appendChild(el);
-  });
-  let plannerReady = null;
-  const loadPlanner = () => plannerReady ||= loadScript("planner-config.js?v=3").then(() => loadScript("core/v1/planner.js?v=5"))
-    .catch(e => { plannerReady = null; throw e; });
-  const formValues = () => {
-    const f = newForm.elements;
-    return { title: f.title.value.trim(), dest: f.title.value.trim(), origin: f.origin.value.trim(), start: f.start.value, end: f.end.value,
-      people: Number(f.people.value), budget: money(f.budget.value), mode: f.travel.value };
-  };
-  const fail = (e, what) => { busy = false; refreshNew(); newMsg.classList.add("err"); newMsg.textContent = what + e.message; };
-  // bước 1 → 2: tìm điểm tham quan và chỗ ở
-  async function runPrepare() {
-    busy = true; prep = draft = null; refreshNew();
-    newMsg.classList.remove("err"); newMsg.textContent = "Đang tìm…";
-    try {
-      await loadPlanner();
-      prep = await TripPlanner.prepare(formValues(), PLANNER_CONFIG, step => { newMsg.textContent = step; });
-      pickTier = prep.ok ? prep.budget.lv.stay : null; pickIdx = 0;
-      if (prep.ok && !prep.budget.nights) return runBuild();   // đi trong ngày: không cần chỗ ở
-      preview.innerHTML = prep.ok ? stayHtml(prep) : previewHtml(prep);
-      busy = false; refreshNew();
-      newMsg.textContent = prep.ok ? "Chọn chỗ ở rồi bấm Xếp lịch." : "";
-    } catch (e) { return fail(e, "Không tìm được: "); }
-    preview.scrollIntoView({ block: "nearest" });
-  }
-  // bước 2 → 3: xếp lịch quanh chỗ ở đã chọn
-  async function runBuild() {
-    busy = true; draft = null; refreshNew();
-    newMsg.classList.remove("err"); newMsg.textContent = "Đang xếp lịch…";
-    try {
-      const hotel = pickList[pickIdx] || null, real = money(newForm.elements.stayreal?.value);
-      const others = pickList.filter(h => h !== hotel).slice(0, 5);   // vào tab Phòng làm lựa chọn khác
-      draft = await TripPlanner.build(prep, { hotel, total: hotel && real ? real : null, others }, PLANNER_CONFIG, step => { newMsg.textContent = step; });
-      preview.innerHTML = previewHtml(draft);
-      busy = false; refreshNew();
-      newMsg.textContent = draft.ok ? "Xem lại kế hoạch rồi bấm Tạo chuyến." : "";
-    } catch (e) { return fail(e, "Không xếp được lịch: "); }
-    preview.scrollIntoView({ block: "nearest" });
-  }
-  replanBtn.addEventListener("click", () => {
-    if (!draft) return runPrepare();                       // bước 2: tìm lại
-    draft = null; preview.innerHTML = stayHtml(prep); refreshNew();   // bước 3: quay lại chọn chỗ ở
-    newMsg.classList.remove("err"); newMsg.textContent = "Chọn chỗ ở rồi bấm Xếp lịch.";
-  });
-  // bước 2: danh sách chỗ ở theo mức giá, link xem giá thật đúng ngày trên Booking.com
-  function stayHtml(pr) {
-    const cfg = PLANNER_CONFIG, P = TripPlanner, b = pr.budget, v = pr.input;
-    if (!pr.stays.length) { pickList = []; return `<div class="nt-sum"><p><b>Chưa tìm được chỗ ở</b> quanh các điểm tham quan${pr.failed.length ? ` (không tải được: ${esc(pr.failed.join(", "))})` : ""}.</p>
-      <p class="nt-note">Bấm "Tìm lại", hoặc "Xếp lịch" để lên lịch không kèm chỗ ở (tự chọn chỗ ở sau trong tab Phòng).</p></div>`; }
-    const tiers = cfg.stayTiers.map((t, i) => ({ ...t, i, n: pr.stays.filter(h => h.tier === i).length }));
-    pickList = P.pickStays(pr.stays, pickTier);
-    const nights = b.nights, ci = v.start, co = v.end, sights = pr.sights.slice(0, 3).map(x => x.name).join(", ");
-    const card = (h, i) => {
-      const est = b.rooms * nights * cfg.stayTiers[h.tier].price;
-      return `<div class="nt-stay"><label><input type="radio" name="stay" value="${i}"${i === pickIdx ? " checked" : ""}>
-        <span class="nt-stay-main"><b>${esc(h.name)}</b><small>${esc([P.STAY_TYPE[h.type] || "Chỗ ở", h.stars ? `${h.stars} sao` : "", h.addr].filter(Boolean).join(" · "))}</small>
-          <small>Cách các điểm tham quan trung bình ${h.avgKm < 1 ? Math.round(h.avgKm * 1000) + " m" : h.avgKm.toFixed(1).replace(".", ",") + " km"}</small></span>
-        <span class="nt-stay-price"><b>${vnd(est)}</b><small>ước tính</small></span></label>
-        <p class="nt-stay-links"><a href="${esc(P.bookingUrl(h.name, pr.dest.name, ci, co, v.people, b.rooms))}" target="_blank" rel="noopener">Xem giá thật ${dmy(new Date(ci + "T00:00:00"))}–${dmy(new Date(co + "T00:00:00"))}</a>
-          <a href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(h.name + ", " + pr.dest.name)}" target="_blank" rel="noopener">📷 Ảnh</a></p></div>`;
-    };
-    return `<div class="nt-sum">
-        <p><b>Bước 2/3 · Chọn chỗ ở</b></p>
-        <p class="nt-note">Ngân sách hợp mức <b>${esc(cfg.stayTiers[b.lv.stay].name)}</b> (≈ ${vnd(cfg.stayTiers[b.lv.stay].price)}/phòng/đêm, ${b.rooms} phòng × ${nights} đêm).
-          Chỗ ở tìm quanh khu tham quan${sights ? ` (${esc(sights)}…)` : ""}, xếp theo khoảng cách.</p>
-        <div class="nt-tiers" role="radiogroup" aria-label="Mức chỗ ở">${tiers.map(t => `<label><input type="radio" name="stier" value="${t.i}"${t.i === pickTier ? " checked" : ""}><span>${esc(t.name)} <small>(${t.n})</small></span></label>`).join("")}</div>
-      </div>
-      <div class="nt-stays">${pickList.map(card).join("")}</div>
-      <label><span class="lbl">Giá thật cả chuyến của chỗ đã chọn (đ)</span><input name="stayreal" inputmode="numeric" placeholder="để trống: dùng giá ước tính" autocomplete="off"></label>
-      <p class="nt-note">Giá ước tính theo loại chỗ ở, không phải giá thật. Bấm "Xem giá thật" để xem giá và phòng trống đúng ngày, rồi nhập vào ô trên.
-        Mức cao hơn ngân sách vẫn chọn được, khi xếp lịch sẽ báo nếu vượt.</p>`;
-  }
-  // tổng theo nhóm chi phí (khoản gắn khung giờ + khoản cố định)
-  const groupTotals = d => {
-    const g = {};
-    d.days.forEach(day => day.slots.forEach(s => { if (s.cost) g[s.cost.group] = (g[s.cost.group] || 0) + s.cost.amount; }));
-    d.fixed.forEach(c => { g[c.group] = (g[c.group] || 0) + c.amount; });
-    return g;
-  };
-  function previewHtml(d) {
-    const b = d.budget;
-    if (!d.ok && d.hotel) return `<div class="nt-sum nt-bad"><p><b>Ngân sách chưa đủ với chỗ ở này.</b> Ở ${esc(d.hotel.name)} thì cần tối thiểu khoảng <b>${vnd(b.minBudget)}</b>.</p>
-      <p class="nt-note">Bấm "← Đổi chỗ ở" để chọn chỗ rẻ hơn, hoặc tăng ngân sách.</p></div>`;
-    if (!d.ok) return `<div class="nt-sum nt-bad"><p><b>Ngân sách chưa đủ.</b> Với ${d.people} người, ${d.days} ngày, ${esc(b.modeName.toLowerCase())} khoảng ${b.km} km,
-      cần tối thiểu khoảng <b>${vnd(b.minBudget)}</b> (đã gồm ${Math.round(PLANNER_CONFIG.reservePct * 100)}% dự phòng).</p>
-      <p class="nt-note">Thử tăng ngân sách, giảm số ngày, hoặc đổi cách đi.</p></div>`;
-    const g = groupTotals(d), f = d.found;
-    const row = (label, sub, amt) => `<li><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><b>${vnd(amt || 0)}</b></li>`;
-    const src = [`Wikipedia: ${f.sights} điểm tham quan`, `${f.src}: ${f.stays} chỗ ở, ${f.foods} quán ăn, ${f.cafes} quán cà phê`].join(" · ");
-    const failMsg = d.failed?.length ? `<p class="nt-note warn">Không tải được: ${esc(d.failed.join(", "))}. Bấm "← Đổi chỗ ở" rồi "Tìm lại" để thử lại.</p>` : "";
-    const noKey = !PLANNER_CONFIG.geoapifyKey && !f.foods ? `<p class="nt-note warn">Chưa có khoá Geoapify nên chưa tìm được quán ăn / khách sạn: các bữa ăn và chỗ ở để trống, chỉ có chi phí ước tính.</p>` : "";
-    const day = dd => `<details class="nt-day"><summary><b>Ngày ${dd.dayNumber}</b> · ${esc(dd.dateLabel)} <small>${esc(dd.theme)}</small></summary><ul>${dd.slots.map(s => `
-      <li><span class="nt-t">${esc(s.time)}</span><span class="nt-x">${esc(s.title)}${s.images?.length ? " 📷" : ""}${s.choices?.length ? `<small>${s.choices.map((c, i) => `${"ABC"[i]}. ${esc(c.name)}`).join(" · ")}</small>` : ""}</span>
-      ${s.cost ? `<b>${vnd(s.cost.amount)}</b>` : "<b></b>"}</li>`).join("")}</ul></details>`;
-    return `<div class="nt-sum">
-        <p class="nt-total"><span>Dự kiến <b>${vnd(d.total)}</b> / ${vnd(d.input.budget)}</span><span class="nt-left">còn dư ${vnd(d.left)}</span></p>
-        <p class="nt-note">Điểm đến: ${esc(d.dest.where)} · xuất phát: ${esc(d.origin.where)}</p>
-        <ul class="nt-parts">
-          ${row("Đi lại xa", `${b.modeName}, khoảng ${b.km} km mỗi chiều`, g["Đi lại"] - (d.fixed[0]?.amount || 0))}
-          ${b.nights ? row("Chỗ ở", `${d.hotel ? d.hotel.name : "Chưa chọn"}, ${b.rooms} phòng × ${b.nights} đêm${d.stays?.[0] && !d.stays[0].estimate ? " · giá đã xem" : " · giá ước tính"}${d.stays?.length > 1 ? ` · thêm ${d.stays.length - 1} chỗ khác ở tab Phòng` : ""}`, g["Chỗ ở"]) : ""}
-          ${row("Ăn uống", `Mức ${b.tierNames.food.toLowerCase()}`, g["Ăn uống"])}
-          ${row("Vui chơi", b.tierNames.fun, g["Vui chơi"])}
-          ${row(d.fixed[0]?.label || "Đi lại tại chỗ", "", d.fixed[0]?.amount)}
-        </ul>
-        <p class="nt-note">Đơn giá là giá giả định để ước tính (sửa trong planner-config.js). Địa điểm lấy từ ${esc(src)}. Cần kiểm tra lại giá và giờ mở cửa trước khi đi.</p>
-        ${failMsg}${noKey}
-      </div>${d.days.map(day).join("")}`;
-  }
-
   // ---- lưu vào database ----
-  async function createTrip(v, plan) {
+  async function createTrip(v) {
     const start = new Date(v.start + "T00:00:00"), end = new Date(v.end + "T00:00:00");
     const days = Math.round((end - start) / DAY_MS) + 1, people = Number(v.people), title = v.title.trim();
     const slug = `${slugify(title)}-${v.start.slice(0, 4)}`;
@@ -360,25 +238,19 @@
     const post = async (table, body, prefer) => {
       const res = await fetch(`${SB.url}/rest/v1/${table}`, { method: "POST", headers: { ...authHeaders(), Prefer: prefer }, body: JSON.stringify(body) });
       if (res.status === 409 && table === "trips") throw new Error("Đã có chuyến dùng tên link này. Đổi điểm đến hoặc năm.");
-      if (res.status === 400 && table === "trips" && /stays/.test(await res.text().catch(() => "")))
-        throw new Error("Database chưa có chỗ lưu danh sách chỗ ở — chạy db/015_trip_stays.sql trong Supabase rồi thử lại.");
       if (!res.ok) throw new Error(`Không tạo được ${table} (HTTP ${res.status})`);
       return prefer.includes("representation") ? res.json() : null;
     };
-    const intro = plan ? `Kế hoạch tự động cho ${people} người, ngân sách ${vnd(plan.input.budget)}: dự kiến ${vnd(plan.total)}, còn dư ${vnd(plan.left)}. ` +
-      `Giá là ước tính, địa điểm lấy từ Wikipedia và bản đồ — kiểm tra lại trước khi đi.` : null;
     const [trip] = await post("trips", { slug, title, date_range: `${dmy(start)} → ${dmy(end)}/${end.getFullYear()}`, people_count: people,
-      nights: days - 1, is_public: false, intro, ...(plan?.stays?.length ? { stays: plan.stays } : {}) }, "return=representation");   // stays: tab Phòng (db/015)
+      nights: days - 1, is_public: false }, "return=representation");
     try {
       const dayRows = Array.from({ length: days }, (_, i) => {
         const d = new Date(start.getTime() + i * DAY_MS);
-        // chuyến tự lên kế hoạch: ngày đầu xuất phát từ nhà (không vẽ từ chỗ ở trên bản đồ), các ngày sau từ chỗ ở
-        return { trip_id: trip.id, day_number: i + 1, date_label: `${WD[d.getDay()]} ${dmy(d)}`, theme: plan?.days[i]?.theme || null, starts_at_base: !(plan && i === 0) };
+        return { trip_id: trip.id, day_number: i + 1, date_label: `${WD[d.getDay()]} ${dmy(d)}` };
       });
-      const dayIns = await post("days", dayRows, "return=representation");
+      await post("days", dayRows, "return=minimal");
       // thành viên tạm; người đầu là người chi chính (members.is_primary)
-      const mem = await post("members", Array.from({ length: people }, (_, i) => ({ trip_id: trip.id, name: `Thành viên ${i + 1}`, is_primary: i === 0 })), "return=representation");
-      if (plan) await savePlan(trip.id, plan, dayIns, mem[0]?.id || null, post);
+      await post("members", Array.from({ length: people }, (_, i) => ({ trip_id: trip.id, name: `Thành viên ${i + 1}`, is_primary: i === 0 })), "return=minimal");
     } catch (e) {
       // lỗi giữa chừng: xoá chuyến vừa tạo (các bảng con xoá theo) để không còn dữ liệu dở dang.
       // Cần quyền xoá trips (db/014). Xoá không được thì báo rõ để xoá tay, không im lặng bỏ qua.
@@ -389,51 +261,118 @@
     }
     return slug;
   }
-  // khung giờ → lựa chọn A/B/C, ảnh → khoản chi ước tính. Mỗi bảng một lần gửi (gộp nhiều dòng).
-  async function savePlan(tripId, plan, dayIns, payerId, post) {
-    const dayId = Object.fromEntries(dayIns.map(r => [r.day_number, r.id]));
-    const src = {}, slotRows = [];
-    plan.days.forEach(d => d.slots.forEach((s, i) => {
-      const row = { day_id: dayId[d.dayNumber], position: i + 1, time_label: s.time, title: s.title, kind: s.kind || null, note: s.note || null,
-        map_query: s.map || null, map_label: s.label || null, lat: s.ll?.[0] ?? null, lng: s.ll?.[1] ?? null };
-      slotRows.push(row); src[row.day_id + ":" + row.position] = s;
-    }));
-    const slotIns = await post("slots", slotRows, "return=representation");
-    const choices = [], images = [];
-    slotIns.forEach(r => {
-      const s = src[r.day_id + ":" + r.position];
-      (s?.choices || []).forEach((c, j) => choices.push({ slot_id: r.id, position: j + 1, name: c.name, note: c.note || null,
-        map_query: c.map || null, map_label: c.label || null, lat: c.ll?.[0] ?? null, lng: c.ll?.[1] ?? null }));
-      (s?.images || []).forEach((im, j) => images.push({ slot_id: r.id, position: j, src: im.src, label: im.label || null, credit: im.credit || null, source_page: im.page || null }));
-    });
-    if (choices.length) await post("choices", choices, "return=minimal");
-    if (images.length) await post("images", images, "return=minimal");
-    const costRow = (c, day, time, k) => ({ trip_id: tripId, kind: "estimate", day_number: day, time_label: time, group_name: c.group, label: c.label,
-      amount_vnd: Math.round(c.amount), payer_member_id: payerId, position: k });
-    const costs = [];
-    let stayCost = -1;   // vị trí khoản tiền phòng trong costs
-    plan.days.forEach(d => d.slots.forEach(s => { if (s.cost) { if (s.cost.stay) stayCost = costs.length; costs.push(costRow(s.cost, d.dayNumber, s.time, costs.length)); } }));
-    plan.fixed.forEach(c => costs.push(costRow(c, null, null, costs.length)));
-    if (!costs.length) return;
-    const costIns = await post("costs", costs, "return=representation");
-    // gắn id khoản tiền phòng vào chỗ ở đang chọn (trips.stays[].costId): tab Phòng sửa khoản này khi đổi chỗ / nhập giá thật
-    const ch = plan.stays?.find(p => p.chosen), cid = stayCost >= 0 ? costIns.find(r => r.position === stayCost)?.id : null;
-    if (ch && cid) {
-      const stays = plan.stays.map(p => (p === ch ? { ...p, costId: cid } : p));
-      const res = await fetch(`${SB.url}/rest/v1/trips?id=eq.${tripId}`, { method: "PATCH", headers: { ...authHeaders(), Prefer: "return=minimal" }, body: JSON.stringify({ stays }) });
-      if (!res.ok) throw new Error(`Không lưu được chỗ ở (HTTP ${res.status})`);
-    }
-  }
   saveBtn.addEventListener("click", async () => {
-    if (isPlan() && !prep?.ok) return runPrepare();
-    if (isPlan() && !draft?.ok) return runBuild();
     busy = true; refreshNew(); newMsg.classList.remove("err"); newMsg.textContent = "Đang tạo chuyến…";
     try {
-      const slug = await createTrip(formValues(), isPlan() ? draft : null);
-      location.href = `chuyen/?slug=${encodeURIComponent(slug)}`;
+      const f = newForm.elements;
+      const slug = await createTrip({ title: f.title.value, start: f.start.value, end: f.end.value, people: f.people.value });
+      location.href = `chuyen/?slug=${encodeURIComponent(slug)}#lichtrinh`;
     } catch (e) {
       busy = false; refreshNew(); newMsg.classList.add("err"); newMsg.textContent = e.message;
     }
+  });
+
+  // ---- sửa / xoá chuyến (editor), nút trên từng thẻ chuyến ----
+  // Sửa: tên chuyến, ngày đi (dời cả chuyến, giữ số ngày: cập nhật date_range và nhãn từng ngày), công khai / riêng tư.
+  // Xoá: chỉ chuyến tạo trên web (không có thư mục trong trips.js); xoá dòng trips, các bảng con xoá theo (cần db/014).
+  const editDlg = document.getElementById("edit-dlg"), editForm = document.getElementById("edit-form"), editMsg = document.getElementById("edit-msg");
+  const delDlg = document.getElementById("del-dlg"), delMsg = document.getElementById("del-msg");
+  let editTrip = null, editDays = [], editSnap = "";
+  const editState = () => JSON.stringify([editForm.elements.title.value.trim(), editForm.elements.start.value, editForm.elements.pub.checked]);
+  const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // ngày đi từ date_range "dd/mm → dd/mm/yyyy" (chuyến qua năm mới: ngày đi thuộc năm trước)
+  function startOf(range) {
+    const m = String(range || "").match(/(\d{1,2})\/(\d{1,2})\D+(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (!m) return "";
+    const y = +m[2] > +m[4] ? +m[5] - 1 : +m[5];
+    return isoOf(new Date(y, +m[2] - 1, +m[1]));
+  }
+  function refreshEdit() {
+    const f = editForm.elements, miss = [];
+    if (!f.title.value.trim()) miss.push("Tên chuyến");
+    if (!editTrip?.folder && editDays.length && !f.start.value) miss.push("Ngày đi");
+    if (f.start.value && editDays.length) {
+      const a = new Date(f.start.value + "T00:00:00"), b = new Date(a.getTime() + (editDays.length - 1) * DAY_MS);
+      document.getElementById("edit-days").textContent = `${editDays.length} ngày: ${dmy(a)} → ${dmy(b)}/${b.getFullYear()} (số ngày giữ nguyên; thêm / bớt ngày làm trong trang chuyến)`;
+    }
+    editForm.querySelector(".edit-save").disabled = busy || miss.length > 0 || editState() === editSnap;
+    if (busy) return;
+    editMsg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "";
+    editMsg.classList.toggle("err", miss.length > 0);
+  }
+  async function openEdit(id) {
+    const r = tripRows.find(x => x.id === id); if (!r) return;
+    editTrip = { ...r, folder: !!meta[r.slug] }; editDays = [];
+    const f = editForm.elements;
+    f.title.value = r.title || ""; f.start.value = startOf(r.date_range); f.pub.checked = r.is_public !== false;
+    // chuyến có thư mục riêng (data.js): không dời ngày ở đây
+    editForm.querySelector(".ed-dates").hidden = editTrip.folder;
+    document.getElementById("edit-days").textContent = editTrip.folder ? "Ngày của chuyến này sửa trong trang chuyến (✏️ Sửa ngày ở tab Lịch trình)." : "Đang tải các ngày…";
+    editMsg.textContent = ""; busy = false; editSnap = editState();
+    editDlg.showModal(); refreshEdit();
+    if (editTrip.folder) return;
+    try {
+      const res = await fetch(`${SB.url}/rest/v1/days?trip_id=eq.${id}&select=id,day_number&order=day_number`, { headers: authHeaders() });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      editDays = await res.json();
+      if (!editDays.length) document.getElementById("edit-days").textContent = "Chuyến chưa có ngày nào.";
+      refreshEdit();
+    } catch (e) { editMsg.classList.add("err"); editMsg.textContent = "Không tải được các ngày (" + e.message + ")."; }
+  }
+  const patch = async (path, body) => {
+    const res = await fetch(`${SB.url}/rest/v1/${path}`, { method: "PATCH", headers: { ...authHeaders(), Prefer: "return=representation" }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (!rows.length) throw new Error("không có quyền sửa (đăng nhập lại bằng tài khoản editor)");
+    return rows;
+  };
+  async function saveEdit() {
+    const f = editForm.elements, t = editTrip;
+    busy = true; refreshEdit(); editMsg.classList.remove("err"); editMsg.textContent = "Đang lưu…";
+    try {
+      const body = { title: f.title.value.trim(), is_public: f.pub.checked };
+      const moved = !t.folder && editDays.length && f.start.value && f.start.value !== startOf(t.date_range);
+      if (moved) {
+        const a = new Date(f.start.value + "T00:00:00"), b = new Date(a.getTime() + (editDays.length - 1) * DAY_MS);
+        body.date_range = `${dmy(a)} → ${dmy(b)}/${b.getFullYear()}`;
+        // nhãn từng ngày (Thứ + dd/mm) theo ngày mới
+        for (const d of editDays) {
+          const x = new Date(a.getTime() + (d.day_number - 1) * DAY_MS);
+          await patch(`days?id=eq.${d.id}`, { date_label: `${WD[x.getDay()]} ${dmy(x)}` });
+        }
+      }
+      await patch(`trips?id=eq.${t.id}`, body);
+      busy = false; editDlg.close(); loadTrips();
+    } catch (e) { busy = false; refreshEdit(); editMsg.classList.add("err"); editMsg.textContent = "Không lưu được: " + e.message; }
+  }
+  editForm.addEventListener("input", refreshEdit);
+  editForm.addEventListener("change", refreshEdit);
+  editDlg.querySelectorAll(".edit-cancel").forEach(b => b.addEventListener("click", () => editDlg.close()));
+  editForm.querySelector(".edit-save").addEventListener("click", saveEdit);
+
+  let delTrip = null;
+  function openDel(id) {
+    delTrip = tripRows.find(x => x.id === id); if (!delTrip || meta[delTrip.slug]) return;
+    document.getElementById("del-text").innerHTML = `“<b>${esc(delTrip.title)}</b>”${delTrip.date_range ? ` (${esc(delTrip.date_range)})` : ""} sẽ bị xoá hẳn khỏi dữ liệu, gồm các ngày, khung giờ, chi phí, thành viên và chỗ ở. Không khôi phục được.`;
+    delMsg.textContent = ""; delDlg.querySelector(".del-yes").disabled = false;
+    delDlg.showModal();
+  }
+  async function doDel() {
+    const yes = delDlg.querySelector(".del-yes");
+    yes.disabled = true; delMsg.textContent = "";
+    try {
+      const res = await fetch(`${SB.url}/rest/v1/trips?id=eq.${delTrip.id}`, { method: "DELETE", headers: { ...authHeaders(), Prefer: "return=representation" } });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!(await res.json()).length) throw new Error("database chưa cho xoá chuyến — chạy db/014_create_trip_rights.sql trong Supabase rồi thử lại");
+      delDlg.close(); loadTrips();
+    } catch (e) { yes.disabled = false; delMsg.textContent = "Không xoá được: " + e.message; }
+  }
+  delDlg.querySelectorAll(".del-cancel").forEach(b => b.addEventListener("click", () => delDlg.close()));
+  delDlg.querySelector(".del-yes").addEventListener("click", doDel);
+  document.getElementById("home").addEventListener("click", e => {
+    const ed = e.target.closest(".trip-edit"), del = e.target.closest(".trip-del");
+    if (ed) openEdit(ed.dataset.id);
+    else if (del) openDel(del.dataset.id);
   });
 
   refreshAuthUi();

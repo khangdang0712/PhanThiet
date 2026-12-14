@@ -44,6 +44,9 @@
 .cost-dlg-btns .grow { flex: 1; }
 .cost-dlg-save { background: var(--sea) !important; color: var(--surface) !important; border-color: var(--sea) !important; }
 .cost-dlg-del { color: var(--warn) !important; }
+/* nút Nhân bản khoản chi và dòng nhắc khi mở bản sao */
+.cost-dlg-dup { color: var(--sea) !important; }
+.cost-copy-hint { margin-top: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); }
 #cost-dlg-msg.err { color: var(--bad); font-weight: 600; font-size: var(--fs-sm); }
 .cost-dlg-save:disabled { opacity: .45; cursor: not-allowed; }
 .cost-cfm { display: grid; gap: 12px; }

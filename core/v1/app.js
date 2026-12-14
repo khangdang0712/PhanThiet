@@ -270,6 +270,7 @@ function renderItinerary() {
   $("itin-title").textContent = TRIP.itineraryTitle || "Lịch trình";
   $("itin-intro").textContent = itinIntro;
   $("itin-intro").insertAdjacentHTML("afterend", dataSourceNote());
+  renderPlanCta();
   $("day-nav").innerHTML = ITINERARY.map((d, i) => `
     <button type="button" class="day-btn" role="tab" aria-selected="${i === currentDay}" data-day="${i}">
       <span>${esc(d.day)}</span><small>${esc(shortDate(d.date))}</small>
@@ -288,6 +289,25 @@ function renderItinerary() {
   }
 }
 let autoTabDone = false;
+// nút "✨ Tự lên kế hoạch": chỉ editor, chỉ khi chuyến có ngày nhưng chưa có khung giờ nào (không ghi đè lịch trình đã có)
+function renderPlanCta() {
+  const box = $("plan-cta"); if (!box) return;
+  const show = canEditItin() && !!TRIP.tripId && ITINERARY.length > 0 && ITINERARY.every(d => d._id && !d.slots?.length);
+  box.innerHTML = show ? `<button type="button" class="plan-open">✨ Tự lên kế hoạch</button>
+    <p class="hint">Nhập nơi xuất phát và ngân sách: tự tìm chỗ ở, điểm tham quan, quán ăn và xếp lịch cho ${ITINERARY.length} ngày, kèm chi phí ước tính.</p>` : "";
+}
+let planUiReady = null;
+// core/v1/plan-ui.js (+ planner-config.js, planner.js): chỉ tải khi bấm "✨ Tự lên kế hoạch"
+async function openPlanUi() {
+  try {
+    planUiReady ||= loadPlanner().then(() => loadScript(new URL("plan-ui.js?v=1", CORE_URL)));
+    await planUiReady;
+    window.TripPlanUI.open();
+  } catch (e) {
+    planUiReady = null;
+    $("plan-cta")?.insertAdjacentHTML("beforeend", `<p class="ed-msg err">Không tải được: ${esc(e.message)}</p>`);
+  }
+}
 function goDay(i) { renderDay(i); scrollToEl($("day-nav"), 76); }
 
 // Chọn lựa chọn k của khung giờ si — từ chip trong lịch trình hoặc nút A/B/C dưới bản đồ; hai nơi luôn đồng bộ
@@ -1337,7 +1357,7 @@ function editorList() {
         return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
           <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
           <span class="ed-sub">${meta ? esc(meta) + " · " : ""}${who ? `👤 ${esc(who)}` : `<em class="ed-bad">chưa có người chi</em>`}</span></span>
-          <b>${fmtVnd(r.amount_vnd)}</b></button></li>`;
+          <b>${fmtVnd(r.amount_vnd)}</b></button><button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button><button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button></li>`;
       }).join("")}</ul></details>`;
   };
   return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
@@ -1440,23 +1460,26 @@ document.addEventListener("change", e => {
   e.target.value = "";
   renderRcThumbs(); refreshCostForm();
 });
-function openCostDialog(row) {
+// row: khoản đang sửa; copy: dữ liệu điền sẵn cho khoản mới (nhân bản từ khoản khác, không kèm ảnh hoá đơn)
+function openCostDialog(row, copy) {
   editing = row || null;
   rcPending.forEach(p => URL.revokeObjectURL(p.preview));
   rcPending = []; rcRemoved = [];
-  const kind = row ? row.kind : (costMode === "act" ? "actual" : "estimate");
-  const r = row || { group_name: "", label: "", amount_vnd: "", payer_member_id: TRIP.primaryId || null, is_fund_payment: false, is_optional: false, excluded: [] };
+  const src = row || copy || null;   // có dữ liệu điền sẵn
+  const kind = src ? src.kind : (costMode === "act" ? "actual" : "estimate");
+  const r = src || { group_name: "", label: "", amount_vnd: "", payer_member_id: TRIP.primaryId || null, is_fund_payment: false, is_optional: false, excluded: [] };
   const ids = TRIP.memberIds || {}, names = TRIP.members || [];
   const payer = r.payer_member_id || "";
 
-  costDialog().innerHTML = `<form method="dialog" class="cost-form">
-    <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}</h3>
+  costDialog().innerHTML = `<form method="dialog" class="cost-form" data-kind="${kind}"${copy?.time_label ? ` data-time="${esc(copy.time_label)}" data-day0="${copy.day_number || 0}"` : ""}>
+    <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
+    ${copy ? `<p class="cost-copy-hint">Đã điền sẵn theo khoản cũ, sửa trường cần đổi rồi bấm Lưu. Ảnh hoá đơn không được sao chép.</p>` : ""}
     ${pickField("group", "Nhóm <span class=\"req\">*</span>", Object.keys(TRIP.costSuggest || {}), r.group_name)}
     <div class="cost-duo">
     <label><span class="lbl">Ngày <span class="req">*</span></span><span class="sel"><select name="day" required>
-      <option value="" disabled ${row ? "" : "selected"}>— chọn —</option>
+      <option value="" disabled ${src ? "" : "selected"}>— chọn —</option>
       ${ITINERARY.map((_, i) => `<option value="${i + 1}" ${r.day_number === i + 1 ? "selected" : ""}>Ngày ${i + 1}</option>`).join("")}
-      <option value="0" ${row && !r.day_number ? "selected" : ""}>Chung</option></select></span></label>
+      <option value="0" ${src && !r.day_number ? "selected" : ""}>Chung</option></select></span></label>
     <label><span class="lbl">Người chi <span class="req">*</span></span><span class="sel"><select name="payer" required><option value="" disabled ${payer ? "" : "selected"}>— chọn —</option>
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
       </select></span></label>
@@ -1471,13 +1494,28 @@ function openCostDialog(row) {
       <label class="rc-add">＋ Thêm ảnh<input type="file" id="rc-file" accept="image/*" multiple hidden></label>
     </fieldset>
     <p class="ed-msg" id="cost-dlg-msg"></p>
-    <div class="cost-dlg-btns">${row ? `<button type="button" class="cost-dlg-del">Xoá</button>` : ""}<span class="grow"></span>
+    <div class="cost-dlg-btns">${row ? `<button type="button" class="cost-dlg-del">Xoá</button><button type="button" class="cost-dlg-dup" title="Tạo khoản mới giống khoản này">⧉ Nhân bản</button>` : ""}<span class="grow"></span>
       <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save" disabled>Lưu</button></div>
   </form>`;
   addCloseX(costDialog()); costDialog().showModal();
   costSnap = costSnapshot(costDialog().querySelector("form"));   // để biết khi sửa mà chưa đổi gì thì khoá nút Lưu
   refreshCostForm();
   renderRcThumbs();
+}
+// nhân bản từ danh sách: lấy đúng dữ liệu đã lưu của khoản (không kèm ảnh hoá đơn)
+function dupCostRow(row) {
+  if (!row) return;
+  openCostDialog(null, { kind: row.kind, group_name: row.group_name, label: row.label, amount_vnd: row.amount_vnd, day_number: row.day_number,
+    time_label: row.time_label, payer_member_id: row.payer_member_id, is_optional: row.is_optional, excluded: [...(row.excluded || [])] });
+}
+// nhân bản trong form sửa: lấy giá trị đang có trong form (kể cả vừa sửa)
+function dupCost() {
+  const f = document.querySelector("#cost-dlg form"); if (!f || !editing) return;
+  const val = n => f.elements[n].value.trim(), digits = val("amount").replace(/\D/g, "");
+  openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), amount_vnd: digits ? Number(digits) : "",
+    day_number: f.elements.day.value === "" ? undefined : Number(f.elements.day.value) || null,
+    payer_member_id: val("payer") || null, is_optional: !!f.elements.optional?.checked,
+    excluded: [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value) });
 }
 async function reloadAfterEdit() {
   // dựng lại cả trang làm trang tạm ngắn lại, trình duyệt kẹp vị trí cuộn xuống cuối: giữ nguyên vị trí của người dùng
@@ -1526,7 +1564,7 @@ async function saveCost() {
   const amount = digits ? Number(digits) : NaN;
   const miss = costFormMissing(f);
   if (miss.length) { refreshCostForm(); return; }
-  const kind = editing ? editing.kind : (costMode === "act" ? "actual" : "estimate");
+  const kind = editing ? editing.kind : f.dataset.kind || (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
   const day = Number(f.elements.day.value) || null;          // 0 = Chung
   const body = { trip_id: TRIP.tripId, kind, group_name: val("group") || "Khác", label: val("label"), amount_vnd: amount,
@@ -1534,7 +1572,8 @@ async function saveCost() {
     is_optional: kind === "estimate" && !!f.elements.optional?.checked,
     day_number: day,
     // giữ giờ của khoản gắn khung giờ nếu vẫn cùng ngày; đổi ngày hoặc thành "Chung" thì bỏ giờ
-    time_label: editing && day === (editing.day_number || null) ? undefined : null };
+    time_label: editing && day === (editing.day_number || null) ? undefined
+      : !editing && f.dataset.time && (day || 0) === Number(f.dataset.day0) ? f.dataset.time : null };   // bản sao cùng ngày giữ khung giờ
   const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
   try {
     let id = editing?.id;
@@ -1569,20 +1608,24 @@ function askDelete() {
     <p>“${esc(editing.label)}” (${fmtVnd(editing.amount_vnd)}) sẽ bị xoá khỏi dữ liệu. Không khôi phục được.</p>
     <div class="cost-dlg-btns"><span class="grow"></span>
       <button type="button" class="cost-confirm-no">Giữ lại</button>
-      <button type="button" class="cost-confirm-yes">Xoá</button></div></div>`;
+      <button type="button" class="cost-confirm-yes">Xoá</button></div>
+    <p class="ed-msg err" id="cost-confirm-msg"></p></div>`;
   addCloseX(dlg); dlg.showModal();
 }
 async function deleteCost() {
   if (!editing) return;
-  $("cost-confirm")?.close();
+  const msg = $("cost-confirm-msg"), yes = document.querySelector(".cost-confirm-yes");
   await checkEditor();
-  if (!canEdit()) { $("cost-dlg-msg").textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  if (yes) yes.disabled = true;
   try {
     for (const r of editing.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
     await sbFetch(`/rest/v1/costs?id=eq.${editing.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-    costDialog().close();
+    $("cost-confirm").close();
+    $("cost-dlg")?.close();
+    editing = null;
     await reloadAfterEdit();
-  } catch (e) { $("cost-dlg-msg").textContent = "Không xoá được: " + e.message; }
+  } catch (e) { msg.textContent = "Không xoá được: " + e.message; if (yes) yes.disabled = false; }
 }
 
 // xoá một ảnh hoá đơn: hỏi xác nhận bằng hộp trong trang, rồi xoá file và dòng cost_receipts
@@ -2398,10 +2441,10 @@ const TAB_MODULES = ["lichtrinh", "homnay", "phong", "thanhvien", "chiphi", "anh
 function ensureTab(key) {
   if (tabLoaded[key] || !TAB_MODULES.includes(key)) return Promise.resolve();
   if (!tabLoading[key]) tabLoading[key] = (async () => {
-    const res = await fetch(`tabs/${key}/index.html?v=4`);
+    const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=11` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=14` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     TAB_ON_LOAD[key]?.();
@@ -2540,6 +2583,8 @@ const CLICKS = [
   }],
   [".mode-chip", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); }],
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
+  [".cost-dup", el => dupCostRow((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
+  [".cost-rm", el => { const row = (TRIP.costRows || []).find(r => r.id === el.dataset.id); if (row) { editing = row; askDelete(); } }],
   [".cost-add", () => openCostDialog()],
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
@@ -2552,6 +2597,7 @@ const CLICKS = [
   [".sl-up", el => moveSlot(+el.dataset.d, +el.dataset.s, -1)],
   [".sl-down", el => moveSlot(+el.dataset.d, +el.dataset.s, 1)],
   [".day-edit", el => openDayDialog(+el.dataset.d)],
+  [".plan-open", () => openPlanUi()],
   [".slot-cancel", () => $("slot-dlg").close()],
   [".img-add-btn", () => addImgFromForm()],
   [".ch-add", () => addChoiceRow()],
@@ -2583,6 +2629,7 @@ const CLICKS = [
   [".cost-dlg-cancel", () => costDialog().close()],
   [".cost-dlg-save", () => saveCost()],
   [".cost-dlg-del", () => askDelete()],
+  [".cost-dlg-dup", () => dupCost()],
   [".cost-confirm-no", () => $("cost-confirm").close()],
   [".cost-confirm-yes", () => deleteCost()],
   [".cg-toggle-all", el => {

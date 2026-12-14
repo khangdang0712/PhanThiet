@@ -78,7 +78,8 @@ trips/<slug>/data.js          TRIP, PLACES, ITINERARY_INTRO, ITINERARY, COSTS (I
 core/v1/sheet.js              đọc/ghi lịch trình dạng bảng Google Sheets (trình duyệt + Node)
 chuyen/index.html             trang dùng chung cho chuyến tạo trong web (?slug=…, đọc từ database, không có data.js riêng)
 chuyen/tabs/                  bản sao của trips/<slug>/tabs/ cho trang dùng chung — sửa tab thì sửa cả hai nơi
-core/v1/planner.js            tự lên kế hoạch chuyến theo ngân sách (thuật toán, không AI): tìm chỗ ở → xếp lịch; tải khi bấm "Tìm chỗ ở" ở trang chủ hoặc "Gợi ý chỗ ở" ở tab Phòng
+core/v1/planner.js            tự lên kế hoạch chuyến theo ngân sách (thuật toán, không AI): tìm chỗ ở → xếp lịch; tải khi bấm "✨ Tự lên kế hoạch" ở tab Lịch trình hoặc "Gợi ý chỗ ở" ở tab Phòng
+core/v1/plan-ui.js            hộp "✨ Tự lên kế hoạch" 3 bước trong tab Lịch trình (chỉ khi lịch trình trống) và lưu kế hoạch vào chuyến đang mở; app.js tự tải
 core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
 planner-config.js             cấu hình planner: khoá Geoapify, đơn giá giả định, tỷ lệ ngân sách, từ khoá lọc điểm tham quan
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)

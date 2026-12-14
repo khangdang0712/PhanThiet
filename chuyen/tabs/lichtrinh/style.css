@@ -154,3 +154,48 @@
 .mp-go { margin-top: 0; justify-content: center; }
 .mp-note { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .mp a { display: block; }
+
+/* ===== ✨ Tự lên kế hoạch (core/v1/plan-ui.js): nút trên đầu tab khi lịch trình trống, hộp 3 bước ===== */
+.plan-cta:empty { display: none; }
+.plan-cta { margin: 0 0 16px; padding: 12px; border: 1px dashed var(--sea); border-radius: var(--r-md); background: var(--sea-soft); }
+.plan-open { padding: 8px 14px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.plan-cta .hint { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-sm); }
+#plan-form .cost-dlg-btns button { white-space: nowrap; }
+/* Bản xem trước kế hoạch: tổng tiền theo nhóm, rồi từng ngày (gập lại) */
+.nt-preview { display: grid; gap: 8px; }
+.nt-sum { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); }
+.nt-sum p { margin: 0; }
+.nt-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: var(--fs-base); }
+.nt-left { color: var(--ok); font-weight: 700; }
+.nt-parts { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.nt-parts li, .nt-day li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.nt-parts small, .nt-x small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.nt-parts b, .nt-day li > b { white-space: nowrap; }
+.nt-note { color: var(--muted); font-size: var(--fs-xs); }
+.nt-note.warn { margin-top: 6px; color: var(--warn); }
+.nt-bad { border-color: var(--bad); background: var(--bad-soft); }
+.nt-day { border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.nt-day summary { padding: 8px 10px; cursor: pointer; }
+.nt-day summary small { color: var(--muted); }
+.nt-day ul { list-style: none; margin: 0; padding: 0 10px 8px; display: grid; gap: 6px; }
+.nt-day .nt-t { flex: none; width: 3.2em; color: var(--sea); font-weight: 700; }
+.nt-day .nt-x { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* bước 2 Tự lên kế hoạch: chọn mức chỗ ở và chỗ ở */
+.nt-tiers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cost-form .nt-tiers label { display: block; }
+.nt-tiers input, .nt-stay input { position: absolute; opacity: 0; pointer-events: none; }
+.nt-tiers span { display: block; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.nt-tiers small { color: inherit; font-weight: 400; }
+.nt-tiers input:checked + span { background: var(--sea); border-color: var(--sea); color: var(--on-accent); }
+.nt-tiers input:focus-visible + span, .nt-stay input:focus-visible ~ .nt-stay-main { outline: 2px solid var(--sea); outline-offset: 2px; }
+.nt-stays { display: grid; gap: 6px; }
+.nt-stay { position: relative; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.nt-stay:has(input:checked) { border-color: var(--sea); background: var(--sea-soft); }
+.cost-form .nt-stay label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px 4px; cursor: pointer; }
+.nt-stay-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-stay-main b::before { content: "○ "; color: var(--muted); }
+.nt-stay input:checked ~ .nt-stay-main b::before { content: "● "; color: var(--sea); }
+.nt-stay small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.nt-stay-price { flex: none; text-align: right; }
+.nt-stay-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 10px 8px; font-size: var(--fs-xs); }
+.nt-stay-links a { color: var(--sea); font-weight: 700; }
