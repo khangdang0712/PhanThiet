@@ -7,17 +7,17 @@
 <meta name="referrer" content="no-referrer">
 <title>Các chuyến đi</title>
 <link rel="stylesheet" href="core/v1/css/tokens.css?v=1">
-<link rel="stylesheet" href="core/v1/css/base.css?v=4">
+<link rel="stylesheet" href="core/v1/css/base.css?v=6">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=1">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
-<link rel="stylesheet" href="core/v1/css/popups.css?v=1">
+<link rel="stylesheet" href="core/v1/css/popups.css?v=40">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
 <link rel="stylesheet" href="core/v1/css/home.css?v=3">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
+    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button><button type="button" class="home-login" id="new-trip" hidden>＋ Chuyến mới</button></p>
     <h1>🧳 Các chuyến đi</h1>
   </div>
 </header>
@@ -33,6 +33,18 @@
       <div class="ed-login"><button type="button" class="login-magic">Gửi link đăng nhập</button></div></details>
     <p class="ed-msg" id="login-msg"></p>
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="login-cancel">Huỷ</button><button type="submit" class="login-submit">Đăng nhập</button></div>
+  </form>
+</dialog>
+<dialog id="new-dlg" class="cost-dlg">
+  <form method="dialog" class="cost-form" id="new-form">
+    <button type="button" class="dlg-x new-cancel" aria-label="Đóng">✕</button>
+    <h3>Chuyến mới</h3>
+    <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="title" placeholder="vd Phú Quốc" autocomplete="off"></label>
+    <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
+    <label><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
+    <label><span class="lbl">Số người <span class="req">*</span></span><input type="number" name="people" min="1" max="50" inputmode="numeric"></label>
+    <p class="ed-msg" id="new-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="new-cancel">Huỷ</button><button type="button" class="new-save" disabled>Lưu</button></div>
   </form>
 </dialog>
 <script src="trips.js?v=4"></script>
@@ -116,6 +128,7 @@
     if (session && !ok) saveSession(null);   // đăng nhập nhưng không phải editor: coi như chưa đăng nhập
     btn.textContent = session ? "Đăng xuất" : "Đăng nhập";
     btn.classList.toggle("in", !!session);
+    document.getElementById("new-trip").hidden = !ok;   // tạo chuyến mới: chỉ editor
     loadTrips();
   }
   // danh sách người sửa lấy từ trips.js (SITE_EDITORS)
@@ -145,6 +158,80 @@
       if (!(await isEditor())) { saveSession(null); msg.textContent = "Tài khoản này chưa có quyền sửa."; return; }
       dlg.close(); refreshAuthUi();
     } catch (err) { msg.textContent = err.message; }
+  });
+
+  // ---- tạo chuyến mới (editor): điểm đến, ngày đi, ngày về, số người → chuyến + các ngày + thành viên tạm ----
+  const newDlg = document.getElementById("new-dlg"), newForm = document.getElementById("new-form"), newMsg = document.getElementById("new-msg");
+  const WD = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  const DAY_MS = 86400000, MAX_DAYS = 30;
+  const newMissing = () => {
+    const f = newForm.elements, miss = [];
+    if (!f.title.value.trim()) miss.push("Điểm đến");
+    if (!f.start.value) miss.push("Ngày đi");
+    if (!f.end.value) miss.push("Ngày về");
+    if (!f.people.value) miss.push("Số người");
+    return miss;
+  };
+  // trả về thông báo lỗi nhập (không phải trường trống), hoặc "" nếu ổn
+  const newCheck = () => {
+    const f = newForm.elements;
+    if (!f.start.value || !f.end.value) return "";
+    const days = (new Date(f.end.value) - new Date(f.start.value)) / DAY_MS + 1;
+    if (days < 1) return "Ngày về phải từ ngày đi trở đi.";
+    if (days > MAX_DAYS) return `Chuyến tối đa ${MAX_DAYS} ngày.`;
+    const n = Number(f.people.value);
+    if (f.people.value && (!Number.isInteger(n) || n < 1 || n > 50)) return "Số người từ 1 đến 50.";
+    return "";
+  };
+  const refreshNew = () => {
+    const miss = newMissing(), err = newCheck();
+    newForm.querySelector(".new-save").disabled = miss.length > 0 || !!err;
+    newMsg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : err;
+    newMsg.classList.toggle("err", miss.length > 0 || !!err);
+  };
+  newForm.addEventListener("input", refreshNew);
+  newForm.addEventListener("change", refreshNew);
+  document.getElementById("new-trip").addEventListener("click", () => { newForm.reset(); refreshNew(); newDlg.showModal(); });
+  newDlg.querySelectorAll(".new-cancel").forEach(b => b.addEventListener("click", () => newDlg.close()));
+  const slugify = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  async function createTrip(v) {
+    const start = new Date(v.start + "T00:00:00"), end = new Date(v.end + "T00:00:00");
+    const days = Math.round((end - start) / DAY_MS) + 1, people = Number(v.people), title = v.title.trim();
+    const slug = `${slugify(title)}-${v.start.slice(0, 4)}`;
+    if (!slugify(title)) throw new Error("Điểm đến chỉ có ký tự đặc biệt, đổi tên khác.");
+    const post = async (table, body, prefer) => {
+      const res = await fetch(`${SB.url}/rest/v1/${table}`, { method: "POST", headers: { ...authHeaders(), Prefer: prefer }, body: JSON.stringify(body) });
+      if (res.status === 409) throw new Error("Đã có chuyến dùng tên link này. Đổi điểm đến hoặc năm.");
+      if (!res.ok) throw new Error(`Không tạo được ${table} (HTTP ${res.status})`);
+      return prefer.includes("representation") ? res.json() : null;
+    };
+    const [trip] = await post("trips", { slug, title, date_range: `${dmy(start)} → ${dmy(end)}/${end.getFullYear()}`, people_count: people,
+      nights: days - 1, is_public: false }, "return=representation");
+    try {
+      const rows = Array.from({ length: days }, (_, i) => {
+        const d = new Date(start.getTime() + i * DAY_MS);
+        return { trip_id: trip.id, day_number: i + 1, date_label: `${WD[d.getDay()]} ${dmy(d)}` };
+      });
+      await post("days", rows, "return=minimal");
+      await post("members", Array.from({ length: people }, (_, i) => ({ trip_id: trip.id, name: `Thành viên ${i + 1}` })), "return=minimal");
+    } catch (e) {
+      // lỗi giữa chừng: xoá chuyến vừa tạo để không còn dữ liệu dở dang
+      await fetch(`${SB.url}/rest/v1/trips?id=eq.${trip.id}`, { method: "DELETE", headers: authHeaders() }).catch(() => {});
+      throw e;
+    }
+    return slug;
+  }
+  newForm.querySelector(".new-save").addEventListener("click", async () => {
+    const btn = newForm.querySelector(".new-save");
+    btn.disabled = true; newMsg.classList.remove("err"); newMsg.textContent = "Đang tạo chuyến…";
+    try {
+      const f = newForm.elements;
+      const slug = await createTrip({ title: f.title.value, start: f.start.value, end: f.end.value, people: f.people.value });
+      location.href = `chuyen/?slug=${encodeURIComponent(slug)}`;
+    } catch (e) {
+      newMsg.classList.add("err"); newMsg.textContent = e.message; btn.disabled = false;
+    }
   });
 
   refreshAuthUi();

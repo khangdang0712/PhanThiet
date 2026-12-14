@@ -1,0 +1,64 @@
+/* members.css — Tab Thành viên: danh sách, nút sửa/xoá/thêm, người chi chính.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+.mem-del { border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-xs); padding: 4px 10px; border-radius: var(--r-pill); cursor: pointer; }
+.mem-del.sure { background: var(--warn); color: var(--surface); border-color: var(--warn); }
+.mem-add { border: 1px solid var(--sea); background: var(--sea); color: var(--surface); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 7px 12px; border-radius: var(--r-sm); cursor: pointer; }
+.cost-primary-save { justify-self: start; padding: 7px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+/* tab Thành viên */
+.mt-card { display: grid; gap: 12px; padding: 14px; margin: 0 0 14px; border: 1px solid color-mix(in srgb, var(--act) 55%, transparent); border-radius: var(--r-md); background: var(--surface); }
+.mt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mt-head h3 { margin: 0; font-size: var(--fs-base); }
+.mt-count { font-size: var(--fs-sm); color: var(--muted); }
+.mt-hint { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
+.mt-list { list-style: none; margin: 0; padding: 0; }
+.mt-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mt-list li:last-child { border-bottom: 0; }
+.mt-name { font-weight: 600; }
+.mt-del { border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer; }
+.mt-del.sure { background: var(--warn); color: var(--surface); border-color: var(--warn); }
+.mt-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.mt-field { display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--muted); min-width: 0; }
+.mt-field input, .mt-field select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-base); }
+.mt-field .sel select { font-weight: 600; }
+.mt-field:not(.mt-grow) { width: 120px; }
+.mt-grow { flex: 1 1 180px; }
+.mt-btn { padding: 10px 18px; border: 0; border-radius: var(--r-sm); background: var(--act); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.mt-msg { margin: 0; font-size: var(--fs-sm); color: var(--muted); min-height: 1em; }
+/* sửa tên thành viên */
+.mt-acts { display: inline-flex; gap: 6px; align-items: center; }
+.mt-btn-ghost { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer; }
+.mt-editing { gap: 8px; }
+.mt-edit-input { flex: 1 1 auto; min-width: 0; padding: 8px 12px; border: 2px solid var(--act); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-base); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--act) 18%, transparent); }
+.mt-edit-input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--act) 30%, transparent); }
+/* nút Thêm: có icon và viền */
+.mt-btn-add { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--act); border: 2px solid var(--act); padding: 9px 16px; }
+.mt-btn-add span { font-size: var(--fs-lg); line-height: 1; font-weight: 700; }
+.mt-btn-add:hover { background: color-mix(in srgb, var(--act) 10%, var(--surface)); }
+/* nút trong tab Thành viên: đồng bộ viền 2px cho mọi nút */
+.mt-btn, .mt-btn-add, .mt-btn-ghost, .mt-del { border: 2px solid var(--act); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; padding: 7px 14px; }
+.mt-btn { background: var(--act); color: var(--on-accent); }
+.mt-btn-add { background: var(--surface); color: var(--act); }
+.mt-btn-ghost { background: var(--surface); color: var(--act); }
+.mt-del { background: var(--surface); color: var(--bad); border-color: var(--bad); }
+.mt-btn:hover, .mt-btn-add:hover, .mt-btn-ghost:hover, .mt-del:hover { filter: brightness(.96); }
+.mt-acts .mt-btn-ghost:last-child { color: var(--muted); border-color: var(--line); }
+/* mọi nút trong tab Thành viên đều có viền và nền rõ ràng (kể cả nút cũ) */
+#members-tab button { border: 2px solid var(--act); border-radius: var(--r-sm); background: var(--surface); color: var(--act);
+  font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 7px 14px; cursor: pointer; }
+#members-tab button.mt-btn, #members-tab button.cost-primary-save, #members-tab button.mem-save { background: var(--act); color: var(--on-accent); }
+#members-tab button.mt-del, #members-tab button.mem-del { color: var(--bad); border-color: var(--bad); }
+#members-tab button.mem-cancel { color: var(--muted); border-color: var(--line); }
+#members-tab button.mt-btn-add { padding: 9px 16px; }
+/* tab Thành viên trên màn hình rất hẹp (≈320px): không tràn ngang, nút gọn lại */
+#members-tab, #members-tab .mt-card, #members-tab .mt-list, #members-tab .mt-add { min-width: 0; max-width: 100%; }
+.mt-list li { min-width: 0; }
+.mt-name { min-width: 0; overflow-wrap: anywhere; }
+.mt-acts { flex-shrink: 0; }
+@media (max-width: 380px) {
+  .mt-card { padding: 12px; }
+  #members-tab button { padding: 6px 10px; font-size: var(--fs-xs); }
+  .mt-list li { flex-wrap: wrap; }
+  .mt-editing { flex-wrap: wrap; }
+  .mt-edit-input { flex-basis: 100%; }
+  .mt-field:not(.mt-grow) { width: 100px; }
+}

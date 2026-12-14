@@ -76,6 +76,8 @@ core/v1/types.d.ts            kiểu dữ liệu của data.js (Trip, Place, Day
 trips/<slug>/index.html       khung trang, nạp data.js → photos.js → routes.js → app.js
 trips/<slug>/data.js          TRIP, PLACES, ITINERARY_INTRO, ITINERARY, COSTS (ITINERARY là bản dự phòng nếu có TRIP.sheet)
 core/v1/sheet.js              đọc/ghi lịch trình dạng bảng Google Sheets (trình duyệt + Node)
+chuyen/index.html             trang dùng chung cho chuyến tạo trong web (?slug=…, đọc từ database, không có data.js riêng)
+chuyen/tabs/                  bản sao của trips/<slug>/tabs/ cho trang dùng chung — sửa tab thì sửa cả hai nơi
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)
 trips/<slug>/routes.js        đường xe chạy thật từng chặng (tools/build_routes.py sinh ra — không sửa tay)
 template/                     khung để tạo chuyến mới

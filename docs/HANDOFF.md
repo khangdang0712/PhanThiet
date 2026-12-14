@@ -67,6 +67,8 @@ Luồng tải dữ liệu chuyến: Supabase → Google Sheet → bản lưu tr�
 - **Chế độ:** nút 👁 Đang xem / ✏️ Đang sửa nằm ngoài thanh tab (chỉ editor đã đăng nhập thấy). Chế độ Xem không có nút thêm, sửa, xoá ở bất kỳ đâu (quy tắc chung).
 - **Đăng nhập trong chuyến:** nút "Đăng nhập" hiện với khách (như trước), mở popup chọn người sửa, mật khẩu, hoặc link email.
 
+- **Tạo chuyến mới trên web (editor):** nút "＋ Chuyến mới" ở trang chủ → điểm đến, ngày đi, ngày về, số người. Tạo chuyến riêng tư, các ngày (Thứ + dd/mm), và N thành viên tạm "Thành viên k". Lỗi giữa chừng thì xoá chuyến vừa tạo. Mở tại `chuyen/?slug=<slug>` (trang dùng chung, đọc từ database). Chưa kiểm tra với dữ liệu thật trên database.
+
 ## 6. Migration Supabase (chạy theo thứ tự, không chạy lại file seed)
 
 | File | Nội dung | Trạng thái |

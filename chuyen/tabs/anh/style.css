@@ -1,0 +1,18 @@
+/* tab Ảnh: hoá đơn theo nhóm */
+.rc-group { margin: 0 0 22px; }
+.rc-group-title { margin: 0 0 8px; font-size: var(--fs-base); }
+.rc-group-title small { font-weight: 400; color: var(--muted); }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.rc-cell { padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); cursor: zoom-in; }
+.rc-cell img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+/* ===== Tab ảnh sau chuyến đi ===== */
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-radius: var(--r-md); overflow: hidden; }
+@media (min-width: 600px) { .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pg-item { padding: 0; border: 0; background: var(--surface-2); aspect-ratio: 1; cursor: zoom-in; }
+.pg-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.album-link { margin-top: 12px; }
+.empty-photos { text-align: center; padding: 32px 16px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--surface); }
+.empty-photos p { margin: 0; }
+.ep-icon { font-size: 36px; }
+.ep-title { margin-top: 6px !important; font-size: var(--fs-base); font-weight: 700; }
+.ep-text { margin-top: 4px !important; font-size: var(--fs-sm); color: var(--muted); }
