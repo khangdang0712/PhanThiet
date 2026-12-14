@@ -130,5 +130,5 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 ## 9. Trạng thái code hiện tại
 
 - Commit mới nhất trên `main`: `1e46675` (đã push). Chưa push: cập nhật file process này và `AGENTS.md` (quy tắc luôn cập nhật file process).
-- Phiên bản: `app.js?v=265` (trang chuyến), `popups.css?v=40`, tab HTML tải với `?v=2`, `index.html` của trang chủ dùng `trips.js?v=4`.
+- Phiên bản: `app.js?v=266` (trang chuyến), `popups.css?v=40`, tab HTML tải với `?v=2`, `index.html` của trang chủ dùng `trips.js?v=4`.
 - Template đã đồng bộ tab Ảnh với chuyến.
