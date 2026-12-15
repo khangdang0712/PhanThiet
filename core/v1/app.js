@@ -1492,6 +1492,19 @@ async function saveCostGroup(f) {
     msg.textContent = /cost_groups/.test(String(e && e.message)) ? "Cần chạy db/023_cost_groups.sql trên Supabase trước." : `Không lưu được nhóm (${(e && e.message) || "lỗi mạng"}).`;
   }
 }
+// xoá nhóm tự tạo còn trống (chỉ bỏ tên khỏi cost_settings.cost_groups; không có khoản nào bị xoá)
+async function deleteCostGroup(el) {
+  const g = el.dataset.g, groups = (TRIP.costGroups || []).filter(x => x !== g);
+  el.disabled = true; el.textContent = "Đang xoá…";
+  try {
+    await sbFetch(`/rest/v1/cost_settings?on_conflict=trip_id`, { method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ trip_id: TRIP.tripId, cost_groups: groups }) });
+    TRIP.costGroups = groups; foldOpen.delete("edg:" + g); renderCosts();
+  } catch (e) {
+    el.disabled = false; el.textContent = "🗑 Xoá nhóm";
+    el.insertAdjacentHTML("afterend", `<small class="ed-grp-err">Không xoá được nhóm (${esc((e && e.message) || "lỗi mạng")}).</small>`);
+  }
+}
 document.addEventListener("input", e => { if (e.target.closest?.(".ed-grp-form")) refreshGroupForm(e.target.closest(".ed-grp-form")); });
 document.addEventListener("submit", e => { const f = e.target.closest?.(".ed-grp-form"); if (!f) return; e.preventDefault(); saveCostGroup(f); });
 // danh sách khoản chia theo nhóm (A, B, C…), mỗi khoản đánh số 1, 2, 3…, kèm tổng
@@ -1523,7 +1536,8 @@ function costGroupsHtml(rows, edit) {
     return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
       ${list.length ? `<ul class="ed-list">${list.map(itemHtml).join("")}</ul>`
-        : `<p class="ed-grp-empty">Chưa có khoản. <button type="button" class="ed-grp-cost" data-g="${esc(g)}">＋ Thêm khoản vào nhóm này</button></p>`}</details>`;
+        : `<p class="ed-grp-empty">Chưa có khoản. <button type="button" class="ed-grp-cost" data-g="${esc(g)}">＋ Thêm khoản vào nhóm này</button>${
+          edit && (TRIP.costGroups || []).includes(g) ? `<button type="button" class="ed-grp-del" data-g="${esc(g)}">🗑 Xoá nhóm</button>` : ""}</p>`}</details>`;
   };
   const grandTotal = rows.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
   // Sửa khoản: hàng "＋ Thêm nhóm" ngay dưới nhóm cuối; bấm vào thì thành ô nhập tên nhóm ngay tại chỗ
@@ -2746,7 +2760,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=93` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=94` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2897,6 +2911,7 @@ const CLICKS = [
   // "＋ Thêm nhóm": thành ô nhập tên nhóm ngay trong danh sách (không mở popup)
   [".ed-grp-add", () => { grpAdding = true; renderCosts(); document.querySelector(".ed-grp-form input")?.focus(); }],
   [".ed-grp-cancel", () => { grpAdding = false; renderCosts(); }],
+  [".ed-grp-del", el => deleteCostGroup(el)],
   // nhóm chưa có khoản: mở hộp Thêm khoản với ô Nhóm điền sẵn
   [".ed-grp-cost", el => {
     openCostDialog();

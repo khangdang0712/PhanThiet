@@ -362,6 +362,8 @@ table.cost small {
 /* nhóm chưa có khoản */
 .ed-grp-empty { margin: 0; padding: 10px 12px; color: var(--muted); font-size: var(--fs-xs); background: var(--sea-soft); }
 .ed-grp-cost { border: 0; background: none; padding: 0; color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.ed-grp-del { margin-left: 12px; border: 0; background: none; padding: 0; color: var(--bad); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.ed-grp-err { display: block; margin-top: 4px; color: var(--bad); }
 .ed-grp .ed-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
   column-gap: 6px; row-gap: 0; align-items: baseline; padding: 5px 8px; font-size: var(--fs-sm); }
 .ed-grp .ed-item .ed-main { display: contents; }
