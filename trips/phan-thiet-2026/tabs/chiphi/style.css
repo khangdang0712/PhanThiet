@@ -335,7 +335,7 @@ table.cost small {
 .ed-grp[open] .ed-chev { transform: rotate(90deg); }
 .ed-grp > summary { list-style: none; }
 .ed-grp > summary::-webkit-details-marker { display: none; }
-.ed-grp .ed-list { padding: 0 0 8px; gap: 0; }
+.ed-grp .ed-list { padding: 0 0 8px; gap: 0; background: var(--surface-2); }   /* nội dung khoản có nền khác tiêu đề nhóm */
 .ed-grp .ed-list li { border: 0; border-radius: 6px; background: none; overflow: visible; }
 .ed-grp .ed-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .ed-grp .ed-list li > button { background: none; }
