@@ -388,7 +388,7 @@ let planUiReady = null;
 async function openPlanUi() {
   try {
     planUiReady ||= Promise.all([loadPlanner(), loadScript(new URL("provinces.js?v=1", CORE_URL)), loadScript(new URL("datepick.js?v=1", CORE_URL))])
-      .then(() => loadScript(new URL("plan-ui.js?v=11", CORE_URL)));
+      .then(() => loadScript(new URL("plan-ui.js?v=17", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -1304,6 +1304,50 @@ async function checkEditor() {
     isEditorNow = (await sbFetch("/rest/v1/rpc/is_editor", { method: "POST", body: "{}" })) === true;
   } catch (e) { console.warn("Không kiểm tra được quyền sửa:", e); }
 }
+// ---- đổi mật khẩu của tài khoản đang đăng nhập (Supabase: PUT /auth/v1/user) ----
+// lấy lý do Supabase trả về (msg / error_description), kèm mã HTTP
+async function authErrText(res) {
+  const j = await res.json().catch(() => ({}));
+  return [j.msg || j.error_description || j.message || j.error, "HTTP " + res.status].filter(Boolean).join(" · ");
+}
+const PW_MAX = 72;   // Supabase giới hạn 72 byte
+function pwProblem(p1, p2) {
+  const miss = [!p1 && "Mật khẩu mới", !p2 && "Nhập lại mật khẩu"].filter(Boolean);
+  if (miss.length) return "Còn thiếu: " + miss.join(", ");
+  if (p1 !== p2) return "Hai lần nhập chưa giống nhau.";
+  if (new TextEncoder().encode(p1).length > PW_MAX) return "Mật khẩu quá dài (tối đa 72 byte).";
+  if (/[\u0000-\u001f\u007f]/.test(p1)) return "Mật khẩu có ký tự điều khiển, không dùng được.";
+  return "";
+}
+function pwRefresh() {
+  const err = pwProblem($("pw-1").value, $("pw-2").value);
+  $("pw-msg").textContent = err;
+  $("acct-dlg").querySelector(".pw-save").disabled = !!err;
+}
+function openPwForm() {
+  $("acct-dlg").innerHTML = `<div class="cost-cfm cost-form">
+      <h3>Đổi mật khẩu</h3>
+      <label class="pw-field"><span>Mật khẩu mới <span class="req">*</span></span><input type="password" id="pw-1" autocomplete="new-password" maxlength="72"></label>
+      <label class="pw-field"><span>Nhập lại <span class="req">*</span></span><input type="password" id="pw-2" autocomplete="new-password" maxlength="72"></label>
+      <small id="pw-msg" class="ed-msg err"></small>
+      <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="pw-back">Quay lại</button><button type="button" class="pw-save" disabled>Lưu mật khẩu</button></div>
+    </div>`;
+  pwRefresh();
+}
+async function savePassword() {
+  const btn = $("acct-dlg").querySelector(".pw-save"), msg = $("pw-msg");
+  btn.disabled = true; msg.textContent = "Đang lưu…";
+  try {
+    await refreshSession();
+    if (!session) throw new Error("phiên đăng nhập đã hết, hãy đăng nhập lại");
+    const cfg = TRIP.supabase;
+    const res = await fetch(`${cfg.url}/auth/v1/user`, { method: "PUT", headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ password: $("pw-1").value }) });
+    if (!res.ok) throw new Error(await authErrText(res));
+    openAcct("Đã đổi mật khẩu.");
+  } catch (e) { msg.textContent = "Không đổi được mật khẩu (" + e.message + ")."; btn.disabled = false; }
+}
+document.addEventListener("input", e => { if (e.target.id === "pw-1" || e.target.id === "pw-2") pwRefresh(); });
+
 async function sendMagicLink(email) {
   const cfg = TRIP.supabase;
   const res = await fetch(`${cfg.url}/auth/v1/otp?redirect_to=${encodeURIComponent(pageUrl())}`, { method: "POST",
@@ -1421,7 +1465,7 @@ function openAcct(msg = "") {
       <h3>${esc(acctName())}</h3>
       <p>${esc(session.email || "")}<br>${isEditorNow ? (viewOnly ? "Đang xem như khách." : "Có quyền sửa chi phí.") : "Email này chưa có quyền sửa."}</p>
       <small id="ed-msg" class="ed-msg">${esc(msg)}</small>
-      <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="acct-close">Đóng</button><button type="button" class="cost-logout">Đăng xuất</button></div>
+      <div class="cost-dlg-btns"><button type="button" class="cost-pw-open">🔑 Đổi mật khẩu</button><span class="grow"></span><button type="button" class="acct-close">Đóng</button><button type="button" class="cost-logout">Đăng xuất</button></div>
     </div>`;
   addCloseX(dlg); dlg.showModal();
 }
@@ -2748,6 +2792,9 @@ const CLICKS = [
   [".cost-logout", () => { saveSession(null); isEditorNow = false; $("acct-dlg").close(); updateAcctBtn(); renderCosts(); renderRooms(); }],
   [".acct-btn", () => openAcct()],   // chỉ hiện khi đã đăng nhập: xem tài khoản và đăng xuất
   [".acct-close", () => $("acct-dlg").close()],
+  [".cost-pw-open", () => openPwForm()],
+  [".pw-back", () => openAcct()],
+  [".pw-save", () => savePassword()],
   [".flt-chip", el => {
     if (el.dataset.k === "opt") includeOptional = el.dataset.v === "1";
     else if (el.dataset.k === "day") filterDay = el.dataset.v; else filterGroup = el.dataset.v;

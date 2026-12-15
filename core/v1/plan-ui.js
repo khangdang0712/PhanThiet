@@ -21,7 +21,8 @@
     dlg = itinDialog("plan-dlg");
     dlg.innerHTML = `<form method="dialog" class="cost-form" id="plan-form">
       <h3>✨ Tự lên kế hoạch</h3>
-      <p class="nt-note">Tự xếp lịch theo ngân sách: tìm chỗ ở, điểm tham quan, quán ăn có thật trên bản đồ; giá là ước tính.</p>
+      <details class="plan-known" id="plan-known">
+      <summary class="pk-sum"><span class="pk-text" id="pk-text"></span><span class="pk-edit">✏️ Sửa</span></summary>
       <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="dest" value="${esc(TRIP.title || "")}" placeholder="Gõ để chọn, vd Đà Lạt" autocomplete="off"></label>
       <label><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="Gõ để chọn, vd TP Hồ Chí Minh" autocomplete="off"></label>
       <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start" value="${dates ? dates.ci : ""}"></label>
@@ -29,6 +30,7 @@
         <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select name="dur"></select></span></label>
         <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
       </div>
+      </details>
       <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
       <p class="qd-sum" id="plan-sum"></p>
       <p class="nt-note" id="plan-days"></p>
@@ -55,6 +57,9 @@
     dur = DatePick.duration({ start: f.start, end: f.end, sel: f.dur, endField: form.querySelector(".end-field"), sum: dlg.querySelector("#plan-sum"),
       onChange: () => { if (!busy && (prep || draft)) { prep = draft = null; preview.innerHTML = ""; } if (msgEl) refresh(); } });
     msgEl = dlg.querySelector("#plan-msg"); preview = dlg.querySelector("#plan-preview");
+    known = dlg.querySelector("#plan-known"); knownText = dlg.querySelector("#pk-text");
+    const pkEdit = known.querySelector(".pk-edit");   // nhãn nút đổi theo trạng thái mở / gập
+    known.addEventListener("toggle", () => { pkEdit.textContent = known.open ? "▲ Thu gọn" : "✏️ Sửa"; });
     goBtn = dlg.querySelector(".plan-go"); backBtn = dlg.querySelector(".plan-back");
     prep = draft = null; busy = false;
     if (!dlg.dataset.wired) {   // gắn sự kiện một lần cho hộp thoại (nội dung vẽ lại mỗi lần mở)
@@ -65,6 +70,7 @@
       dlg.addEventListener("click", onClick);
     }
     dur.set(n);   // mặc định: số ngày đã có của chuyến
+    known.open = !knownFilled();   // sau khi đã đặt số ngày: đủ thì gập, còn thiếu thì mở
     syncVehicle();
     addCloseX(dlg); dlg.showModal();
     refresh();
@@ -116,7 +122,25 @@
     }
     return "";
   };
+  // ---- 3 mục đã nhập từ "Thêm chuyến" (điểm đến, ngày đi, số ngày, số người) gập lại khi đã đủ ----
+  let known = null, knownText = null;
+  const peopleN = v => parseInt(String(v).replace(/\D/g, ""), 10) || 0;
+  // số ngày: theo ô "Đi mấy ngày" (1–10); chọn "Khác" thì tính từ ngày về
+  const durN = () => (Number(form.elements.dur.value) || 0) || dur.days() || 0;
+  function knownFilled() {
+    const f = form.elements;
+    return !!(f.dest.value.trim() && f.start.value && durN() && peopleN(f.people.value));
+  }
+  function updateKnown() {
+    if (!known) return;
+    const f = form.elements, d = durN();
+    const p = peopleN(f.people.value);
+    const parts = [f.dest.value.trim(), f.start.value ? dmy(new Date(f.start.value + "T00:00")) : "", d ? `${d} ngày` : "", p ? `${p} người` : ""].filter(Boolean);
+    knownText.textContent = parts.length ? parts.join(" · ") : "Chưa có thông tin từ chuyến";
+    if (!knownFilled()) known.open = true;   // còn thiếu mục nào thì mở ra để nhập
+  }
   function refresh() {
+    updateKnown();
     const miss = missing(), err = check(), step = !prep?.ok ? 1 : !draft ? 2 : 3, f = form.elements;
     // báo trước nếu Áp dụng sẽ đổi ngày của chuyến
     const n = ITINERARY.length, d = dur.days(), cur = tripDates();

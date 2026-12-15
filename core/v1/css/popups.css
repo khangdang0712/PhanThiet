@@ -69,6 +69,15 @@
 .dur-row .sel select { font-size: var(--fs-base); font-weight: 400; padding-right: 28px; }
 .dur-row .sel::after { right: 11px; }
 .dur-row input { min-width: 0; }
+/* 3 mục đã có từ "Thêm chuyến" (plan-ui.js: #plan-known) gập lại; dòng tóm tắt hiện trước, bấm để sửa */
+.cost-form details.plan-known { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.cost-form details.plan-known > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: var(--fs-sm); }
+.cost-form details.plan-known > summary::-webkit-details-marker { display: none; }
+.cost-form details.plan-known > summary .pk-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cost-form details.plan-known > summary .pk-edit { flex: none; color: var(--sea); font-weight: 600; }
+.cost-form details.plan-known > *:not(summary) { margin: 0 12px 12px; }   /* khoảng cách như lưới .cost-form (gap 12px) */
+.cost-form details.plan-known > .prov-seg { margin: 0 12px 12px; }         /* .prov-seg kéo lên -4px theo lưới; trong khung gập thì không được kéo, nếu không sẽ đè lên ô nhập */
+.cost-form details.plan-known[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .cost-form label.end-field[hidden] { display: none; }
 .qd-sum { margin: -2px 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--sea); }
 .qd-sum:empty { display: none; }

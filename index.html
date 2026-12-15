@@ -10,15 +10,22 @@
 <link rel="stylesheet" href="core/v1/css/base.css?v=7">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=1">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
-<link rel="stylesheet" href="core/v1/css/popups.css?v=55">
+<link rel="stylesheet" href="core/v1/css/popups.css?v=58">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
-<link rel="stylesheet" href="core/v1/css/home.css?v=22">
+<link rel="stylesheet" href="core/v1/css/home.css?v=28">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button><button type="button" class="home-login" id="new-trip" hidden>＋ Thêm chuyến</button></p>
+    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
     <h1>🧳 Các chuyến đi</h1>
+  </div>
+  <div class="acct-menu" id="acct-menu" hidden>
+    <div class="am-head"><small id="am-email"></small></div>
+    <button type="button" class="am-item" id="pw-open"><svg class="am-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>Đổi mật khẩu</button>
+    <button type="button" class="am-item" id="admin-open" hidden><svg class="am-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Tài khoản và quyền sửa</button>
+    <div class="am-sep" role="separator"></div>
+    <button type="button" class="am-item am-out" id="am-logout"><svg class="am-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Đăng xuất</button>
   </div>
 </header>
 <main class="wrap">
@@ -98,6 +105,39 @@
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="del-cancel">Giữ lại</button><button type="button" class="del-yes">Xoá chuyến</button></div>
   </div>
 </dialog>
+<dialog id="admin-dlg" class="cost-dlg">
+  <div class="cost-cfm">
+    <button type="button" class="dlg-x adm-close" aria-label="Đóng">✕</button>
+    <h3>Tài khoản và quyền sửa</h3>
+    <p>Mỗi tài khoản chỉ sửa được các chuyến được tick. Super admin sửa được mọi chuyến.</p>
+    <form id="admin-new" class="adm-add-form" autocomplete="off">
+      <label><span>Email <span class="req">*</span></span><input type="email" name="email" maxlength="254" placeholder="ten@gmail.com"></label>
+      <div><button type="submit" class="adm-add" disabled>＋ Thêm tài khoản</button></div>
+      <p class="ed-msg err" id="admin-new-msg"></p>
+    </form>
+    <div id="admin-body" class="adm-body"></div>
+    <p class="ed-msg err" id="admin-msg"></p>
+  </div>
+</dialog>
+<dialog id="adm-del-dlg" class="cost-dlg">
+  <div class="cost-cfm">
+    <button type="button" class="dlg-x adm-cancel" aria-label="Đóng">✕</button>
+    <h3>Gỡ tài khoản này?</h3>
+    <p id="adm-del-text"></p>
+    <p class="ed-msg err" id="adm-del-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="adm-cancel">Giữ lại</button><button type="button" class="adm-yes">Gỡ tài khoản</button></div>
+  </div>
+</dialog>
+<dialog id="pw-dlg" class="cost-dlg">
+  <div class="cost-cfm cost-form">
+    <button type="button" class="dlg-x pw-close" aria-label="Đóng">✕</button>
+    <h3>Đổi mật khẩu</h3>
+    <label class="pw-field"><span>Mật khẩu mới <span class="req">*</span></span><input type="password" id="pw-1" autocomplete="new-password" maxlength="72"></label>
+    <label class="pw-field"><span>Nhập lại <span class="req">*</span></span><input type="password" id="pw-2" autocomplete="new-password" maxlength="72"></label>
+    <p class="ed-msg err" id="pw-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="pw-close">Đóng</button><button type="button" class="pw-yes" disabled>Lưu mật khẩu</button></div>
+  </div>
+</dialog>
 <script src="trips.js?v=4"></script>
 <script src="core/v1/provinces.js?v=1"></script>
 <script src="core/v1/datepick.js?v=1"></script>
@@ -131,6 +171,19 @@
     saveSession({ access_token: access, refresh_token: h.get("refresh_token"), expires_at: Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600) });
     history.replaceState(null, "", location.pathname + location.search);
   })();
+  async function userEmail() {
+    try {
+      const res = await fetch(SB.url + "/auth/v1/user", { headers: authHeaders() });
+      return res.ok ? ((await res.json()).email || "") : "";
+    } catch (e) { return ""; }
+  }
+  async function isSuper() {
+    if (!session) return false;
+    try {
+      const res = await fetch(SB.url + "/rest/v1/rpc/is_super_admin", { method: "POST", headers: authHeaders(), body: "{}" });
+      return res.ok && (await res.json()) === true;
+    } catch (e) { return false; }
+  }
   // kiểm tra quyền editor ở server (hàm is_editor), không tin dữ liệu trên máy
   async function isEditor() {
     if (!session) return false;
@@ -141,7 +194,8 @@
   }
 
   // ---- danh sách chuyến ----
-  let editorNow = false;   // đã đăng nhập bằng tài khoản editor (kiểm tra ở server)
+  let editorNow = false;
+  let superNow = false;    // tài khoản là super admin (hàm is_super_admin, db/022)   // đã đăng nhập bằng tài khoản editor (kiểm tra ở server)
   let tripRows = [];       // danh sách chuyến đọc từ database (có id) — để sửa / xoá
   let coverCol = false;    // database đã có cột trips.cover_path (db/017)
   const coverUrl = path => `${SB.url}/storage/v1/object/public/covers/${path}`;
@@ -157,10 +211,12 @@
       </div>
     </a>${tools(t)}</div>`;
   const render = (list, note) => {
-    const sec = (title, items) => items.length ? `<section class="home-section"><h2>${title}</h2><div class="trip-list">${items.map(card).join("")}</div></section>` : "";
+    // nút "＋ Thêm chuyến" nằm cùng hàng với tiêu đề "Sắp đi và đang đi"; chỉ editor thấy (editorNow)
+    const newBtn = `<button type="button" class="new-trip-btn" id="new-trip"${editorNow ? "" : " hidden"}>＋ Thêm chuyến</button>`;
+    const up = list.filter(t => t.status !== "done"), done = list.filter(t => t.status === "done");
     document.getElementById("home").innerHTML = note +
-      (sec("Sắp đi và đang đi", list.filter(t => t.status !== "done")) + sec("Đã đi", list.filter(t => t.status === "done")) ||
-      `<p class="hint">Chưa có chuyến nào.</p>`);
+      `<section class="home-section"><div class="sec-head"><h2>Sắp đi và đang đi</h2>${newBtn}</div>${up.length ? `<div class="trip-list">${up.map(card).join("")}</div>` : `<p class="hint">Chưa có chuyến nào.</p>`}</section>` +
+      (done.length ? `<section class="home-section"><h2>Đã đi</h2><div class="trip-list">${done.map(card).join("")}</div></section>` : "");
   };
   // thông tin hiển thị (emoji, ảnh, trạng thái) lấy từ trips.js theo tên chuyến; database quyết định chuyến nào hiện
   const meta = Object.fromEntries(TRIPS.map(t => [t.slug, t]));
@@ -192,15 +248,28 @@
     const ok = await isEditor();
     editorNow = ok;
     if (session && !ok) saveSession(null);   // đăng nhập nhưng không phải editor: coi như chưa đăng nhập
-    btn.textContent = session ? "Đăng xuất" : "Đăng nhập";
+    acctEmail = session ? await userEmail() : "";
+    const who = SITE_EDITORS.find(e => e.email === acctEmail);
+    if (!session) { btn.classList.remove("acct"); btn.textContent = "Đăng nhập"; }
     btn.classList.toggle("in", !!session);
-    document.getElementById("new-trip").hidden = !ok;   // tạo chuyến mới: chỉ editor
+    document.getElementById("am-email").textContent = acctEmail;
+    if (!session) acctMenu.hidden = true;
+    superNow = ok && await isSuper();
+    document.getElementById("admin-open").hidden = !superNow;   // quản lý tài khoản: chỉ super admin
+    if (session) {   // nút tài khoản: tên, vai trò, avatar chữ cái đầu, mũi tên (kiểu menu tham khảo)
+      const name = who?.name || acctEmail || "Tài khoản";
+      btn.classList.add("acct");
+      btn.innerHTML = `<span class="acct-txt"><b>${esc(name)}</b><small>${superNow ? "Super admin" : "Editor"}</small></span><span class="acct-av" aria-hidden="true">${esc(Array.from(name)[0] || "?").toUpperCase()}</span><svg class="acct-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+    }
+    document.getElementById("pw-open").hidden = !session;       // đổi mật khẩu: khi đã đăng nhập
     loadTrips();
   }
   // danh sách người sửa lấy từ trips.js (SITE_EDITORS)
   form.elements.email.innerHTML = SITE_EDITORS.map(e => `<option value="${esc(e.email)}">${esc(e.name || e.email)}</option>`).join("");
-  btn.addEventListener("click", async () => {
-    if (session) { saveSession(null); refreshAuthUi(); return; }
+  const acctMenu = document.getElementById("acct-menu");
+  let acctEmail = "";
+  btn.addEventListener("click", () => {
+    if (session) { acctMenu.hidden = !acctMenu.hidden; return; }
     document.getElementById("login-msg").textContent = "";
     form.elements.password.value = ""; dlg.showModal();
   });
@@ -293,7 +362,7 @@
   }
   document.getElementById("new-cover-file").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) setNewCover(f); });
   document.getElementById("new-cover-clear").addEventListener("click", () => setNewCover(null));
-  document.getElementById("new-trip").addEventListener("click", () => { setNewCover(null); document.getElementById("new-cover-field").open = false; newForm.reset(); newForm.elements.start.value = newForm.elements.end.value = ""; newForm.elements.start._dmySet(); newForm.elements.end._dmySet(); destSug.hide(); newDur.set(0); newDlg.showModal(); });
+  document.getElementById("home").addEventListener("click", e => { if (!e.target.closest("#new-trip")) return; setNewCover(null); document.getElementById("new-cover-field").open = false; newForm.reset(); newForm.elements.start.value = newForm.elements.end.value = ""; newForm.elements.start._dmySet(); newForm.elements.end._dmySet(); destSug.hide(); newDur.set(0); newDlg.showModal(); });
   newDlg.querySelectorAll(".new-cancel").forEach(b => b.addEventListener("click", () => newDlg.close()));
   const slugify = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -591,6 +660,122 @@
     const ed = e.target.closest(".trip-edit"), del = e.target.closest(".trip-del");
     if (ed) openEdit(ed.dataset.id);
     else if (del) openDel(del.dataset.id);
+  });
+
+  // ---- quản lý tài khoản (chỉ super admin): tài khoản nào sửa được chuyến nào ----
+  const adminDlg = document.getElementById("admin-dlg"), adminBody = document.getElementById("admin-body"), adminMsg = document.getElementById("admin-msg");
+  const admNew = document.getElementById("admin-new"), admNewEmail = admNew.elements.email, admNewMsg = document.getElementById("admin-new-msg"), admAddBtn = admNew.querySelector(".adm-add");
+  const admDelDlg = document.getElementById("adm-del-dlg"), admDelMsg = document.getElementById("adm-del-msg");
+  let admEditors = [], admAccess = [], admMe = "", admDelEmail = "";
+  // email: bỏ khoảng trắng và ký tự vô hình, đổi chữ thường, đúng dạng ten@ten-mien.duoi
+  const EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+  const cleanEmail = s => s.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200d\ufeff]/g, "").trim().toLowerCase();
+  const admReq = async (method, path, body) => {
+    const res = await fetch(SB.url + path, { method, headers: { ...authHeaders(), Prefer: "return=minimal" }, body: body ? JSON.stringify(body) : undefined });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+  };
+  const hasAccess = (email, tid) => admAccess.some(x => x.email === email && x.trip_id === tid);
+  function renderAdmin() {
+    adminBody.innerHTML = admEditors.map(u => {
+      const isMe = u.email === admMe;
+      const trips = u.super_admin ? `<p class="adm-note">Sửa được mọi chuyến.</p>`
+        : `<div class="adm-trips">${tripRows.map(t => `<label class="adm-chk"><input type="checkbox" data-email="${esc(u.email)}" data-trip="${esc(t.id)}"${hasAccess(u.email, t.id) ? " checked" : ""}> ${esc(t.title)}</label>`).join("") || `<p class="adm-note">Chưa có chuyến nào.</p>`}</div>`;
+      return `<div class="adm-row"><div class="adm-head"><b>${esc(u.email)}</b>${u.super_admin ? `<span class="adm-tag">Super admin</span>` : ""}${u.super_admin || isMe ? "" : `<button type="button" class="adm-del" data-email="${esc(u.email)}">🗑 Gỡ</button>`}</div>${trips}</div>`;
+    }).join("") || `<p class="hint">Chưa có tài khoản nào.</p>`;
+  }
+  async function loadAdmin() {
+    const get = path => fetch(SB.url + path, { headers: authHeaders() });
+    const [e, a, me] = await Promise.all([get("/rest/v1/editors?select=email,super_admin&order=email.asc"), get("/rest/v1/trip_access?select=email,trip_id"), get("/auth/v1/user")]);
+    if (!e.ok || !a.ok) throw new Error("HTTP " + (e.ok ? a.status : e.status));
+    admEditors = await e.json(); admAccess = await a.json();
+    admMe = me.ok ? ((await me.json()).email || "") : "";
+  }
+  const admCheckNew = () => {
+    const v = cleanEmail(admNewEmail.value);
+    const err = !v ? "Còn thiếu: Email" : !EMAIL_RE.test(v) ? "Email không đúng dạng, vd ten@gmail.com" : admEditors.some(u => u.email === v) ? "Email này đã có trong danh sách" : "";
+    admNewMsg.textContent = err; admAddBtn.disabled = !!err;
+    return err;
+  };
+  document.getElementById("admin-open").addEventListener("click", async () => {
+    adminMsg.textContent = ""; admNew.reset(); admCheckNew();
+    adminBody.innerHTML = `<p class="hint">Đang tải…</p>`;
+    adminDlg.showModal();
+    try { await loadAdmin(); renderAdmin(); }
+    catch (e) { adminBody.innerHTML = ""; adminMsg.textContent = "Không tải được danh sách (" + e.message + ")."; }
+  });
+  adminDlg.querySelector(".adm-close").addEventListener("click", () => adminDlg.close());
+  admNewEmail.addEventListener("input", admCheckNew);
+  admNew.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (admCheckNew()) return;
+    const email = cleanEmail(admNewEmail.value);
+    admAddBtn.disabled = true;
+    try {
+      await admReq("POST", "/rest/v1/editors", { email, super_admin: false });
+      admEditors.push({ email, super_admin: false }); admEditors.sort((x, y) => x.email.localeCompare(y.email));
+      admNew.reset(); admCheckNew(); renderAdmin(); adminMsg.textContent = "";
+    } catch (err) { admNewMsg.textContent = "Không thêm được (" + err.message + ")."; admAddBtn.disabled = false; }
+  });
+  // tick / bỏ tick chuyến: ghi ngay; lỗi thì hoàn lại ô vừa bấm
+  adminBody.addEventListener("change", async e => {
+    const cb = e.target.closest('input[type="checkbox"][data-trip]');
+    if (!cb) return;
+    const email = cb.dataset.email, tid = cb.dataset.trip, on = cb.checked;
+    cb.disabled = true; adminMsg.textContent = "";
+    try {
+      if (on) await admReq("POST", "/rest/v1/trip_access", { email, trip_id: tid });
+      else await admReq("DELETE", `/rest/v1/trip_access?email=eq.${encodeURIComponent(email)}&trip_id=eq.${encodeURIComponent(tid)}`);
+      admAccess = on ? [...admAccess, { email, trip_id: tid }] : admAccess.filter(x => !(x.email === email && x.trip_id === tid));
+    } catch (err) { cb.checked = !on; adminMsg.textContent = "Không lưu được (" + err.message + "). Đã hoàn lại ô vừa bấm."; }
+    cb.disabled = false;
+  });
+  adminBody.addEventListener("click", e => {
+    const b = e.target.closest(".adm-del");
+    if (!b) return;
+    admDelEmail = b.dataset.email; admDelMsg.textContent = "";
+    document.getElementById("adm-del-text").textContent = `Gỡ ${admDelEmail} khỏi danh sách? Tài khoản này mất quyền sửa mọi chuyến. Muốn cấp lại phải thêm và tick chuyến lần nữa.`;
+    admDelDlg.showModal();
+  });
+  admDelDlg.querySelectorAll(".adm-cancel").forEach(b => b.addEventListener("click", () => admDelDlg.close()));
+  admDelDlg.querySelector(".adm-yes").addEventListener("click", async () => {
+    try {
+      await admReq("DELETE", `/rest/v1/editors?email=eq.${encodeURIComponent(admDelEmail)}`);   // các dòng trip_access của email này tự xoá (cascade)
+      admEditors = admEditors.filter(u => u.email !== admDelEmail); admAccess = admAccess.filter(x => x.email !== admDelEmail);
+      admDelDlg.close(); renderAdmin();
+    } catch (err) { admDelMsg.textContent = "Không gỡ được (" + err.message + ")."; }
+  });
+
+  // ---- menu tài khoản: đóng khi bấm mục, bấm ra ngoài hoặc Esc ----
+  acctMenu.addEventListener("click", e => { if (e.target.closest(".am-item")) acctMenu.hidden = true; });
+  document.getElementById("am-logout").addEventListener("click", () => { saveSession(null); refreshAuthUi(); });
+  document.addEventListener("click", e => { if (!acctMenu.hidden && !e.target.closest("#acct-menu, #home-login")) acctMenu.hidden = true; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") acctMenu.hidden = true; });
+
+  // ---- đổi mật khẩu (tài khoản đang đăng nhập) ----
+  const pwDlg = document.getElementById("pw-dlg"), pw1 = document.getElementById("pw-1"), pw2 = document.getElementById("pw-2"), pwMsg = document.getElementById("pw-msg"), pwYes = pwDlg.querySelector(".pw-yes");
+  // mật khẩu: tối đa 72 byte (giới hạn Supabase); không cắt khoảng trắng
+  function pwProblem(p1, p2) {
+    const miss = [!p1 && "Mật khẩu mới", !p2 && "Nhập lại mật khẩu"].filter(Boolean);
+    if (miss.length) return "Còn thiếu: " + miss.join(", ");
+    if (p1 !== p2) return "Hai lần nhập chưa giống nhau.";
+    if (new TextEncoder().encode(p1).length > 72) return "Mật khẩu quá dài (tối đa 72 byte).";
+    if (/[\u0000-\u001f\u007f]/.test(p1)) return "Mật khẩu có ký tự điều khiển, không dùng được.";
+    return "";
+  }
+  const pwRefresh = () => { const err = pwProblem(pw1.value, pw2.value); pwMsg.textContent = err; pwYes.disabled = !!err; };
+  document.getElementById("pw-open").addEventListener("click", () => { pw1.value = pw2.value = ""; pwRefresh(); pwDlg.showModal(); });
+  pwDlg.querySelectorAll(".pw-close").forEach(b => b.addEventListener("click", () => pwDlg.close()));
+  pw1.addEventListener("input", pwRefresh); pw2.addEventListener("input", pwRefresh);
+  pwYes.addEventListener("click", async () => {
+    pwYes.disabled = true; pwMsg.textContent = "Đang lưu…";
+    try {
+      const res = await fetch(SB.url + "/auth/v1/user", { method: "PUT", headers: authHeaders(), body: JSON.stringify({ password: pw1.value }) });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(res.status === 401 ? "phiên đăng nhập đã hết, hãy đăng nhập lại" : [j.msg || j.error_description || j.message, "HTTP " + res.status].filter(Boolean).join(" · "));
+      }
+      pw1.value = pw2.value = ""; pwRefresh(); pwMsg.textContent = "Đã đổi mật khẩu.";
+    } catch (e) { pwMsg.textContent = "Không đổi được mật khẩu (" + e.message + ")."; pwYes.disabled = false; }
   });
 
   refreshAuthUi();
