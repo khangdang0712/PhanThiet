@@ -1277,7 +1277,7 @@ function renderMembersTab(msg = "") {
 const TAB_DEFAULT = { homnay: true, lichtrinh: true, phong: false, chiphi: false, anh: true, thanhvien: false };
 const TAB_LABEL = { homnay: "Hôm nay", lichtrinh: "Lịch trình", phong: "Phòng", chiphi: "Chi phí", anh: "Ảnh", thanhvien: "Thành viên" };
 const storedTab = k => TRIP.tabVisibility?.[k] ?? TAB_DEFAULT[k];   // giá trị đã lưu (hoặc mặc định)
-const tabOn = k => canEdit() || storedTab(k);                       // người đang xem thấy được không
+const tabOn = k => (isEditorNow && dataSource.src === "supabase") || storedTab(k);   // editor đã đăng nhập thấy mọi tab kể cả khi đang Xem; khách theo tab hiển thị
 // hiện/ẩn các nút tab theo quyền và tab hiển thị. Chỉ khi fix = true (đổi tab hiển thị, lần đầu mở trang)
 // mới được chuyển tab khi tab đang mở bị ẩn; lưu / sửa xong không bao giờ tự chuyển tab.
 function updateTabs(fix = false) {
@@ -1637,6 +1637,7 @@ function openCostDialog(row, copy) {
       </select></span></label>
     </div>
     ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
+    <small class="label-hint"></small>
     <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 1.000.000"', r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : "", "cost")}</label>
     <details class="cost-ex"${(r.excluded || []).length ? " open" : ""}><summary>Ai không góp khoản này${(r.excluded || []).length ? ` (${r.excluded.length})` : ""}</summary>
       <div class="cost-ex-list">${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>
@@ -1696,6 +1697,11 @@ function costFormMissing(f) {
 let costSnap = "";
 const costSnapshot = f => JSON.stringify([[...new FormData(f)], rcPending.length, rcRemoved.length]);
 // cập nhật nút Lưu (disable) và dòng thông báo đỏ theo trạng thái hiện tại của form
+// tên khoản lưu vào database: khoản gắn ngày thì thêm "ngày N" vào sau (Ăn trưa + Ngày 1 → Ăn trưa ngày 1); "Chung" thì giữ nguyên
+const labelForDay = (label, day) => {
+  const base = String(label || "").replace(/\s+ngày \d+$/i, "").trim();
+  return day ? `${base} ngày ${day}` : base;
+};
 function refreshCostForm() {
   const f = document.querySelector("#cost-dlg form"); if (!f) return;
   const miss = costFormMissing(f), msg = $("cost-dlg-msg");
@@ -1703,6 +1709,9 @@ function refreshCostForm() {
   f.querySelector(".cost-dlg-save").disabled = miss.length > 0 || (!!editing && costSnapshot(f) === costSnap);
   msg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "";
   msg.classList.toggle("err", miss.length > 0);
+  // dòng xem trước: tên sẽ được lưu (vd Ăn trưa ngày 1)
+  const hint = f.querySelector(".label-hint");
+  if (hint) { const lab = f.elements.label?.value.trim(), day = Number(f.elements.day?.value) || 0; hint.textContent = lab && day ? `Sẽ lưu: ${labelForDay(lab, day)}` : ""; }
 }
 document.addEventListener("input", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
 document.addEventListener("change", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
@@ -1718,7 +1727,7 @@ async function saveCost() {
   const kind = editing ? editing.kind : f.dataset.kind || (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
   const day = Number(f.elements.day.value) || null;          // 0 = Chung
-  const body = { trip_id: TRIP.tripId, kind, group_name: sameGroup(val("group")) || val("group").replace(/\s+/g, " ") || "Khác", label: val("label"), amount_vnd: amount,
+  const body = { trip_id: TRIP.tripId, kind, group_name: sameGroup(val("group")) || val("group").replace(/\s+/g, " ") || "Khác", label: labelForDay(val("label"), Number(f.elements.day.value) || 0), amount_vnd: amount,
     payer_member_id: payer || null, is_fund_payment: false,
     is_optional: kind === "estimate" && !!f.elements.optional?.checked,
     day_number: day,

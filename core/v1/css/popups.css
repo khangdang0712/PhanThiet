@@ -41,6 +41,9 @@
 .prov-sug li:hover, .prov-sug li[aria-selected="true"] { background: var(--sea-soft); }
 /* form khoản chi: nhắc dùng nhóm đã có khi gõ tên gần giống (khác hoa thường / dấu) */
 .grp-hint { margin-top: -6px; font-size: var(--fs-xs); color: var(--muted); }
+/* form khoản chi: dòng xem trước tên sẽ lưu (vd Ăn trưa ngày 1) */
+.label-hint { margin-top: -6px; font-size: var(--fs-xs); color: var(--sea); font-weight: 600; }
+.label-hint:empty { display: none; }
 .grp-hint:empty { display: none; }
 .grp-use { padding: 0; border: 0; background: none; color: var(--sea); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 /* ô nhập tiền dùng chung (app.js: moneyField): chữ "đ" và nút ✕ trong ô, hàng nút số có sẵn, dòng giải thích khi gõ tắt (150k, 1,5tr) */
