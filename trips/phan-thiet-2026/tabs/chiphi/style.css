@@ -304,14 +304,8 @@ table.cost small {
 .ed-list li > .ed-act:hover { background: var(--surface); }
 .ed-empty { color: var(--muted); font-size: var(--fs-sm); }
 
-/* danh sách sửa khoản: nút chuyển Theo nhóm | Theo ngày */
-.ed-view { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 8px; border-radius: var(--r-pill); background: var(--surface-2); }
-.ed-view-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 6px 14px; border-radius: var(--r-pill); cursor: pointer; }
-.ed-view-btn[aria-pressed="true"] { background: var(--act); color: var(--on-accent); }
-.ed-view-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 /* hàng: thanh Theo nhóm | Theo ngày bên trái, nút Mở / Đóng hết bên phải, cùng một dòng */
 .ed-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
-.ed-bar .ed-view { margin: 0; }
 .ed-fold-btn { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; padding: 4px 2px; cursor: pointer; white-space: nowrap; }
 .ed-fold-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 /* theo nhóm: chữ A, B, C trước tên nhóm; số thứ tự trước mỗi khoản; dòng Tổng cuối danh sách */
