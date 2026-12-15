@@ -14,3 +14,8 @@ button.btn-map:disabled { opacity: .6; cursor: progress; }
   text-align: left; text-decoration: underline; cursor: pointer; }
 .place .btn-map { margin-top: 8px; }
 .rb-actions .btn-map { margin-top: 0; }
+
+/* lựa chọn chỉ đường trong bảng khung giờ: nút 🧭 Chỉ đường (trong trang) và 📍 Mở Google Maps cạnh nhau */
+.panel-dirs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.panel-dirs .btn-map { margin-top: 8px; }
+.stop-map { margin-left: 6px; text-decoration: none; }

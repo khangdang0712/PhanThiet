@@ -164,10 +164,10 @@ function panelBody(o, title, at) {
   const imgs = o.images || [];
   return `${imgs.length ? galleryHtml(imgs, title, "itin-gal" + (imgs.some(im => im.place) ? " with-info" : "")) : ""}
     ${o.stops ? `<ol class="stops">${o.stops.map((st, j) => `<li><span>${esc(st.name)}</span>${
-      btnDir(st, at, "🧭", "stop-dir", o.stops[j - 1], `Chỉ đường tới ${st.name}`)}</li>`).join("")}</ol>` : ""}
+      btnDir(st, at, "🧭", "stop-dir", o.stops[j - 1], `Chỉ đường tới ${st.name}`)}${st.ll || st.map ? extLink(pointUrl(st), "📍", "stop-map") : ""}</li>`).join("")}</ol>` : ""}
     ${o.note ? noteBlock(o.note) : ""}
     ${infoBlock(o)}
-    ${o.map ? btnDir({ ...o, name: o.name || title }, at) : ""}`;
+    ${o.map ? `<p class="panel-dirs">${btnDir({ ...o, name: o.name || title }, at)}${extLink(gmapsSearch(o.map), "📍 Mở Google Maps", "btn-map")}</p>` : ""}`;
 }
 function slotHtml(it, si) {
   const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : "";
@@ -816,16 +816,23 @@ function formulaParts(r, holderM) {
   return { formula: "Cần phải đóng = Tổng/người − Ứng trước",
     steps: `${term(r.after)} − ${numVn(r.spent)} = ${res(r.exact, r.net)}` };
 }
-// dòng nhắc về tiền cọc: người đã cọc được trả lại khi quyết toán; người giữ tiền thì giữ tiền cọc của cả nhóm
-function depNote(r, holderM) {
-  if (!r.dep) return "";
-  if (r.m === holderM) return `Người giữ tiền: tiền cọc của chính bạn ${numVn(r.dep)} vẫn là của bạn.`;
-  return `Đã cọc ${numVn(r.dep)} sẽ được ${esc(holderM)} trả lại khi quyết toán.`;
-}
+// dòng công thức trong thẻ từng người: công thức và các bước (không kèm bảng số)
 function formulaLine(r, holderM) {
   const { formula, steps } = formulaParts(r, holderM);
-  const dep = depNote(r, holderM);
-  return `<p class="sc-formula">${formula}<br>${steps}${dep ? `<br><small>${dep}</small>` : ""}</p>`;
+  return `<p class="sc-formula">${formula}<br>${steps}</p>`;
+}
+// khối công thức của popup bấm số trong bảng quyết toán: công thức, các bước, và bảng Chi phí / Tiền cọc / Tổng-người / Ứng trước
+function formulaBlock(r, holderM) {
+  const { formula, steps } = formulaParts(r, holderM);
+  return `<div class="formula-block">
+    <p class="formula-big">${formula}</p>
+    <p class="formula-steps">${steps}</p>
+    <ul class="formula-parts">
+      <li><span>Chi phí</span><b>${numVn(r.due)}</b></li>
+      <li><span>Tiền đã cọc</span><b>${numVn(r.dep)}</b></li>
+      <li><span>Tổng/người (đã trừ cọc)</span><b>${numVn(r.after)}</b></li>
+      <li><span>Ứng trước</span><b>${numVn(r.spent)}</b></li>
+    </ul></div>`;
 }
 // mã QR chuyển khoản: ảnh editor đã tải lên (TRIP.qrPath) hoặc ảnh cấu hình trong data.js (TRIP.qr.src)
 const qrSrc = () => (TRIP.qrPath && TRIP.supabase ? `${TRIP.supabase.url}/storage/v1/object/public/qr/${TRIP.qrPath}` : (TRIP.qr?.src || ""));
@@ -865,21 +872,12 @@ async function uploadQr(file) {
 // popup: cách tính Cần đóng / Hoàn lại của một người (bấm vào ô trong bảng quyết toán)
 function openFormula(m) {
   const r = formulaRows.find(x => x.m === m); if (!r) return;
-  const { formula, steps } = formulaParts(r, formulaHolder);
   const lab = r.net < -0.5 ? "Hoàn lại" : r.net > 0.5 ? "Cần phải đóng" : "Đã đủ";
   let dlg = $("formula-dlg");
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="formula-dlg" class="cost-dlg"></dialog>`); dlg = $("formula-dlg"); }
   dlg.innerHTML = `<div class="cost-cfm">
     <h3>${esc(m)}: ${lab}</h3>
-    <p class="formula-big">${formula}</p>
-    <p class="formula-steps">${steps}</p>
-    <ul class="formula-parts">
-      <li><span>Chi phí</span><b>${numVn(r.due)}</b></li>
-      <li><span>Tiền đã cọc</span><b>${numVn(r.dep)}</b></li>
-      <li><span>Tổng/người (đã trừ cọc)</span><b>${numVn(r.after)}</b></li>
-      <li><span>Ứng trước</span><b>${numVn(r.spent)}</b></li>
-    </ul>
-    ${depNote(r, formulaHolder) ? `<p class="formula-dep">${depNote(r, formulaHolder)}</p>` : ""}
+    ${formulaBlock(r, formulaHolder)}
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
@@ -1005,9 +1003,10 @@ function memberTables(items, members) {
     const cred = rows.filter(r => net(r) < -0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(-net(r)) })).sort((x, y) => y.v - x.v);
     let body;
     if (holderM) {
-      const group = (cls, title, list, line) => list.length ? `<div class="settle-group ${cls}">
-          <div class="settle-head"><span>${title}</span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></div>
-          <ul class="settle-list">${list.map(line).join("")}</ul></div>` : "";
+      // mỗi nhóm chuyển tiền gập / mở được (nhớ trạng thái như các khung khác); tiêu đề là nút bấm, mã QR không làm đổi trạng thái
+      const group = (cls, title, list, line) => list.length ? `<details class="settle-group cost-group ${cls}" data-key="settle-${cls}"${foldAttr("settle-" + cls, true)}>
+          <summary class="settle-head"><span>${title}</span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></summary>
+          <ul class="settle-list">${list.map(line).join("")}</ul></details>` : "";
       const qrBtn = qrSrc() || canEdit() ? `<button type="button" class="qr-open" aria-label="Xem mã QR chuyển khoản">📱 Mã QR</button>` : "";
       const g = group("pay", `Nộp cho ${esc(holderM)}${qrBtn}`, debt, x => item(x.m, holderM, x.v)) +
         group("back", `${esc(holderM)} trả lại`, cred, x => item(holderM, x.m, x.v));
@@ -1032,7 +1031,7 @@ function memberTables(items, members) {
   lastTables = { rest: `
     <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
     ${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
-      <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.${partial.length ? ` <small class="how-tap">(người được miễn khoản nào thì không cộng khoản đó)</small>` : ""}</p>
+      <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.${partial.length ? ` <small class="how-tap">(ai được miễn khoản nào thì không cộng khoản đó)</small>` : ""}</p>
       <p><b class="owe">Cần phải đóng</b>: Tổng/người − Ứng trước.</p>
       <ul class="how-list">
         <li><b class="owe">Cần phải đóng</b>: còn phải đóng thêm.</li>
@@ -2816,6 +2815,7 @@ const CLICKS = [
   }],
 ];
 document.addEventListener("click", e => {
+  if (e.target.closest?.("summary .qr-open")) e.preventDefault();   // mã QR nằm trong tiêu đề gập: bấm không làm gập / mở nhóm
   for (const [sel, fn] of CLICKS) { const el = e.target.closest(sel); if (el) { fn(el); return; } }
 });
 document.querySelector("#lightbox .lb-close").addEventListener("click", closeLightbox);

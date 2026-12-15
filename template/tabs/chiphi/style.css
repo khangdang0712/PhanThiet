@@ -212,6 +212,12 @@ table.cost small {
   font-variant-numeric: tabular-nums;
 }
 
+/* nhóm chuyển tiền gập / mở: tiêu đề là nút bấm, có mũi tên › (xoay khi mở) */
+.settle-group > summary { list-style: none; cursor: pointer; }
+.settle-group > summary::-webkit-details-marker { display: none; }
+.settle-group > summary::before { content: "›"; margin-right: 8px; color: var(--sea); font-size: 18px; line-height: 1; display: inline-block; transition: transform .15s; }
+.settle-group[open] > summary::before { transform: rotate(90deg); }
+.settle-group > summary > span { flex: 1 1 auto; min-width: 0; }
 .settle-group.pay .settle-head {
   background: var(--sea-soft);
   color: var(--sea);
@@ -1129,9 +1135,11 @@ table.cost small {
   text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .how-tap { color: var(--muted); font-size: var(--fs-sm); }
 /* khung Chú thích: tiêu đề và nội dung là một khối thống nhất (một khung, một nền), chữ 12px */
-.how-fold { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
+.how-fold { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sea-soft); overflow: hidden; }
 .how-fold > summary, .how-fold[open] > summary { margin: 0; padding: 8px 10px; border: 0; background: none; }
 .how-fold .how-note { margin: 0; padding: 0 10px 10px; font-size: var(--fs-xs); line-height: 1.4; background: none; border: 0; }
+.how-fold .how-note { color: var(--text); font-weight: 600; }   /* chữ đậm, rõ trên nền xanh nhạt */
+.how-fold .how-note .how-tap, .how-fold .how-note small { font-weight: 400; }
 .how-fold .how-note p + p { margin-top: 2px; }
 .how-fold .how-ex { margin: 6px 0 0; color: var(--text); }
 /* dòng tóm tắt ngoài khung Chú thích */
