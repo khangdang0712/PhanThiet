@@ -1387,7 +1387,7 @@ function editorList() {
       .sort((a, b) => (a.day_number || 0) - (b.day_number || 0) || timeKey(a).localeCompare(timeKey(b)));
     const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
     const key = "edg:" + g;
-    return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}</span>
+    return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
       <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc(dayLabel(r)))).join("")}</ul></details>`;
   };
@@ -1397,7 +1397,7 @@ function editorList() {
     const list = rows.filter(r => (r.day_number || 0) === d).sort((a, b) => timeKey(a).localeCompare(timeKey(b)));
     const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
     const key = "ed:" + d;
-    return `<details class="ed-day ed-grp" data-key="${key}"${foldAttr(key, false)}><summary><span class="ed-day-name">${d ? "Ngày " + d : "Chung"}</span>
+    return `<details class="ed-day ed-grp" data-key="${key}"${foldAttr(key, false)}><summary><span class="ed-day-name">${d ? "Ngày " + d : "Chung"}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
       <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc([r.time_label, r.group_name].filter(Boolean).join(" · ")))).join("")}</ul></details>`;
   };
@@ -2597,7 +2597,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=40` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=44` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

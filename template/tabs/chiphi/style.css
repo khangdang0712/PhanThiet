@@ -325,9 +325,10 @@ table.cost small {
 .ed-grp > summary { padding: 8px 6px; }
 /* đường kẻ mỏng dưới tên nhóm, chỉ khi nhóm đang mở (lúc đóng, viền khung đã là đường kẻ) */
 .ed-grp[open] > summary { border-bottom: 1px solid var(--line); }
-/* mũi tên "›" ở đầu tiêu đề nhóm / ngày, xoay xuống khi mở (kiểu mẫu) */
-.ed-grp > summary::before { content: "›"; flex: 0 0 auto; order: -1; width: 10px; margin-right: 8px; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; text-align: center; transition: transform .15s; }
-.ed-grp[open] > summary::before { transform: rotate(90deg); }
+/* mũi tên "›" sau chữ cái (A, B…) hoặc trước tên ngày, xoay xuống khi mở (kiểu mẫu) */
+.ed-chev { display: inline-block; width: 10px; margin: 0 0 0 8px; color: var(--sea); font-size: 18px; font-weight: 400; line-height: 1; text-align: center; vertical-align: middle; position: relative; top: -1px; transition: transform .15s; }
+.ed-chev::before { content: "›"; }
+.ed-grp[open] .ed-chev { transform: rotate(90deg); }
 .ed-grp > summary { list-style: none; }
 .ed-grp > summary::-webkit-details-marker { display: none; }
 .ed-grp .ed-list { padding: 0 0 8px; gap: 0; }
