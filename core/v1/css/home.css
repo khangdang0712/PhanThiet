@@ -14,7 +14,7 @@
 /* editor: hàng nút Sửa / Xoá dưới mỗi thẻ chuyến (nằm ngoài link của thẻ) */
 .trip-item { display: grid; gap: 6px; align-content: start; }
 .trip-tools { display: flex; gap: 6px; }
-.trip-tools button { flex: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.trip-tools button { flex: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .trip-tools .trip-del { color: var(--warn); }
 #del-dlg .del-yes { color: var(--warn); }
 /* hộp Sửa chuyến: nhóm ngày đi / số ngày / ngày về (ẩn với chuyến có thư mục riêng) */
@@ -22,18 +22,18 @@
 .cost-form .ed-dates[hidden] { display: none; }
 /* hộp Sửa chuyến: ảnh bìa trong khung gập (mặc định đóng; xem trước 16:9 như thẻ chuyến, nút Chọn ảnh / Bỏ ảnh) */
 .cost-form details.cover-field[open] > summary { margin-bottom: 8px; }
-.cost-form details.cover-field > summary small { color: var(--muted); font-weight: 400; }
+.cost-form details.cover-field > summary small { color: var(--muted); font-weight: var(--fw-regular); }
 .cover-prev { aspect-ratio: 16 / 9; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); }
 .cover-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cover-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cover-btns [hidden] { display: none !important; }
-.cover-clear { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--warn); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.cover-clear { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--warn); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cover-field .hint:empty { display: none; }
 
 /* trang chủ: nút đăng nhập ở góc phải, chuyến riêng tư */
-.home-login { float: right; margin-top: -4px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.home-login { float: right; margin-top: -4px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
 .home-login.in { background: var(--on-hero); color: var(--hero-b); }
-.trip-private { margin-left: 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.trip-private { margin-left: 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 
 /* hàng nút cuối hộp Chuyến mới: chữ trên nút không xuống dòng ở màn 320px */
 #new-form .cost-dlg-btns button { white-space: nowrap; }
@@ -42,13 +42,13 @@
 .adm-add-form { display: grid; gap: 8px; }
 .adm-add-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .adm-add-form input { font: inherit; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
-.adm-add { padding: 7px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.adm-add { padding: 7px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 .adm-add:disabled { opacity: .45; cursor: not-allowed; }
 .adm-body { display: grid; gap: 10px; max-height: 50vh; overflow: auto; }
 .adm-row { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .adm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .adm-head b { word-break: break-all; font-size: var(--fs-sm); }
-.adm-tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 700; }
+.adm-tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 .adm-del { margin-left: auto; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--bad); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .adm-trips { display: grid; gap: 6px; }
 .adm-chk { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
@@ -58,7 +58,7 @@
 .acct-menu[hidden] { display: none; }
 .acct-menu { position: absolute; right: 16px; top: 72px; z-index: 20; width: max-content; min-width: 180px; max-width: min(270px, calc(100% - 32px)); padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); box-shadow: var(--shadow); display: grid; }
 .am-head { display: grid; gap: 2px; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
-.am-head b { font-size: var(--fs-sm); font-weight: 500; }
+.am-head b { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .am-head small { color: var(--muted); font-size: var(--fs-xs); word-break: break-all; }
 .am-head .adm-tag { justify-self: start; margin-top: 4px; }
 .am-item { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
@@ -71,13 +71,13 @@
 /* nút tài khoản trên thanh đầu: tên + vai trò, avatar, mũi tên */
 .home-login.acct { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 12px; border-radius: var(--r-md); }
 .acct-txt { display: grid; line-height: 1.2; text-align: left; }
-.acct-txt b { font-size: var(--fs-sm); font-weight: 500; }
+.acct-txt b { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .acct-txt small { font-size: var(--fs-xs); color: color-mix(in srgb, currentColor 75%, transparent); }
-.acct-av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--hero-b); color: var(--on-hero); font-size: var(--fs-xs); font-weight: 700; }
+.acct-av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--hero-b); color: var(--on-hero); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 .acct-chev { flex: none; }
 
 /* tiêu đề mục + nút Thêm chuyến cùng hàng (index.html: render) */
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 24px; }
 .sec-head h2 { margin: 0; }
-.new-trip-btn { padding: 6px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.new-trip-btn { padding: 6px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .new-trip-btn[hidden] { display: none; }

@@ -24,7 +24,7 @@ h1 span { white-space: nowrap; }
     padding: 5px 12px;
     font-size: var(--fs-sm);
   }
-.trip-facts b { font-weight: 600; }
+.trip-facts b { font-weight: var(--fw-bold); }
 h2 { font-size: var(--fs-lg); margin: 28px 0 10px; }
 .card h3 { font-size: 19px; line-height: 1.25; margin: 0 0 2px; }
 /* Tabs */
@@ -43,7 +43,7 @@ h2 { font-size: var(--fs-lg); margin: 28px 0 10px; }
     border: 1px solid var(--line);
     background: var(--surface);
     color: var(--muted);
-    font: inherit; font-size: var(--fs-base); font-weight: 600;
+    font: inherit; font-size: var(--fs-base); font-weight: var(--fw-bold);
     padding: 10px 12px; border-radius: var(--r-pill); cursor: pointer;
   }
 .tab { white-space: nowrap; padding: 10px 8px; font-size: var(--fs-sm); }
@@ -56,18 +56,18 @@ header { position: relative; }
 .hero-meta .trip-dates li { padding: 5px 10px; }
 .mode-row { margin: 0; }
 .mode-row[hidden] { display: none; }
-.eye-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer; }
+.eye-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); white-space: nowrap; cursor: pointer; }
 .eye-btn:focus-visible, .vis-chip:focus-visible { outline: 2px solid var(--on-hero); outline-offset: 2px; }
 .vis-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 22px 0 0px; }
 .vis-bar[hidden] { display: none; }
-.vis-title { width: 100%; margin-bottom: 2px; color: color-mix(in srgb, var(--on-hero) 80%, transparent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; }
+.vis-title { width: 100%; margin-bottom: 2px; color: color-mix(in srgb, var(--on-hero) 80%, transparent); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: .02em; }
 /* tiêu đề "Tab hiển thị" là nút mở / gập (mặc định gập); các nút tab nằm trong .vis-chips */
 .vis-toggle { padding: 8px 0; margin: -8px 0 -6px; border: 0; background: none; text-align: left; font-family: inherit; cursor: pointer; }   /* vùng bấm cao hơn cho điện thoại, không đổi khoảng cách */
-.vis-toggle small { font-weight: 400; font-size: inherit; }
+.vis-toggle small { font-weight: var(--fw-regular); font-size: inherit; }
 .vis-toggle:focus-visible { outline: 2px solid var(--on-hero); outline-offset: 2px; }
 .vis-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .vis-chips[hidden] { display: none; }
-.vis-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 40%, transparent); border-radius: var(--r-pill); background: transparent; color: color-mix(in srgb, var(--on-hero) 85%, transparent); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
-.vis-chip.on { background: var(--on-hero); border-color: var(--on-hero); color: var(--hero-b); font-weight: 700; }
+.vis-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 40%, transparent); border-radius: var(--r-pill); background: transparent; color: color-mix(in srgb, var(--on-hero) 85%, transparent); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.vis-chip.on { background: var(--on-hero); border-color: var(--on-hero); color: var(--hero-b); font-weight: var(--fw-bold); }
 .vis-chip.on::before { content: "✓"; font-size: var(--fs-xs); }
 .vis-msg { width: 100%; color: var(--bad); font-size: var(--fs-xs); }

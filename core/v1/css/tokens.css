@@ -25,6 +25,7 @@
 :root {
   --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-lg: 17px; --fs-xl: 24px;
   --r-sm: 8px; --r-md: 12px; --r-pill: 999px;
+  --fw-regular: 400; --fw-bold: 700;   /* độ đậm chung cả trang: chỉ 2 mức (chữ thường / nhấn); Arial chỉ có 400 và 700 */
   --act: #4f7fb8;          /* hành động: nút chính, đang chọn, liên kết */
   --on-accent: #ffffff;    /* chữ trên nền hành động / đậm */
   --bad: #c46b6b;          /* lỗi, thông báo đỏ */

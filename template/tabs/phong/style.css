@@ -8,13 +8,13 @@
 .pros-cons li + li { margin-top: 2px; }
 .place { padding: 10px 12px 12px; background: var(--surface-2); font-size: var(--fs-sm); }
 .place p { margin: 0; }
-.place-name { font-weight: 700; }
+.place-name { font-weight: var(--fw-bold); }
 .place-line { color: var(--muted); margin-top: 2px !important; }
 .place a { display: inline-block; margin-top: 4px; color: var(--sea); font-size: var(--fs-sm); }
 /* ===== Tab Phòng: thiết kế cho điện thoại ===== */
 .hero-room, .alt { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); }
 .hero-room { border: 2px solid var(--hero-a); margin-bottom: 18px; }
-.gs-btn { padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.gs-btn { padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .room-gal img { cursor: zoom-in; }
 .rb-price p { margin: 0; }
 .rb-pp { color: var(--sea); font-size: var(--fs-sm); }
@@ -28,7 +28,7 @@
 .practical dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .rb-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .rb-more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
-.rb-more summary { cursor: pointer; color: var(--sea); font-size: var(--fs-sm); font-weight: 600; list-style: none; }
+.rb-more summary { cursor: pointer; color: var(--sea); font-size: var(--fs-sm); font-weight: var(--fw-bold); list-style: none; }
 .rb-more summary::-webkit-details-marker { display: none; }
 .rb-more summary::after { content: " ›"; }
 .rb-more[open] summary::after { content: " ⌄"; }
@@ -38,7 +38,7 @@
 .alt > summary::-webkit-details-marker { display: none; }
 .alt-thumb { width: 64px; height: 64px; flex: 0 0 auto; border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
 .alt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.alt-name { font-weight: 600; font-size: var(--fs-base); line-height: 1.3; }
+.alt-name { font-weight: var(--fw-bold); font-size: var(--fs-base); line-height: 1.3; }
 .alt-sub { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alt-price { flex: 0 0 auto; text-align: right; color: var(--sea); }
 .alt-price b { font-size: var(--fs-lg); display: block; font-variant-numeric: tabular-nums; }
@@ -55,7 +55,7 @@
 .stay-tools:empty { display: none; }
 .stay-tools { margin: 0 0 16px; }
 .stay-tools .hint { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.st-suggest, .st-edit button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.st-suggest, .st-edit button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
 .st-suggest { width: 100%; border-color: var(--sea); color: var(--sea); }
 .st-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .st-edit .st-del { color: var(--bad); }

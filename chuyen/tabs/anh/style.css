@@ -1,7 +1,7 @@
 /* tab Ảnh: hoá đơn theo nhóm */
 .rc-group { margin: 0 0 22px; }
 .rc-group-title { margin: 0 0 8px; font-size: var(--fs-base); }
-.rc-group-title small { font-weight: 400; color: var(--muted); }
+.rc-group-title small { font-weight: var(--fw-regular); color: var(--muted); }
 .rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .rc-cell { padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); cursor: zoom-in; }
 .rc-cell img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
@@ -14,5 +14,5 @@
 .empty-photos { text-align: center; padding: 32px 16px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--surface); }
 .empty-photos p { margin: 0; }
 .ep-icon { font-size: 36px; }
-.ep-title { margin-top: 6px !important; font-size: var(--fs-base); font-weight: 700; }
+.ep-title { margin-top: 6px !important; font-size: var(--fs-base); font-weight: var(--fw-bold); }
 .ep-text { margin-top: 4px !important; font-size: var(--fs-sm); color: var(--muted); }

@@ -580,7 +580,7 @@ function loadPlanner() {
 function loadDirections() {
   if (!directionsReady) {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=1", CORE_URL);
+    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=2", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
     directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadScript(new URL("directions.js?v=1", CORE_URL))]);
@@ -1007,7 +1007,7 @@ function openColFormula(col, m, k) {
 function exampleNote(rows, holderM) {
   const sample = rows.find(r => r.m !== holderM && r.net > 0.5) || rows[0];
   const { steps } = formulaParts(sample, holderM);
-  return `<p class="how-ex">Ví dụ ${esc(sample.m)}: ${steps}</p>`;
+  return `<p class="how-ex">Ví dụ <b>${esc(sample.m)}</b>: ${steps}</p>`;
 }
 function memberTables(items, members) {
   const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
@@ -1113,7 +1113,7 @@ function memberTables(items, members) {
   lastTables = { rest: `
     <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
     ${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
-      <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.${partial.length ? ` <small class="how-tap">(ai được miễn khoản nào thì không cộng khoản đó)</small>` : ""}</p>
+      <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.</p>
       <p><b class="owe">Cần phải đóng</b>: Tổng/người − Ứng trước.</p>
       <ul class="how-list">
         <li><b class="owe">Cần phải đóng</b>: còn phải đóng thêm.</li>
@@ -2714,7 +2714,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=70` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=77` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

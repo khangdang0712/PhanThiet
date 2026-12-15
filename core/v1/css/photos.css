@@ -25,7 +25,7 @@
 .gallery figcaption {
     position: absolute; left: 10px; bottom: 10px;
     background: rgba(0,0,0,.6); color: var(--on-accent);
-    font-size: var(--fs-xs); font-weight: 600;
+    font-size: var(--fs-xs); font-weight: var(--fw-bold);
     padding: 3px 10px; border-radius: var(--r-pill);
   }
 .gallery .img-missing {
@@ -65,9 +65,9 @@
 }
 .lightbox[hidden] { display: none; }
 .lb-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: var(--fs-sm); }
-.lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-bold); }
 .lb-count { color: #aaa; font-variant-numeric: tabular-nums; }
-.lb-del { margin-left: auto; padding: 7px 12px; border: 0; border-radius: var(--r-pill); background: var(--bad); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.lb-del { margin-left: auto; padding: 7px 12px; border: 0; border-radius: var(--r-pill); background: var(--bad); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .lb-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: var(--on-accent); font-size: var(--fs-lg); cursor: pointer; }
 .lb-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; }
 .lb-track::-webkit-scrollbar { display: none; }
@@ -83,7 +83,7 @@
 .lb-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lb-hint { margin: 0; padding: 6px 14px 12px; font-size: var(--fs-xs); color: #999; text-align: center; }
 /* ảnh hoá đơn */
-.rc-open { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 600; padding: 0 2px; cursor: pointer; }
+.rc-open { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); padding: 0 2px; cursor: pointer; }
 .rc-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
 .rc-thumbs:empty { display: none; }
 .rc-thumb { position: relative; width: 64px; height: 64px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); }

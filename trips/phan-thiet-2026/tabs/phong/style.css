@@ -45,7 +45,7 @@
 }
 
 .place-name {
-   font-weight: 700;
+   font-weight: var(--fw-bold);
 }
 
 .place-line {
@@ -83,7 +83,7 @@
    color: var(--muted);
    font: inherit;
    font-size: var(--fs-sm);
-   font-weight: 600;
+   font-weight: var(--fw-bold);
    cursor: pointer;
 }
 
@@ -171,7 +171,7 @@
    cursor: pointer;
    color: var(--sea);
    font-size: var(--fs-sm);
-   font-weight: 600;
+   font-weight: var(--fw-bold);
    list-style: none;
 }
 
@@ -228,7 +228,7 @@
 }
 
 .alt-name {
-   font-weight: 600;
+   font-weight: var(--fw-bold);
    font-size: var(--fs-base);
    line-height: 1.3;
 }
@@ -299,7 +299,7 @@
 .stay-tools:empty { display: none; }
 .stay-tools { margin: 0 0 16px; }
 .stay-tools .hint { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.st-suggest, .st-edit button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.st-suggest, .st-edit button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
 .st-suggest { width: 100%; border-color: var(--sea); color: var(--sea); }
 .st-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .st-edit .st-del { color: var(--bad); }
