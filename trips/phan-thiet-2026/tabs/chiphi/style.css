@@ -343,7 +343,7 @@ table.cost small {
 .ed-grp .ed-list li > .ed-act { border-left: 0; background: none; }
 .ed-grp .ed-list li:hover { background: color-mix(in srgb, var(--sea-soft) 60%, var(--surface)); }   /* rê chuột: cả dòng khoản đổi màu */
 .ed-grp + .ed-total, .ed-grp .ed-total { margin: 0 0 12px; border-radius: 0 0 var(--r-md) var(--r-md); }   /* Tổng dính dưới khối nhóm, cách mục Quyết toán một khoảng */
-.ed-grp .cost-edit { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
+.ed-grp .cost-edit { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
   column-gap: 6px; row-gap: 0; align-items: baseline; padding: 5px 8px; font-size: var(--fs-sm); }
 .ed-grp .cost-edit .ed-main { display: contents; }
 .ed-grp .ed-no { grid-area: no; font-size: var(--fs-xs); text-align: center; align-self: center; justify-self: center; }
@@ -356,7 +356,7 @@ table.cost small {
 .ed-grp .ed-total { padding: 6px 10px; font-size: var(--fs-xs); }
 /* màn rộng: xếp cột như bảng (số, nội dung, chi phí, người chi) */
 @media (min-width: 600px) {
-  .ed-grp .cost-edit { grid-template-columns: 22px minmax(0, 1fr) 96px 120px; grid-template-areas: "no title amt who" "no sub amt who" "no per amt who"; column-gap: 10px; }   /* STT, số tiền, người chi đều căn giữa theo khối */
+  .ed-grp .cost-edit { grid-template-columns: 30px minmax(0, 1fr) 96px 120px; grid-template-areas: "no title amt who" "no sub amt who" "no per amt who"; column-gap: 10px; }   /* STT, số tiền, người chi đều căn giữa theo khối */
   .ed-grp .ed-who { display: block; grid-area: who; align-self: center; color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ed-grp .ed-who-m { display: none; }
   .ed-grp .cost-edit > b { align-self: center; }

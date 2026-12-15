@@ -1370,11 +1370,11 @@ function editorList() {
     `<button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button>`;
   // theo nhóm: A PHÒNG … tổng nhóm; mỗi khoản đánh số 1, 2, 3…; màn rộng xếp cột như bảng (số, nội dung, chi phí, người chi)
   // một khoản trong danh sách (dùng chung cho Theo nhóm và Theo ngày): số thứ tự, tên, dòng phụ, số tiền, người chi, nút nhân bản / xoá
-  const itemHtml = (r, i, sub) => {
+  const itemHtml = (r, i, sub, no = i + 1) => {
     const who = r.is_fund_payment ? "" : nameOfId(r.payer_member_id);
     const whoHtml = who ? `👤 ${esc(who)}` : `<em class="ed-bad">chưa có người chi</em>`;
     const per = r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
-    return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}"><span class="ed-no">${i + 1}</span>
+    return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}"><span class="ed-no">${no}</span>
           <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
           <span class="ed-sub">${sub}<span class="ed-who-m">${sub ? " · " : ""}${whoHtml}</span></span>${per}</span>
           <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span></button>${actBtns(r)}</li>`;
@@ -1395,9 +1395,9 @@ function editorList() {
     const list = rows.filter(r => (r.day_number || 0) === d).sort((a, b) => timeKey(a).localeCompare(timeKey(b)));
     const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
     const key = "ed:" + d;
-    return `<details class="ed-day ed-grp" data-key="${key}"${foldAttr(key, false)}><summary><span class="ed-day-name">${d ? "Ngày " + d : "Chung"}<span class="ed-chev" aria-hidden="true"></span></span>
+    return `<details class="ed-day ed-grp" data-key="${key}"${foldAttr(key, false)}><summary><span class="ed-day-name">${d ? `${d}. Ngày ${d}` : "Chung"}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
-      <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc([r.time_label, r.group_name].filter(Boolean).join(" · ")))).join("")}</ul></details>`;
+      <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc([r.time_label, r.group_name].filter(Boolean).join(" · ")), d ? `${d}.${i + 1}` : i + 1)).join("")}</ul></details>`;
   };
   return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
     <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
@@ -2606,7 +2606,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=63` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=64` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
