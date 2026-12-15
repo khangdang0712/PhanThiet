@@ -385,54 +385,6 @@ table.cost small {
   gap: 8px;
 }
 
-.sum-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 14px;
-}
-
-.sum-card {
-  padding: 10px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.sum-card small {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  font-weight: var(--fw-bold);
-}
-
-.sum-card b {
-  font-size: var(--fs-base);
-  font-weight: var(--fw-bold);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.sum-card.owe {
-  border-color: var(--warn);
-}
-
-.sum-card.owe b {
-  color: var(--warn);
-}
-
-.sum-card.refund {
-  border-color: var(--ok);
-}
-
-.sum-card.refund b {
-  color: var(--ok);
-}
-
 .cost-fold {
   margin: 0 0 14px;
 }
@@ -1099,10 +1051,6 @@ table.cost small {
   }
 }
 /* bộ lọc chip: ngày và nhóm */
-.flt-bar { display: grid; gap: 8px; margin: 0 0 12px; }
-.flt-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.flt-chip { border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 5px 12px; border-radius: var(--r-pill); cursor: pointer; }
-.flt-chip.on { background: var(--act); border-color: var(--act); color: var(--on-accent); }
 
 /* màu tiêu đề và dòng Tổng của bảng quyết toán (ngoài chế độ xem ngang): khớp với chế độ xem ngang */
 .split-table.members thead th,

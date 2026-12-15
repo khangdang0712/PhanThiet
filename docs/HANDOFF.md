@@ -209,3 +209,4 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - Template đã đồng bộ tab Ảnh với chuyến.
 - Tự lên kế hoạch (đã push 6c37b18 và các thay đổi sau, chưa push phần cuối): 4 mục đã có từ "Thêm chuyến" (điểm đến, ngày đi, số ngày, số người) gập lại thành một dòng tóm tắt có "✏️ Sửa"; còn thiếu mục nào thì tự mở (core/v1/plan-ui.js `#plan-known`, popups.css `?v=56`, plan-ui.js `?v=16`, app.js `?v=390`). Chưa push.
 - Quyết toán (đã push cùng commit này): khung Chú thích dính với bảng/thẻ, chế độ Thẻ có khung riêng; nhóm "Nộp cho" và "trả lại" mặc định đóng; bỏ "(làm tròn nghìn)" trong dòng ví dụ.
+- Chi tiết khoản: bỏ hàng lọc (Tất cả ngày / nhóm / Gồm khoản tuỳ chọn) và ô tổng quát (Tổng chuyến / Mỗi người / Cả nhóm cần đóng) ở tab Chi phí. Sửa số tiền khoản theo đơn giá: nếu chia hết cho số người thì giữ đơn giá mới (app.js ?v=406). Khoản "Đi chơi chiều, ngắm hoàng hôn, ăn tối ngày 2" đang là cố định 1.200.000, chưa khôi phục đơn giá. Đã push.

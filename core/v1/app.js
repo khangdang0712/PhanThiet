@@ -1167,7 +1167,7 @@ function costCards(items) {
 
 function renderCosts() {
   if (!tabLoaded.chiphi) return;   // HTML của tab Chi phí chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
-  const mode = costMode, items = costItems(mode).filter(i => includeOptional || !i.optional), pct = Math.round((COSTS.reserve || 0) * 100);
+  const mode = costMode, items = costItems(mode), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
   const modeBar = `<div class="cost-mode" role="tablist">
       <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Chi phí ước tính</button>
@@ -1175,9 +1175,8 @@ function renderCosts() {
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
     (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
     (i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : "");
-  const shown = items.filter(i => passFilter(i.day, i.group));
-  const groupHtml = [...new Set(shown.map(i => i.group))].map(g => {
-    const list = shown.filter(i => i.group === g);
+  const groupHtml = [...new Set(items.map(i => i.group))].map(g => {
+    const list = items.filter(i => i.group === g);
     return `<details class="cost-group" data-key="g:${esc(g)}"${foldAttr("g:" + g, false)}>
       <summary><span class="cg-name">${esc(g)}</span><span class="cg-sum">${fmtVnd(sumOf(list))}</span></summary>
       <table class="costtable"><tbody>${list.map(i => `
@@ -1191,17 +1190,15 @@ function renderCosts() {
   if (members) resolveViewMember(members);
   if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
   $("costs").innerHTML = `
-    ${members ? summaryCards() : ""}
     ${editorList()}
     ${members ? `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Quyết toán</summary>
       ${lastTables.rest}
       ${lastTables.moves || `<p class="ed-msg">Chưa đủ dữ liệu để chuyển tiền. Ghi người chi cho mọi khoản để xem.</p>`}</details>` : `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Các khoản chi phí</summary>${costCards(items)}</details>`}
     <details class="cost-fold" data-key="detail"${foldAttr("detail", false)}><summary>Chi tiết từng khoản</summary>
-      ${filterChips(items)}
       <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
       <div class="cost-groups">${groupHtml || `<p class="ed-msg">Không có khoản nào khớp bộ lọc.</p>`}</div>
-      ${COSTS.reserve && filterDay === "all" && filterGroup === "all" ? `<p class="cost-note">Dự phòng ${Math.round(COSTS.reserve * 100)}%: ${fmtVnd(sumOf(items) * COSTS.reserve)} (chưa tính trong tổng trên)</p>` : ""}
-      <div class="cost-total-row"><span>Tổng ${filterDay === "all" && filterGroup === "all" ? "các khoản (chưa dự phòng" + (items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : "") + ")" : "khoản đang lọc"}</span><b>${fmtVnd(sumOf(shown))}</b></div>
+      ${COSTS.reserve ? `<p class="cost-note">Dự phòng ${Math.round(COSTS.reserve * 100)}%: ${fmtVnd(sumOf(items) * COSTS.reserve)} (chưa tính trong tổng trên)</p>` : ""}
+      <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>
     </details>`;
 }
 // ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
@@ -1213,9 +1210,6 @@ function summaryPick(members) {
 }
 // thẻ tóm tắt: tổng chuyến, mỗi người, và số tiền của một người được chọn
 let viewMember = null, lastSettle = null, lastTables = null;
-// bộ lọc chip cho Chi tiết từng khoản và danh sách sửa: ngày (0 = Chung) và nhóm ("all" = tất cả)
-let filterDay = "all", filterGroup = "all";
-let includeOptional = true;   // công tắc "Gồm khoản tuỳ chọn": tắt thì khoản tuỳ chọn không tính vào tổng, mỗi người, quyết toán
 // nhớ mục nào đang mở để khi vẽ lại (đổi bộ lọc...) không bị gập lại
 const foldOpen = new Map();
 document.addEventListener("toggle", e => {
@@ -1224,39 +1218,13 @@ document.addEventListener("toggle", e => {
 }, true);
 const foldAttr = (key, def) => (foldOpen.has(key) ? foldOpen.get(key) : def) ? " open" : "";
 const baseGroup = g => String(g || "").split(" · ")[0];
-const passFilter = (day, group) => (filterDay === "all" || String(day || 0) === String(filterDay))
-  && (filterGroup === "all" || baseGroup(group) === filterGroup);
-function filterChips(items) {
-  const days = ITINERARY.map((d, i) => ({ v: String(i + 1), t: "Ngày " + (i + 1) })).concat([{ v: "0", t: "Chung" }]);
-  const groups = [...new Set(items.map(i => baseGroup(i.group)).filter(Boolean))];
-  const chip = (k, v, t, cur) => `<button type="button" class="flt-chip${cur === v ? " on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
-  return `<div class="flt-bar" role="group" aria-label="Lọc khoản chi">
-    <div class="flt-row">${chip("day", "all", "Tất cả ngày", filterDay)}${days.map(d => chip("day", d.v, d.t, filterDay)).join("")}</div>
-    <div class="flt-row">${chip("group", "all", "Tất cả nhóm", filterGroup)}${groups.map(g => chip("group", g, g, filterGroup)).join("")}</div>
-    <div class="flt-row"><button type="button" class="flt-chip${includeOptional ? " on" : ""}" data-k="opt" data-v="${includeOptional ? "0" : "1"}" aria-pressed="${includeOptional}">${includeOptional ? "✓ " : ""}Gồm khoản tuỳ chọn</button></div>
-  </div>`;
-}   // lastTables: phần tổng hợp, quyết toán, và chuyển tiền   // viewMember: tên người đang lọc, "__all__" = tất cả, null = chưa chọn (mặc định)
+   // lastTables: phần tổng hợp, quyết toán, và chuyển tiền   // viewMember: tên người đang lọc, "__all__" = tất cả, null = chưa chọn (mặc định)
 function resolveViewMember(members) {
   if (viewMember === "__all__" || members.includes(viewMember)) return;
   viewMember = "__all__";   // mặc định xem tất cả; người dùng chọn một người thì giữ lựa chọn đó
 }
 // chế độ xem quyết toán trên điện thoại: "cards" (thẻ theo người) hoặc "table" (bảng ngang)
 let settleView = store(() => localStorage.getItem("trip-settle-view") === "cards" ? "cards" : "table", "table");   // mặc định: Bảng
-function summaryCards() {
-  const st = lastSettle;
-  if (!st) return "";
-  const all = viewMember === "__all__";
-  const row = st.rows.find(r => r.m === viewMember) || {};
-  const owed = st.rows.filter(r => r.net > 0.5).reduce((a, r) => a + r.net, 0);   // tổng cần đóng của cả nhóm
-  const [cls, label, amt] = all ? (owed > 0.5 ? ["owe", "Cả nhóm cần đóng", owed] : ["zero", "Cả nhóm đã đủ", 0])
-    : row.net > 0.5 ? ["owe", `${viewMember} cần đóng`, row.net] : row.net < -0.5 ? ["refund", `${viewMember} nhận lại`, -row.net] : ["zero", `${viewMember} đã đủ`, 0];
-  return `<div class="sum-cards">
-      <div class="sum-card"><small>Tổng chuyến</small><b>${plainVnd(st.total)}</b></div>
-      <div class="sum-card"><small>Mỗi người</small><b>${plainVnd(st.total / st.n)}</b></div>
-      <div class="sum-card ${cls}"><small>${label}</small><b>${plainVnd(amt)}</b></div>
-    </div>`;
-}
-
 /* ---------- Đăng nhập + sửa chi phí (chỉ khi dữ liệu lấy từ Supabase) ----------
    Đăng nhập bằng magic link: Supabase gửi email, bấm link → trang nhận token trên URL (#access_token).
    Ai có trong bảng editors (db/002_editors.sql) mới ghi được; RLS kiểm tra, trang chỉ ẩn/hiện nút cho dễ dùng. */
@@ -1482,7 +1450,7 @@ function costGroupOrder(rows) {
 function editorList() {
   if (!canEdit()) return "";
   const kind = costMode === "act" ? "actual" : "estimate";
-  const rows = (TRIP.costRows || []).filter(r => r.kind === kind && passFilter(r.day_number, r.group_name));
+  const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
   const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
   const unpaid = rows.filter(r => !r.is_fund_payment && !r.payer_member_id).length;
   // nhóm theo ngày: Chung (0 / trống) trước, rồi Ngày 1, 2...; trong ngày sắp theo giờ, khoản không có giờ xuống cuối
@@ -1842,8 +1810,12 @@ async function saveCost() {
     // giữ giờ của khoản gắn khung giờ nếu vẫn cùng ngày; đổi ngày hoặc thành "Chung" thì bỏ giờ
     time_label: editing && day === (editing.day_number || null) ? undefined
       : !editing && f.dataset.time && (day || 0) === Number(f.dataset.day0) ? f.dataset.time : null };   // bản sao cùng ngày giữ khung giờ
-  // khoản theo đơn giá mỗi người (db/018): đổi số tiền bằng tay thì thành khoản cố định (bỏ đơn giá); lưu lại không đổi số thì giữ nguyên
-  if (editing?.per_person_vnd != null && amount !== Number(editing.amount_vnd)) body.per_person_vnd = null;
+  // khoản theo đơn giá mỗi người (db/018): đổi số tiền bằng tay thì đơn giá mới = số tiền ÷ số người, giữ dòng "đ/người × N";
+  // nếu không chia hết cho số người thì thành khoản cố định (bỏ đơn giá); lưu lại không đổi số thì giữ nguyên
+  if (editing?.per_person_vnd != null && amount !== Number(editing.amount_vnd)) {
+    const mem = (TRIP.members || []).length;
+    body.per_person_vnd = mem && amount % mem === 0 ? amount / mem : null;
+  }
   const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
   try {
     let id = editing?.id;
@@ -2714,7 +2686,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=82` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=84` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2795,11 +2767,6 @@ const CLICKS = [
   [".cost-pw-open", () => openPwForm()],
   [".pw-back", () => openAcct()],
   [".pw-save", () => savePassword()],
-  [".flt-chip", el => {
-    if (el.dataset.k === "opt") includeOptional = el.dataset.v === "1";
-    else if (el.dataset.k === "day") filterDay = el.dataset.v; else filterGroup = el.dataset.v;
-    renderCosts();
-  }],
   [".vw-btn", el => {
     const box = el.closest(".settle-view"); settleView = el.dataset.v;
     store(() => localStorage.setItem("trip-settle-view", settleView));
@@ -2811,7 +2778,7 @@ const CLICKS = [
   [".rot-flip", () => $("rot-view").classList.toggle("cw")],   // đổi chiều xoay: ngược kim đồng hồ / thuận
   [".ed-toggle", () => { editCollapsed = !editCollapsed; renderCosts(); }],
   [".ed-fold-btn", el => { const open = el.dataset.open === "1", kind = costMode === "act" ? "actual" : "estimate";
-    const rows = (TRIP.costRows || []).filter(r => r.kind === kind && passFilter(r.day_number, r.group_name));
+    const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
     for (const k of foldKeys(rows)) foldOpen.set(k, open); renderCosts(); }],
   [".grp-use", el => { const g = document.querySelector('#cost-dlg input[name="group"]'); g.value = el.dataset.v; g.dispatchEvent(new Event("input", { bubbles: true })); }],
   [".mem-add", async () => {
