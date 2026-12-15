@@ -1174,7 +1174,7 @@ function renderCosts() {
       <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button></div>`;
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
     (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
-    (i.payer ? `<small class="payer">👤 ${esc(i.payer)} chi</small>` : "");
+    (i.payer ? `<small class="payer">${PERSON_ICO} ${esc(i.payer)} chi tiền</small>` : "");
   const groupHtml = [...new Set(items.map(i => i.group))].map(g => {
     const list = items.filter(i => i.group === g);
     return `<details class="cost-group" data-key="g:${esc(g)}"${foldAttr("g:" + g, false)}>
@@ -1189,6 +1189,8 @@ function renderCosts() {
     ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
   if (members) resolveViewMember(members);
   if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
+  // Chi tiết từng khoản: cùng danh sách theo nhóm như "Sửa khoản" (chỉ xem) khi dữ liệu lấy từ Supabase
+  const detailRows = TRIP.costRows ? TRIP.costRows.filter(r => r.kind === (mode === "act" ? "actual" : "estimate")) : null;
   $("costs").innerHTML = `
     ${editorList()}
     ${members ? `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Quyết toán</summary>
@@ -1196,9 +1198,10 @@ function renderCosts() {
       ${lastTables.moves || `<p class="ed-msg">Chưa đủ dữ liệu để chuyển tiền. Ghi người chi cho mọi khoản để xem.</p>`}</details>` : `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Các khoản chi phí</summary>${costCards(items)}</details>`}
     <details class="cost-fold" data-key="detail"${foldAttr("detail", false)}><summary>Chi tiết từng khoản</summary>
       <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
-      <div class="cost-groups">${groupHtml || `<p class="ed-msg">Không có khoản nào khớp bộ lọc.</p>`}</div>
+      ${detailRows ? (detailRows.length ? costGroupsHtml(detailRows, false) : `<p class="ed-msg">Chưa có khoản nào.</p>`)
+        : `<div class="cost-groups">${groupHtml || `<p class="ed-msg">Chưa có khoản nào.</p>`}</div>`}
       ${COSTS.reserve ? `<p class="cost-note">Dự phòng ${Math.round(COSTS.reserve * 100)}%: ${fmtVnd(sumOf(items) * COSTS.reserve)} (chưa tính trong tổng trên)</p>` : ""}
-      <div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>
+      ${detailRows ? "" : `<div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>`}
     </details>`;
 }
 // ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
@@ -1213,11 +1216,13 @@ let viewMember = null, lastSettle = null, lastTables = null;
 // nhớ mục nào đang mở để khi vẽ lại (đổi bộ lọc...) không bị gập lại
 const foldOpen = new Map();
 document.addEventListener("toggle", e => {
-  if (!e.target.matches?.("details.cost-fold, details.cost-group")) return;   // how-fold cũng là cost-fold
+  if (!e.target.matches?.("details.cost-fold, details.cost-group, details.ed-grp")) return;   // how-fold cũng là cost-fold
   foldOpen.set(e.target.dataset.key, e.target.open);
 }, true);
 const foldAttr = (key, def) => (foldOpen.has(key) ? foldOpen.get(key) : def) ? " open" : "";
 const baseGroup = g => String(g || "").split(" · ")[0];
+// icon người chi: SVG tô bằng currentColor để cùng màu với tên bên cạnh (emoji 👤 luôn có màu riêng)
+const PERSON_ICO = '<svg class="ico-person" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';
    // lastTables: phần tổng hợp, quyết toán, và chuyển tiền   // viewMember: tên người đang lọc, "__all__" = tất cả, null = chưa chọn (mặc định)
 function resolveViewMember(members) {
   if (viewMember === "__all__" || members.includes(viewMember)) return;
@@ -1447,38 +1452,44 @@ function costGroupOrder(rows) {
   const extra = [...new Set(rows.map(r => r.group_name || "Khác"))].filter(g => !known.includes(g) && g !== "Khác");
   return [...known, ...extra, "Khác"].filter(g => rows.some(r => (r.group_name || "Khác") === g));
 }
-function editorList() {
-  if (!canEdit()) return "";
-  const kind = costMode === "act" ? "actual" : "estimate";
-  const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
+// danh sách khoản chia theo nhóm (A, B, C…), mỗi khoản đánh số 1, 2, 3…, kèm tổng
+// edit = true: "Sửa khoản" (bấm để sửa, có nút nhân bản / xoá); edit = false: "Chi tiết từng khoản" (chỉ xem)
+function costGroupsHtml(rows, edit) {
   const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
-  const unpaid = rows.filter(r => !r.is_fund_payment && !r.payer_member_id).length;
-  // nhóm theo ngày: Chung (0 / trống) trước, rồi Ngày 1, 2...; trong ngày sắp theo giờ, khoản không có giờ xuống cuối
+  // trong nhóm sắp theo ngày (Chung trước) rồi theo giờ; khoản không có giờ xuống cuối
   const timeKey = r => r.time_label ? r.time_label.padStart(5, "0") : "99:99";
   const actBtns = r => `<button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button>` +
     `<button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button>`;
-  // theo nhóm: A PHÒNG … tổng nhóm; mỗi khoản đánh số 1, 2, 3…; màn rộng xếp cột như bảng (số, nội dung, chi phí, người chi)
-  // một khoản trong danh sách (dùng chung cho Theo nhóm và Theo ngày): số thứ tự, tên, dòng phụ, số tiền, người chi, nút nhân bản / xoá
-  const itemHtml = (r, i, sub, no = i + 1) => {
+  // một khoản: số thứ tự, tên, dòng phụ (giờ · người chi), đơn giá mỗi người, số tiền, người chi
+  const itemHtml = (r, i) => {
+    const sub = esc(r.time_label || "");
     const who = r.is_fund_payment ? "" : nameOfId(r.payer_member_id);
-    const whoHtml = who ? `👤 ${esc(who)}` : `<em class="ed-bad">chưa có người chi</em>`;
+    const whoHtml = who ? `${PERSON_ICO} ${esc(who)} chi tiền` : `<em class="ed-bad">chưa có người chi</em>`;
     const per = r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
-    return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}"><span class="ed-no">${no}</span>
+    const inner = `<span class="ed-no">${i + 1}</span>
           <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
           <span class="ed-sub">${sub}<span class="ed-who-m">${sub ? " · " : ""}${whoHtml}</span></span>${per}</span>
-          <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span></button>${actBtns(r)}</li>`;
+          <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span>`;
+    return edit ? `<li><button type="button" class="cost-edit ed-item" data-id="${esc(r.id)}">${inner}</button>${actBtns(r)}</li>`
+      : `<li><div class="ed-item">${inner}</div></li>`;
   };
-  // theo nhóm: A PHÒNG … tổng nhóm; mỗi khoản đánh số 1, 2, 3…
   const groupHtml = (g, gi) => {
     const list = rows.filter(r => (r.group_name || "Khác") === g)
       .sort((a, b) => (a.day_number || 0) - (b.day_number || 0) || timeKey(a).localeCompare(timeKey(b)));
     const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
-    const key = "edg:" + g;
+    const key = (edit ? "edg:" : "dtg:") + g;   // nhớ đóng / mở riêng cho Sửa khoản và Chi tiết
     return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
-      <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc(r.time_label || ""))).join("")}</ul></details>`;
+      <ul class="ed-list">${list.map(itemHtml).join("")}</ul></details>`;
   };
   const grandTotal = rows.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
+  return `${costGroupOrder(rows).map(groupHtml).join("")}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`;
+}
+function editorList() {
+  if (!canEdit()) return "";
+  const kind = costMode === "act" ? "actual" : "estimate";
+  const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
+  const unpaid = rows.filter(r => !r.is_fund_payment && !r.payer_member_id).length;
   return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
     <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
       <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
@@ -1488,7 +1499,7 @@ function editorList() {
       </div>
       ${unpaid ? `<p class="ed-count"><em class="ed-bad">${unpaid} khoản chưa có người chi</em></p>` : ""}
       ${!rows.length ? `<p class="ed-empty">Chưa có khoản nào.</p>`
-        : `${costGroupOrder(rows).map(groupHtml).join("")}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`}
+        : costGroupsHtml(rows, true)}
     </div>`;
 }
 function costDialog() {
@@ -2686,7 +2697,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=84` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=87` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2886,8 +2897,8 @@ const CLICKS = [
   [".cost-confirm-no", () => $("cost-confirm").close()],
   [".cost-confirm-yes", () => deleteCost()],
   [".cg-toggle-all", el => {
-    const groups = [...document.querySelectorAll(".cost-group")], open = groups.some(g => !g.open);
-    groups.forEach(g => { g.open = open; });
+    const groups = [...el.closest(".cost-fold").querySelectorAll("details.cost-group, details.ed-grp")], open = groups.some(g => !g.open);
+    groups.forEach(g => { g.open = open; foldOpen.set(g.dataset.key, open); });
     el.textContent = open ? "Thu gọn tất cả" : "Mở tất cả";
   }],
   [".more", el => { el.textContent = el.closest(".note").classList.toggle("open") ? "Thu gọn" : "Xem thêm"; }],

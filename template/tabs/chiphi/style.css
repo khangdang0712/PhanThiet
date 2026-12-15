@@ -78,7 +78,7 @@ table.cost small {
   display: block;
   margin-top: 2px;
   font-size: var(--fs-xs);
-  color: var(--muted);
+  color: var(--who);
 }
 
 .costtable tr.sum td {
@@ -298,7 +298,9 @@ table.cost small {
 /* mỗi khoản là một khung: phần chữ (bấm để sửa) + nút Nhân bản (⧉) và Xoá (🗑) bên phải, ngăn bằng vạch mảnh */
 .ed-list li { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
 .ed-list li > button { border: 0; border-radius: 0; background: none; }
-.ed-list li > .cost-edit { flex: 1 1 auto; min-width: 0; }
+/* Chi tiết từng khoản: cùng kiểu dòng như Sửa khoản nhưng chỉ xem (thẻ div, không bấm được) */
+.ed-list div.ed-item { width: 100%; text-align: left; color: var(--text); }
+.ed-list li > .ed-item { flex: 1 1 auto; min-width: 0; }
 .ed-list li > .ed-act { flex: 0 0 auto; width: 38px; justify-content: center; padding: 0; border-left: 1px solid var(--line); font-size: var(--fs-base); }
 .ed-list li > .cost-dup { color: var(--sea); font-size: var(--fs-lg); }
 .ed-list li > .ed-act:hover { background: var(--surface); }
@@ -343,23 +345,23 @@ table.cost small {
 .ed-grp .ed-list li > .ed-act { border-left: 0; background: none; }
 .ed-grp .ed-list li:hover { background: color-mix(in srgb, var(--sea-soft) 60%, var(--surface)); }   /* rê chuột: cả dòng khoản đổi màu */
 .ed-grp + .ed-total, .ed-grp .ed-total { margin: 0 0 12px; border-radius: 0 0 var(--r-md) var(--r-md); }   /* Tổng dính dưới khối nhóm, cách mục Quyết toán một khoảng */
-.ed-grp .cost-edit { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
+.ed-grp .ed-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
   column-gap: 6px; row-gap: 0; align-items: baseline; padding: 5px 8px; font-size: var(--fs-sm); }
-.ed-grp .cost-edit .ed-main { display: contents; }
+.ed-grp .ed-item .ed-main { display: contents; }
 .ed-grp .ed-no { grid-area: no; font-size: var(--fs-xs); text-align: center; align-self: center; justify-self: center; }
 .ed-grp .ed-title { grid-area: title; font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .ed-grp .ed-sub { grid-area: sub; min-width: 0; font-size: var(--fs-xs); }
-.ed-grp .cost-edit > b { grid-area: amt; text-align: right; font-size: var(--fs-sm); }
+.ed-grp .ed-item > b { grid-area: amt; text-align: right; font-size: var(--fs-sm); }
 .ed-grp .ed-per { grid-area: per; font-size: var(--fs-xs); }
 .ed-grp .ed-title small { font-size: var(--fs-xs); }
-.ed-grp .ed-who-m { font-size: var(--fs-xs); }
+.ed-grp .ed-who-m { font-size: var(--fs-xs); color: var(--who); }
 .ed-grp .ed-total { padding: 6px 10px; font-size: var(--fs-xs); }
 /* màn rộng: xếp cột như bảng (số, nội dung, chi phí, người chi) */
 @media (min-width: 600px) {
-  .ed-grp .cost-edit { grid-template-columns: 30px minmax(0, 1fr) 96px 120px; grid-template-areas: "no title amt who" "no sub amt who" "no per amt who"; column-gap: 10px; }   /* STT, số tiền, người chi đều căn giữa theo khối */
-  .ed-grp .ed-who { display: block; grid-area: who; align-self: center; color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-grp .ed-item { grid-template-columns: 30px minmax(0, 1fr) 96px 120px; grid-template-areas: "no title amt who" "no sub amt who" "no per amt who"; column-gap: 10px; }   /* STT, số tiền, người chi đều căn giữa theo khối */
+  .ed-grp .ed-who { display: block; grid-area: who; align-self: center; color: var(--who); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ed-grp .ed-who-m { display: none; }
-  .ed-grp .cost-edit > b { align-self: center; }
+  .ed-grp .ed-item > b { align-self: center; }
 }
 
 .mode-seg {
@@ -1094,3 +1096,6 @@ table.cost small {
 /* dòng tóm tắt ngoài khung Chú thích */
 .settle-short { margin: 0 0 8px; color: var(--text); font-size: var(--fs-sm); }
 .settle-short small { color: var(--muted); font-size: var(--fs-xs); }
+
+/* icon người chi: tô theo màu chữ bên cạnh */
+.ico-person { width: 1em; height: 1em; vertical-align: -0.125em; fill: currentColor; }
