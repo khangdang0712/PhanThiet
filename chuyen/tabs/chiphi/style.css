@@ -328,7 +328,7 @@ table.cost small {
 .ed-grp:last-of-type { border-radius: 0; }   /* nhóm cuối dính vào thanh Tổng bên dưới */
 .ed-grp > summary { padding: 14px 12px; }
 /* đường kẻ mỏng dưới tên nhóm, chỉ khi nhóm đang mở (lúc đóng, viền khung đã là đường kẻ) */
-.ed-grp[open] > summary { border-bottom: 0; }
+.ed-grp[open] > summary { border-bottom: 1px solid var(--line); }   /* đường kẻ dưới tiêu đề khi nhóm đang mở */
 /* mũi tên "›" sau chữ cái (A, B…) hoặc trước tên ngày, xoay xuống khi mở (kiểu mẫu) */
 .ed-chev { display: inline-block; width: 10px; margin: 0 0 0 8px; color: var(--sea); font-size: 18px; font-weight: 400; line-height: 1; text-align: center; vertical-align: middle; position: relative; top: -1px; transition: transform .15s; }
 .ed-chev::before { content: "›"; }
