@@ -440,7 +440,7 @@ function applyItinerary(d, src, at) {
   TRIP.qrPath = d.qrPath || null;
   TRIP.budget = d.budget ?? null;   // ngân sách chuyến (db/021), null = chưa đặt
   TRIP.tabVisibility = d.tabVisibility || {};   // tab nào hiện cho người xem (cột tab_visibility, db/009)   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
-  TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
+  TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.costGroups = d.costGroups || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
   dataSource = { src, at, errors: d.errors || [] };
@@ -1447,11 +1447,53 @@ let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ t
 const foldKeys = rows => costGroupOrder(rows).map(g => "edg:" + g);
 const allOpen = rows => foldKeys(rows).every(k => foldOpen.get(k) === true);
 // thứ tự nhóm: theo costSuggest của chuyến (data.js), nhóm khác xếp sau theo lần xuất hiện, "Khác" cuối cùng
-function costGroupOrder(rows) {
+function costGroupOrder(rows, withEmpty = false) {
   const known = Object.keys(TRIP.costSuggest || {}).filter(g => g !== "Khác");
-  const extra = [...new Set(rows.map(r => r.group_name || "Khác"))].filter(g => !known.includes(g) && g !== "Khác");
-  return [...known, ...extra, "Khác"].filter(g => rows.some(r => (r.group_name || "Khác") === g));
+  const extra = [...new Set([...rows.map(r => r.group_name || "Khác"), ...(TRIP.costGroups || [])])].filter(g => !known.includes(g) && g !== "Khác");
+  // nhóm tự tạo (db/023) hiện ở Sửa khoản dù chưa có khoản; nơi khác chỉ hiện nhóm có khoản
+  return [...known, ...extra, "Khác"].filter(g => rows.some(r => (r.group_name || "Khác") === g) || (withEmpty && (TRIP.costGroups || []).includes(g)));
 }
+/* ---------- Thêm nhóm chi phí ngay trong danh sách Sửa khoản (db/023: cost_settings.cost_groups) ---------- */
+let grpAdding = false;   // đang mở ô nhập tên nhóm mới
+const GRP_MAX = 40;      // độ dài tối đa tên nhóm
+// tên nhóm: chuẩn hoá NFC, bỏ ký tự điều khiển / vô hình, gộp khoảng trắng, bỏ khoảng trắng đầu cuối
+const cleanGroupName = v => String(v || "").normalize("NFC").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
+function groupNameProblem(v) {
+  const name = cleanGroupName(v);
+  if (!name) return "Còn thiếu: Tên nhóm";
+  if ([...name].length > GRP_MAX) return `Tên nhóm tối đa ${GRP_MAX} ký tự`;
+  if (!/[\p{L}\p{N}]/u.test(name)) return "Tên nhóm cần có ít nhất một chữ hoặc số";
+  if (fold(name) === "khac") return "Đã có nhóm “Khác”";
+  const same = sameGroup(name);
+  if (same) return `Đã có nhóm “${same}”`;
+  return "";
+}
+function refreshGroupForm(f) {
+  const msg = groupNameProblem(f.elements.grp.value);
+  f.querySelector(".ed-grp-save").disabled = !!msg;
+  // chưa gõ gì thì chưa báo đỏ
+  f.querySelector(".ed-grp-msg").textContent = f.elements.grp.value.trim() ? msg : "";
+}
+async function saveCostGroup(f) {
+  const name = cleanGroupName(f.elements.grp.value), problem = groupNameProblem(name);
+  if (problem) { refreshGroupForm(f); return; }
+  const btn = f.querySelector(".ed-grp-save"), msg = f.querySelector(".ed-grp-msg");
+  btn.disabled = true; btn.textContent = "Đang lưu…";
+  const groups = [...(TRIP.costGroups || []), name];
+  try {
+    // một chuyến một dòng cost_settings: có rồi thì sửa cột cost_groups, chưa có thì tạo
+    await sbFetch(`/rest/v1/cost_settings?on_conflict=trip_id`, { method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ trip_id: TRIP.tripId, cost_groups: groups }) });
+    TRIP.costGroups = groups; grpAdding = false;
+    foldOpen.set("edg:" + name, true);   // mở sẵn nhóm vừa tạo
+    renderCosts();
+  } catch (e) {
+    btn.textContent = "Thêm"; btn.disabled = false;
+    msg.textContent = /cost_groups/.test(String(e && e.message)) ? "Cần chạy db/023_cost_groups.sql trên Supabase trước." : `Không lưu được nhóm (${(e && e.message) || "lỗi mạng"}).`;
+  }
+}
+document.addEventListener("input", e => { if (e.target.closest?.(".ed-grp-form")) refreshGroupForm(e.target.closest(".ed-grp-form")); });
+document.addEventListener("submit", e => { const f = e.target.closest?.(".ed-grp-form"); if (!f) return; e.preventDefault(); saveCostGroup(f); });
 // danh sách khoản chia theo nhóm (A, B, C…), mỗi khoản đánh số 1, 2, 3…, kèm tổng
 // edit = true: "Sửa khoản" (bấm để sửa, có nút nhân bản / xoá); edit = false: "Chi tiết từng khoản" (chỉ xem)
 function costGroupsHtml(rows, edit) {
@@ -1480,10 +1522,17 @@ function costGroupsHtml(rows, edit) {
     const key = (edit ? "edg:" : "dtg:") + g;   // nhớ đóng / mở riêng cho Sửa khoản và Chi tiết
     return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
-      <ul class="ed-list">${list.map(itemHtml).join("")}</ul></details>`;
+      ${list.length ? `<ul class="ed-list">${list.map(itemHtml).join("")}</ul>`
+        : `<p class="ed-grp-empty">Chưa có khoản. <button type="button" class="ed-grp-cost" data-g="${esc(g)}">＋ Thêm khoản vào nhóm này</button></p>`}</details>`;
   };
   const grandTotal = rows.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
-  return `${costGroupOrder(rows).map(groupHtml).join("")}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`;
+  // Sửa khoản: hàng "＋ Thêm nhóm" ngay dưới nhóm cuối; bấm vào thì thành ô nhập tên nhóm ngay tại chỗ
+  const addGrp = !edit ? "" : grpAdding
+    ? `<form class="ed-grp-form" novalidate><input name="grp" maxlength="${GRP_MAX}" placeholder="Tên nhóm mới" autocomplete="off" aria-label="Tên nhóm mới">
+        <button type="submit" class="ed-grp-save" disabled>Thêm</button><button type="button" class="ed-grp-cancel">Huỷ</button>
+        <small class="ed-grp-msg"></small></form>`
+    : `<button type="button" class="ed-grp-add">＋ Thêm nhóm</button>`;
+  return `${costGroupOrder(rows, edit).map(groupHtml).join("")}${addGrp}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`;
 }
 function editorList() {
   if (!canEdit()) return "";
@@ -1518,7 +1567,7 @@ function pickField(name, label, options, value) {
 const groupKey = g => fold(String(g || "").trim().replace(/\s+/g, " "));
 function costGroups() {
   const out = [], seen = new Set();
-  for (const g of [...Object.keys(TRIP.costSuggest || {}), ...(TRIP.costRows || []).map(r => r.group_name)]) {
+  for (const g of [...Object.keys(TRIP.costSuggest || {}), ...(TRIP.costGroups || []), ...(TRIP.costRows || []).map(r => r.group_name)]) {
     const k = groupKey(g); if (!k || seen.has(k)) continue;
     seen.add(k); out.push(String(g).trim());
   }
@@ -2697,7 +2746,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=87` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=93` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2845,6 +2894,15 @@ const CLICKS = [
   [".cost-dup", el => dupCostRow((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-rm", el => { const row = (TRIP.costRows || []).find(r => r.id === el.dataset.id); if (row) { editing = row; askDelete(); } }],
   [".cost-add", () => openCostDialog()],
+  // "＋ Thêm nhóm": thành ô nhập tên nhóm ngay trong danh sách (không mở popup)
+  [".ed-grp-add", () => { grpAdding = true; renderCosts(); document.querySelector(".ed-grp-form input")?.focus(); }],
+  [".ed-grp-cancel", () => { grpAdding = false; renderCosts(); }],
+  // nhóm chưa có khoản: mở hộp Thêm khoản với ô Nhóm điền sẵn
+  [".ed-grp-cost", el => {
+    openCostDialog();
+    const inp = document.querySelector('#cost-dlg input[name="group"]');
+    inp.value = el.dataset.g; syncLabelOptions();
+  }],
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
   [".exempt-more", el => openExempt(el.dataset.m)],

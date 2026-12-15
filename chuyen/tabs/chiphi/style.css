@@ -312,7 +312,7 @@ table.cost small {
 .ed-fold-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 /* theo nhóm: chữ A, B, C trước tên nhóm; số thứ tự trước mỗi khoản; dòng Tổng cuối danh sách */
 .ed-letter { display: inline-block; min-width: 1.4em; color: var(--sea); }
-.ed-grp .ed-day-name { flex: 1 1 auto; min-width: 0; text-align: left; }
+.ed-grp .ed-day-name { flex: 1 1 auto; min-width: 0; text-align: left; text-transform: uppercase; }   /* tên nhóm viết hoa: A PHÒNG */
 .ed-no { flex: 0 0 auto; min-width: 1.2em; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 .ed-per { color: var(--sea); font-size: var(--fs-xs); }
 .ed-who { display: none; }
@@ -345,6 +345,23 @@ table.cost small {
 .ed-grp .ed-list li > .ed-act { border-left: 0; background: none; }
 .ed-grp .ed-list li:hover { background: color-mix(in srgb, var(--sea-soft) 60%, var(--surface)); }   /* rê chuột: cả dòng khoản đổi màu */
 .ed-grp + .ed-total, .ed-grp .ed-total { margin: 0 0 12px; border-radius: 0 0 var(--r-md) var(--r-md); }   /* Tổng dính dưới khối nhóm, cách mục Quyết toán một khoảng */
+/* hàng "＋ Thêm nhóm" dưới nhóm cuối, dính khối nhóm như một nhóm nữa */
+.ed-grp-add { display: block; width: 100%; margin: -1px 0 0; padding: 14px 12px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-align: left; cursor: pointer; }
+.ed-grp-add:hover { background: var(--surface-2); }
+.ed-grp-add + .ed-total, .ed-grp-form + .ed-total { margin: 0 0 12px; border-radius: 0 0 var(--r-md) var(--r-md); }
+/* ô nhập tên nhóm mới ngay trong danh sách: ô chữ + Thêm + Huỷ, dòng lỗi đỏ bên dưới */
+.ed-grp-form { display: flex; flex-wrap: wrap; gap: 6px; margin: -1px 0 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface); }
+.ed-grp-form > .clr-wrap { flex: 1 1 0; min-width: 0; }   /* ô nhập được bọc kèm nút ✕ xoá nhanh */
+.ed-grp-form input { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ed-grp-form button { flex: 0 0 auto; padding: 8px 12px; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.ed-grp-save { border: 1px solid var(--act); background: var(--act); color: var(--on-accent); }
+.ed-grp-save:disabled { opacity: .5; cursor: default; }
+.ed-grp-cancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.ed-grp-msg { flex: 1 1 100%; color: var(--bad); font-size: var(--fs-xs); }
+.ed-grp-msg:empty { display: none; }
+/* nhóm chưa có khoản */
+.ed-grp-empty { margin: 0; padding: 10px 12px; color: var(--muted); font-size: var(--fs-xs); background: var(--sea-soft); }
+.ed-grp-cost { border: 0; background: none; padding: 0; color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 .ed-grp .ed-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
   column-gap: 6px; row-gap: 0; align-items: baseline; padding: 5px 8px; font-size: var(--fs-sm); }
 .ed-grp .ed-item .ed-main { display: contents; }
@@ -581,6 +598,11 @@ table.cost small {
   background: var(--surface);
   font-weight: var(--fw-bold);
   font-size: var(--fs-base);
+}
+
+/* tiêu đề mục lớn viết hoa: QUYẾT TOÁN, CHI TIẾT TỪNG KHOẢN (khung Chú thích giữ nguyên) */
+.cost-fold:not(.how-fold)>summary {
+  text-transform: uppercase;
 }
 
 .cost-fold>summary::-webkit-details-marker {
