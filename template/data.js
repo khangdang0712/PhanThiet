@@ -26,7 +26,19 @@ const TRIP = {
   albumUrl: "",                      // link album ảnh đầy đủ (Google Photos...) nếu có
   qr: null,                          // mã QR chuyển khoản tĩnh: { src: "qr.jpg", name: "Tên chủ tài khoản" } (ảnh đặt trong thư mục chuyến). null = không hiện
   sheet: "",                         // ID Google Sheet chứa lịch trình (để "" = dùng ITINERARY bên dưới). Xem README mục Google Sheets
-  base: { name: "Tên chỗ ở", map: "Tên + địa chỉ để Google Maps tìm", ll: [10.0, 106.0] }   // chỗ ở — mốc 🏨 trên bản đồ
+  base: { name: "Tên chỗ ở", map: "Tên + địa chỉ để Google Maps tìm", ll: [10.0, 106.0] },  // chỗ ở — mốc 🏨 trên bản đồ
+  // nhóm chi phí → gợi ý tên khoản. Thứ tự nhóm = thứ tự A, B, C… trong danh sách "Sửa khoản" theo nhóm.
+  // Nhóm editor tự tạo trên web (gõ tên mới ở ô Nhóm) không cần khai báo ở đây: ô Nhóm tự gợi ý các nhóm chuyến đã dùng.
+  costSuggest: {
+    "Phòng": ["Tiền phòng", "Phí dọn phòng"],
+    "Thuê xe": ["Thuê xe", "Tiền thuê xe"],
+    "Xăng và ETC": ["Xăng đi và về", "Xăng đi", "Xăng về", "ETC (phí cao tốc)"],
+    "Ăn uống": ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn vặt", "Cà phê"],
+    "Tham quan": ["Vé tham quan"],
+    "Đồ dùng lặt vặt": ["Khăn giấy", "Giấy ướt", "Ly giấy"],
+    "Di chuyển": ["Taxi / Grab", "Vé xe", "Gửi xe"],
+    "Khác": ["Khác"],
+  }
 };
 
 // Chỗ ở. amenities chọn trong: beachfront, not-beachfront, private-beach, sea-view, mountain-view,

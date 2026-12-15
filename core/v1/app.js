@@ -307,7 +307,7 @@ let planUiReady = null;
 async function openPlanUi() {
   try {
     planUiReady ||= Promise.all([loadPlanner(), loadScript(new URL("provinces.js?v=1", CORE_URL)), loadScript(new URL("datepick.js?v=1", CORE_URL))])
-      .then(() => loadScript(new URL("plan-ui.js?v=7", CORE_URL)));
+      .then(() => loadScript(new URL("plan-ui.js?v=8", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -1289,13 +1289,16 @@ function updateTabs(fix = false) {
   if (fix && cur && !shown[cur]) { const first = Object.keys(shown).find(k => shown[k]); if (first) showTab(first); }
   renderVisBar();
 }
+let visOpen = false;   // thanh "Tab hiển thị" gập sẵn mỗi lần mở trang (người dùng yêu cầu); bấm tiêu đề để mở / gập
 function renderVisBar() {
   const bar = $("vis-bar"); if (!bar) return;
   bar.hidden = !canEdit();
   if (!canEdit()) return;
-  bar.innerHTML = `<span class="vis-title">Tab hiển thị:</span>` + Object.keys(TAB_DEFAULT).map(k =>
+  const keys = Object.keys(TAB_DEFAULT), on = keys.filter(k => storedTab(k)).length;
+  bar.innerHTML = `<button type="button" class="vis-title vis-toggle" aria-expanded="${visOpen}">${visOpen ? "▾" : "▸"} Tab hiển thị <small>(${on}/${keys.length} tab khách thấy)</small></button>` +
+    `<div class="vis-chips"${visOpen ? "" : " hidden"}>` + keys.map(k =>
     `<button type="button" class="vis-chip${storedTab(k) ? " on" : ""}" data-k="${k}" aria-pressed="${!!storedTab(k)}">${TAB_LABEL[k]}</button>`).join("") +
-    `<small class="vis-msg" id="vis-msg"></small>`;
+    `<small class="vis-msg" id="vis-msg"></small></div>`;
 }
 async function setTabVisible(k, on) {
   // tab mặc định của giai đoạn hiện tại (trước: Lịch trình; trong: Hôm nay; sau: Chi phí) không được ẩn
@@ -1343,6 +1346,14 @@ function openAcct(msg = "") {
   addCloseX(dlg); dlg.showModal();
 }
 let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ trên máy này, trong lúc mở trang)
+// kiểu xem danh sách sửa khoản: "group" = theo nhóm (A, B, C… như bảng chi phí, mặc định), "day" = theo ngày; nhớ trên máy này
+let edView = store(() => localStorage.getItem("cost-ed-view"), null) === "day" ? "day" : "group";
+// thứ tự nhóm: theo costSuggest của chuyến (data.js), nhóm khác xếp sau theo lần xuất hiện, "Khác" cuối cùng
+function costGroupOrder(rows) {
+  const known = Object.keys(TRIP.costSuggest || {}).filter(g => g !== "Khác");
+  const extra = [...new Set(rows.map(r => r.group_name || "Khác"))].filter(g => !known.includes(g) && g !== "Khác");
+  return [...known, ...extra, "Khác"].filter(g => rows.some(r => (r.group_name || "Khác") === g));
+}
 function editorList() {
   if (!canEdit()) return "";
   const kind = costMode === "act" ? "actual" : "estimate";
@@ -1352,6 +1363,28 @@ function editorList() {
   // nhóm theo ngày: Chung (0 / trống) trước, rồi Ngày 1, 2...; trong ngày sắp theo giờ, khoản không có giờ xuống cuối
   const timeKey = r => r.time_label ? r.time_label.padStart(5, "0") : "99:99";
   const days = [...new Set(rows.map(r => r.day_number || 0))].sort((a, b) => (a || 99) - (b || 99) || a - b);
+  const dayLabel = r => r.day_number ? `Ngày ${r.day_number}${r.time_label ? " · " + r.time_label : ""}` : "Chung";
+  const actBtns = r => `<button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button>` +
+    `<button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button>`;
+  // theo nhóm: A PHÒNG … tổng nhóm; mỗi khoản đánh số 1, 2, 3…; màn rộng xếp cột như bảng (số, nội dung, chi phí, người chi)
+  const groupHtml = (g, gi) => {
+    const list = rows.filter(r => (r.group_name || "Khác") === g)
+      .sort((a, b) => (a.day_number || 0) - (b.day_number || 0) || timeKey(a).localeCompare(timeKey(b)));
+    const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
+    const key = "edg:" + g;
+    return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, true)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}</span>
+        <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
+      <ul class="ed-list">${list.map((r, i) => {
+        const who = r.is_fund_payment ? "" : nameOfId(r.payer_member_id);
+        const whoHtml = who ? `👤 ${esc(who)}` : `<em class="ed-bad">chưa có người chi</em>`;
+        const per = r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
+        return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}"><span class="ed-no">${i + 1}</span>
+          <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
+          <span class="ed-sub">${esc(dayLabel(r))}<span class="ed-who-m"> · ${whoHtml}</span></span>${per}</span>
+          <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span></button>${actBtns(r)}</li>`;
+      }).join("")}</ul></details>`;
+  };
+  const grandTotal = rows.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
   const dayHtml = d => {
     const list = rows.filter(r => (r.day_number || 0) === d).sort((a, b) => timeKey(a).localeCompare(timeKey(b)));
     const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
@@ -1364,15 +1397,20 @@ function editorList() {
         return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}">
           <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
           <span class="ed-sub">${meta ? esc(meta) + " · " : ""}${who ? `👤 ${esc(who)}` : `<em class="ed-bad">chưa có người chi</em>`}</span></span>
-          <b>${fmtVnd(r.amount_vnd)}</b></button><button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button><button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button></li>`;
+          <b>${fmtVnd(r.amount_vnd)}</b></button>${actBtns(r)}</li>`;
       }).join("")}</ul></details>`;
   };
   return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
     <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
       <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
     <div class="ed-body"${editCollapsed ? " hidden" : ""}>
+      <div class="ed-view" role="group" aria-label="Kiểu xem danh sách">
+        <button type="button" class="ed-view-btn" data-v="group" aria-pressed="${edView === "group"}">Theo nhóm</button>
+        <button type="button" class="ed-view-btn" data-v="day" aria-pressed="${edView === "day"}">Theo ngày</button></div>
       <p class="ed-count">${rows.length} khoản${unpaid ? ` · <em class="ed-bad">${unpaid} khoản chưa có người chi</em>` : ""}</p>
-      ${days.map(dayHtml).join("") || `<p class="ed-empty">Chưa có khoản nào.</p>`}
+      ${!rows.length ? `<p class="ed-empty">Chưa có khoản nào.</p>`
+        : edView === "group" ? `${costGroupOrder(rows).map(groupHtml).join("")}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`
+        : days.map(dayHtml).join("")}
     </div>`;
 }
 function costDialog() {
@@ -1386,11 +1424,29 @@ function pickField(name, label, options, value) {
   return `<div class="pick"><label><span class="lbl">${label}</span><input name="${name}" class="pick-input" value="${esc(value || "")}" placeholder="Tìm hoặc gõ mới…" autocomplete="off"></label>
     <ul class="pick-list" hidden data-options="${esc(JSON.stringify(options))}"></ul></div>`;
 }
-// danh sách gợi ý "Tên khoản" theo nhóm đang chọn
+// nhóm chi phí cho ô Nhóm: nhóm khai báo trong costSuggest (data.js / trang chuyen/) rồi các nhóm chuyến đã dùng (nhóm tự tạo trên web);
+// trùng nhau khi chỉ khác hoa thường / dấu / khoảng trắng thì giữ một (cách viết khai báo trước)
+const groupKey = g => fold(String(g || "").trim().replace(/\s+/g, " "));
+function costGroups() {
+  const out = [], seen = new Set();
+  for (const g of [...Object.keys(TRIP.costSuggest || {}), ...(TRIP.costRows || []).map(r => r.group_name)]) {
+    const k = groupKey(g); if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(String(g).trim());
+  }
+  return out;
+}
+// nhóm đã có khớp với chữ đang gõ (bỏ qua hoa thường, dấu, khoảng trắng) — để không tạo nhóm trùng
+const sameGroup = v => costGroups().find(g => groupKey(g) === groupKey(v));
+// danh sách gợi ý "Tên khoản" theo nhóm đang chọn: gợi ý khai báo + tên khoản chuyến đã dùng trong nhóm đó
 function syncLabelOptions() {
   const g = document.querySelector('#cost-dlg input[name="group"]'), l = document.querySelector('#cost-dlg .pick-input[name="label"]');
   if (!g || !l) return;
-  l.closest(".pick").querySelector(".pick-list").dataset.options = JSON.stringify((TRIP.costSuggest || {})[g.value.trim()] || []);
+  const grp = sameGroup(g.value) || g.value.trim();
+  const used = (TRIP.costRows || []).filter(r => groupKey(r.group_name) === groupKey(grp)).map(r => r.label);
+  l.closest(".pick").querySelector(".pick-list").dataset.options = JSON.stringify([...new Set([...((TRIP.costSuggest || {})[grp] || []), ...used])]);
+  // gõ tên gần giống nhóm đã có (khác hoa thường / dấu) → nhắc dùng nhóm cũ
+  const hint = $("grp-hint"), same = sameGroup(g.value);
+  if (hint) hint.innerHTML = same && same !== g.value.trim() ? `Đã có nhóm “${esc(same)}” — <button type="button" class="grp-use" data-v="${esc(same)}">dùng nhóm này</button>` : "";
 }
 // nút ✕ ở góc trên bên phải của mọi popup (bấm để đóng)
 function addCloseX(dlg) {
@@ -1567,7 +1623,8 @@ function openCostDialog(row, copy) {
   costDialog().innerHTML = `<form method="dialog" class="cost-form" data-kind="${kind}"${copy?.time_label ? ` data-time="${esc(copy.time_label)}" data-day0="${copy.day_number || 0}"` : ""}>
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
     ${copy ? `<p class="cost-copy-hint">Đã điền sẵn theo khoản cũ, sửa trường cần đổi rồi bấm Lưu. Ảnh hoá đơn không được sao chép.</p>` : ""}
-    ${pickField("group", "Nhóm <span class=\"req\">*</span>", Object.keys(TRIP.costSuggest || {}), r.group_name)}
+    ${pickField("group", "Nhóm <span class=\"req\">*</span>", costGroups(), r.group_name)}
+    <small class="grp-hint" id="grp-hint"></small>
     <div class="cost-duo">
     <label><span class="lbl">Ngày <span class="req">*</span></span><span class="sel"><select name="day" required>
       <option value="" disabled ${src ? "" : "selected"}>— chọn —</option>
@@ -1659,13 +1716,15 @@ async function saveCost() {
   const kind = editing ? editing.kind : f.dataset.kind || (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
   const day = Number(f.elements.day.value) || null;          // 0 = Chung
-  const body = { trip_id: TRIP.tripId, kind, group_name: val("group") || "Khác", label: val("label"), amount_vnd: amount,
+  const body = { trip_id: TRIP.tripId, kind, group_name: sameGroup(val("group")) || val("group").replace(/\s+/g, " ") || "Khác", label: val("label"), amount_vnd: amount,
     payer_member_id: payer || null, is_fund_payment: false,
     is_optional: kind === "estimate" && !!f.elements.optional?.checked,
     day_number: day,
     // giữ giờ của khoản gắn khung giờ nếu vẫn cùng ngày; đổi ngày hoặc thành "Chung" thì bỏ giờ
     time_label: editing && day === (editing.day_number || null) ? undefined
       : !editing && f.dataset.time && (day || 0) === Number(f.dataset.day0) ? f.dataset.time : null };   // bản sao cùng ngày giữ khung giờ
+  // khoản theo đơn giá mỗi người (db/018): đổi số tiền bằng tay thì thành khoản cố định (bỏ đơn giá); lưu lại không đổi số thì giữ nguyên
+  if (editing?.per_person_vnd != null && amount !== Number(editing.amount_vnd)) body.per_person_vnd = null;
   const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
   try {
     let id = editing?.id;
@@ -2536,7 +2595,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=15` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=19` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2562,6 +2621,7 @@ const tabFromHash = h => (TABS[h] ? h : placeIds.has(h) ? "phong" : null);
 
 /* ---------- Sự kiện: một bộ xử lý click cho cả trang, khớp selector đầu tiên theo thứ tự ---------- */
 const CLICKS = [
+  [".vis-toggle", () => { visOpen = !visOpen; renderVisBar(); }],
   [".money-chip", el => { const inp = el.parentElement.parentElement.querySelector(".money-input"); if (inp) setMoney(inp, +el.dataset.v); }],
   [".money-clear", el => { const inp = el.closest(".money-box").querySelector(".money-input"); setMoney(inp, 0); inp.focus(); }],
   [".tab", el => { showTab(el.id.replace("tabbtn-", ""), true); window.scrollTo({ top: 0 }); }],
@@ -2628,6 +2688,8 @@ const CLICKS = [
   [".rot-close", () => $("rot-view").hidden = true],
   [".rot-flip", () => $("rot-view").classList.toggle("cw")],   // đổi chiều xoay: ngược kim đồng hồ / thuận
   [".ed-toggle", () => { editCollapsed = !editCollapsed; renderCosts(); }],
+  [".grp-use", el => { const g = document.querySelector('#cost-dlg input[name="group"]'); g.value = el.dataset.v; g.dispatchEvent(new Event("input", { bubbles: true })); }],
+  [".ed-view-btn", el => { edView = el.dataset.v; store(() => localStorage.setItem("cost-ed-view", edView)); renderCosts(); }],
   [".mem-add", async () => {
     const name = $("mem-name").value.trim(), dep = moneyValue($("mem-dep").value) || 0, msg = $("mem-msg");
     if (!name) { msg.textContent = "Nhập tên thành viên."; return; }

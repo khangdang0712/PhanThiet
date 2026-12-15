@@ -61,6 +61,12 @@ header { position: relative; }
 .vis-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 22px 0 0px; }
 .vis-bar[hidden] { display: none; }
 .vis-title { width: 100%; margin-bottom: 2px; color: color-mix(in srgb, var(--on-hero) 80%, transparent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; }
+/* tiêu đề "Tab hiển thị" là nút mở / gập (mặc định gập); các nút tab nằm trong .vis-chips */
+.vis-toggle { padding: 8px 0; margin: -8px 0 -6px; border: 0; background: none; text-align: left; font-family: inherit; cursor: pointer; }   /* vùng bấm cao hơn cho điện thoại, không đổi khoảng cách */
+.vis-toggle small { font-weight: 400; font-size: inherit; }
+.vis-toggle:focus-visible { outline: 2px solid var(--on-hero); outline-offset: 2px; }
+.vis-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.vis-chips[hidden] { display: none; }
 .vis-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 40%, transparent); border-radius: var(--r-pill); background: transparent; color: color-mix(in srgb, var(--on-hero) 85%, transparent); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .vis-chip.on { background: var(--on-hero); border-color: var(--on-hero); color: var(--hero-b); font-weight: 700; }
 .vis-chip.on::before { content: "✓"; font-size: var(--fs-xs); }

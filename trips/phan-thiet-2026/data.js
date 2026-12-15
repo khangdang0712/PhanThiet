@@ -26,13 +26,15 @@ const TRIP = {
   supabase: { url: "https://rjwtmbokpucqsjwzolnn.supabase.co", anonKey: "sb_publishable_1QYLaHTnobNc7U0dDyzouA_h7lxOKL3", slug: "phan-thiet-2026" },
   editors: [{ email: "baokhangdang712@gmail.com", name: "Khang" }, { email: "quynhphuongd123@gmail.com", name: "Quỳnh" }],
   // gợi ý tên khoản theo nhóm (hộp Thêm khoản); chỉ là gợi ý, vẫn gõ tên khác được
+  // thứ tự nhóm = thứ tự A, B, C… trong danh sách "Sửa khoản" theo nhóm (gộp theo bảng chi phí mẫu 15/12, db/019)
   costSuggest: {
-    "Ăn uống": ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn vặt", "Cà phê", "Đồ ăn mang về", "Hải sản"],
-    "Di chuyển": ["Taxi / Grab", "Vé xe", "Phí cao tốc (ETC)", "Gửi xe"],
-    "Xăng": ["Xăng đi và về", "Xăng đi", "Xăng về"],
     "Phòng": ["Tiền phòng", "Phí dọn phòng"],
-    "Phòng và phí ETC": ["Tiền phòng", "Phí ETC"],
+    "Thuê xe": ["Thuê xe", "Tiền thuê xe"],
+    "Xăng và ETC": ["Xăng đi và về", "Xăng đi", "Xăng về", "ETC (phí cao tốc)"],
+    "Ăn uống": ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn vặt", "Cà phê", "Đồ ăn mang về", "Hải sản"],
     "Tham quan": ["Vé tham quan", "Thuê jeep", "Thuê xe máy"],
+    "Đồ dùng lặt vặt": ["Bộ bài", "Ly giấy", "Khăn giấy", "Giấy ướt", "Chén nhựa + đũa", "Bia", "Rượu"],
+    "Di chuyển": ["Taxi / Grab", "Vé xe", "Gửi xe"],
     "Tuỳ chọn": ["Dịch vụ tuỳ chọn"],
     "Khác": ["Khác"],
   },

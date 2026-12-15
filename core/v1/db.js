@@ -76,15 +76,17 @@
     const receiptsOf = c => (c.cost_receipts || []).slice().sort(bySort("position"))
       .map(r => ({ id: r.id, path: r.path, url: `${rows.url}/storage/v1/object/public/receipts/${r.path}` }));
     const items = [], actual = [];
+    // khoản theo đơn giá mỗi người (db/018): tổng = đơn giá × số thành viên hiện tại, nên thêm / bớt người thì tự đổi
+    const amountOf = c => c.per_person_vnd != null ? Number(c.per_person_vnd) * members.length : c.amount_vnd;
     for (const c of costs.slice().sort(byCostOrder)) {
-      const base = { group: c.group_name, label: c.label, amount: c.amount_vnd };
+      const base = { group: c.group_name, label: c.label, amount: amountOf(c) };
       put(base, "payer", fundOrName(c)); const ex = excluded(c); if (ex.length) base.exclude = ex;
       const rc = receiptsOf(c).map(r => r.url); if (rc.length) base.receipts = rc;
       if (c.kind === "actual") { actual.push(base); continue; }
       const dayIdx = itinerary.findIndex(d => Number(d.day.replace("Ngày ", "")) === c.day_number);
       const slot = dayIdx >= 0 && c.time_label ? itinerary[dayIdx].slots.find(s => hhmm(s.time) === hhmm(c.time_label)) : null;
       if (slot) {
-        slot.amount = (slot.amount || 0) + c.amount_vnd;
+        slot.amount = (slot.amount || 0) + amountOf(c);
         put(slot, "optional", c.is_optional); put(slot, "payer", base.payer); if (ex.length) slot.exclude = ex;
         put(slot, "costGroup", c.group_name);
         if (rc.length) slot.receipts = (slot.receipts || []).concat(rc);
@@ -109,7 +111,7 @@
       tripId: trip.id, qrPath: trip.qr_path || null, tabVisibility: trip.tab_visibility || {}, stays: trip.stays === undefined ? undefined : trip.stays || null,   // stays: chỗ ở cho tab Phòng (db/015)
       memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
       costRows: costs.map(c => ({ id: c.id, kind: c.kind, day_number: c.day_number, time_label: c.time_label,
-        group_name: c.group_name, label: c.label, amount_vnd: c.amount_vnd, payer_member_id: c.payer_member_id,
+        group_name: c.group_name, label: c.label, amount_vnd: amountOf(c), per_person_vnd: c.per_person_vnd ?? null, payer_member_id: c.payer_member_id,
         is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean),
         receipts: receiptsOf(c) })),
     };

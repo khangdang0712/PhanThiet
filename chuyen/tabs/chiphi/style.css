@@ -298,6 +298,35 @@ table.cost small {
 .ed-list li > .ed-act:hover { background: var(--surface); }
 .ed-empty { color: var(--muted); font-size: var(--fs-sm); }
 
+/* danh sách sửa khoản: nút chuyển Theo nhóm | Theo ngày */
+.ed-view { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 8px; border-radius: var(--r-pill); background: var(--surface-2); }
+.ed-view-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 6px 14px; border-radius: var(--r-pill); cursor: pointer; }
+.ed-view-btn[aria-pressed="true"] { background: var(--act); color: var(--on-accent); }
+.ed-view-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+/* theo nhóm: chữ A, B, C trước tên nhóm; số thứ tự trước mỗi khoản; dòng Tổng cuối danh sách */
+.ed-letter { display: inline-block; min-width: 1.4em; color: var(--sea); }
+.ed-grp .ed-day-name { text-transform: uppercase; }
+.ed-no { flex: 0 0 auto; min-width: 1.2em; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.ed-per { color: var(--sea); font-size: var(--fs-xs); }
+.ed-who { display: none; }
+.ed-total { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 0; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--act); color: var(--on-accent); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; }
+/* điện thoại: tên khoản chiếm cả hàng; dòng dưới là ngày · người chi và số tiền bên phải */
+.ed-grp .cost-edit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "no title title" ". sub amt" ". per per";
+  column-gap: 8px; row-gap: 2px; align-items: baseline; }
+.ed-grp .cost-edit .ed-main { display: contents; }
+.ed-grp .ed-no { grid-area: no; }
+.ed-grp .ed-title { grid-area: title; }
+.ed-grp .ed-sub { grid-area: sub; min-width: 0; }
+.ed-grp .cost-edit > b { grid-area: amt; text-align: right; }
+.ed-grp .ed-per { grid-area: per; }
+/* màn rộng: xếp cột như bảng (số, nội dung, chi phí, người chi) */
+@media (min-width: 600px) {
+  .ed-grp .cost-edit { grid-template-columns: 2.4em minmax(0, 1fr) 8.5em 10em; grid-template-areas: "no title amt who" ". sub . ." ". per . ."; column-gap: 12px; }
+  .ed-grp .ed-who { display: block; grid-area: who; color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-grp .ed-who-m { display: none; }
+}
+
 .mode-seg {
   display: inline-flex;
   gap: 4px;

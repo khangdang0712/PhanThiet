@@ -273,8 +273,10 @@
       choiceIns.forEach((r, k) => (choiceSrc[k]?.images || []).forEach((im, j) => images.push(imgRow(im, j, { choice_id: r.id }))));
       if (images.length) await post("images", images);
       // khoản ước tính: khoản gắn khung giờ (ngày + giờ) và khoản cố định; người chi = người chi chính
+      // khoản theo người (ăn, vé, cà phê) lưu đơn giá để thêm / bớt thành viên thì tiền tự đổi (db/018); còn lại là khoản cố định
       const costRow = (c, day, time, k) => ({ trip_id: TRIP.tripId, kind: "estimate", day_number: day, time_label: time, group_name: c.group, label: c.label,
-        amount_vnd: Math.round(c.amount), payer_member_id: TRIP.primaryId || null, is_fund_payment: false, position: k });
+        amount_vnd: Math.round(c.amount), per_person_vnd: c.per ? Math.round(c.per) : null,
+        payer_member_id: TRIP.primaryId || null, is_fund_payment: false, position: k });
       const costs = [];
       let stayCost = -1;   // vị trí khoản tiền phòng trong costs
       plan.days.forEach(d => d.slots.forEach(s => { if (s.cost) { if (s.cost.stay) stayCost = costs.length; costs.push(costRow(s.cost, d.dayNumber, s.time, costs.length)); } }));
