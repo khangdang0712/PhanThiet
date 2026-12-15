@@ -813,7 +813,7 @@ function formulaParts(r, holderM) {
     return { formula: "Hoàn lại = Ứng trước − Tổng/người",
       steps: `${numVn(r.spent)} − ${term(r.after)} = ${res(-r.exact, -r.net)}` };
   }
-  return { formula: "Cần đóng = Tổng/người − Ứng trước",
+  return { formula: "Cần phải đóng = Tổng/người − Ứng trước",
     steps: `${term(r.after)} − ${numVn(r.spent)} = ${res(r.exact, r.net)}` };
 }
 // dòng nhắc về tiền cọc: người đã cọc được trả lại khi quyết toán; người giữ tiền thì giữ tiền cọc của cả nhóm
@@ -866,7 +866,7 @@ async function uploadQr(file) {
 function openFormula(m) {
   const r = formulaRows.find(x => x.m === m); if (!r) return;
   const { formula, steps } = formulaParts(r, formulaHolder);
-  const lab = r.net < -0.5 ? "Hoàn lại" : r.net > 0.5 ? "Cần đóng" : "Đã đủ";
+  const lab = r.net < -0.5 ? "Hoàn lại" : r.net > 0.5 ? "Cần phải đóng" : "Đã đủ";
   let dlg = $("formula-dlg");
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="formula-dlg" class="cost-dlg"></dialog>`); dlg = $("formula-dlg"); }
   dlg.innerHTML = `<div class="cost-cfm">
@@ -923,10 +923,11 @@ function openColFormula(col, m, k) {
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
-function formulaNote(rows, holderM) {
+// ví dụ tính cho một người (dòng công thức đã có trong khung Chú thích phía trên)
+function exampleNote(rows, holderM) {
   const sample = rows.find(r => r.m !== holderM && r.net > 0.5) || rows[0];
-  const { formula, steps } = formulaParts(sample, holderM);
-  return `<p class="settle-formula">${formula}.<br>Ví dụ ${esc(sample.m)}: ${steps}</p>`;
+  const { steps } = formulaParts(sample, holderM);
+  return `<p class="how-ex">Ví dụ ${esc(sample.m)}: ${steps}</p>`;
 }
 function memberTables(items, members) {
   const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
@@ -1033,21 +1034,19 @@ function memberTables(items, members) {
     ${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
       <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.${partial.length ? ` <small class="how-tap">(người được miễn khoản nào thì không cộng khoản đó)</small>` : ""}</p>
       <p><b class="owe">Cần phải đóng</b>: Tổng/người − Ứng trước.</p>
-      <p class="how-tap">Bấm vào số có gạch chân để xem cách tính.</p>
       <ul class="how-list">
-        <li><b class="owe">Cần đóng</b>: còn phải đóng thêm.</li>
+        <li><b class="owe">Cần phải đóng</b>: còn phải đóng thêm.</li>
         <li><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</li>
       </ul>
-      ${totalDep ? `<p><b class="ok">Tiền đã cọc</b>: ${depEach ? `mỗi người ${num(depEach)}đ` : "theo từng người"}, sẽ được trả lại khi quyết toán.</p>` : ""}</div></details>` : ""}
+      ${exampleNote(rows, holderM)}</div></details>` : ""}
     <div class="settle-view" data-view="${settleView}">
     <div class="view-bar"><div class="mode-seg">
       <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
       <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div>
       <button type="button" class="rot-open">↻ Xem ngang</button></div>
-    ${settle ? formulaNote(rows, holderM) : ""}
     <div class="table-wrap desk">${people}</div>
     <div class="settle-cards">${shown.map(r => {
-      const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
+      const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần phải đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
       const spent = spentItems(r.m);
       return `<details class="settle-card ${cls}"><summary><span class="sc-name">${esc(r.m)}${exemptBtn(r.m)}</span>
           <span class="sc-amt"><b>${plainVnd(amt)}</b><small>${lab}</small></span></summary>
@@ -1367,7 +1366,6 @@ function editorList() {
   // nhóm theo ngày: Chung (0 / trống) trước, rồi Ngày 1, 2...; trong ngày sắp theo giờ, khoản không có giờ xuống cuối
   const timeKey = r => r.time_label ? r.time_label.padStart(5, "0") : "99:99";
   const days = [...new Set(rows.map(r => r.day_number || 0))].sort((a, b) => (a || 99) - (b || 99) || a - b);
-  const dayLabel = r => r.day_number ? `Ngày ${r.day_number}${r.time_label ? " · " + r.time_label : ""}` : "Chung";
   const actBtns = r => `<button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button>` +
     `<button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button>`;
   // theo nhóm: A PHÒNG … tổng nhóm; mỗi khoản đánh số 1, 2, 3…; màn rộng xếp cột như bảng (số, nội dung, chi phí, người chi)
@@ -1378,7 +1376,7 @@ function editorList() {
     const per = r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
     return `<li><button type="button" class="cost-edit" data-id="${esc(r.id)}"><span class="ed-no">${i + 1}</span>
           <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
-          <span class="ed-sub">${sub}<span class="ed-who-m"> · ${whoHtml}</span></span>${per}</span>
+          <span class="ed-sub">${sub}<span class="ed-who-m">${sub ? " · " : ""}${whoHtml}</span></span>${per}</span>
           <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span></button>${actBtns(r)}</li>`;
   };
   // theo nhóm: A PHÒNG … tổng nhóm; mỗi khoản đánh số 1, 2, 3…
@@ -1389,7 +1387,7 @@ function editorList() {
     const key = "edg:" + g;
     return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
         <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
-      <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc(dayLabel(r)))).join("")}</ul></details>`;
+      <ul class="ed-list">${list.map((r, i) => itemHtml(r, i, esc(r.time_label || ""))).join("")}</ul></details>`;
   };
   const grandTotal = rows.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
   // theo ngày: cùng kiểu với Theo nhóm (tên ngày viết hoa, số thứ tự, dòng phụ giờ · nhóm)
@@ -1405,11 +1403,13 @@ function editorList() {
     <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
       <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
     <div class="ed-body"${editCollapsed ? " hidden" : ""}>
-      <div class="ed-view" role="group" aria-label="Kiểu xem danh sách">
-        <button type="button" class="ed-view-btn" data-v="group" aria-pressed="${edView === "group"}">Theo nhóm</button>
-        <button type="button" class="ed-view-btn" data-v="day" aria-pressed="${edView === "day"}">Theo ngày</button></div>
-      ${rows.length ? `<div class="ed-fold-all"><button type="button" class="ed-fold-btn" data-view="${edView}" data-open="${allOpen(rows) ? "0" : "1"}">${allOpen(rows) ? (edView === "group" ? "▸ Đóng hết nhóm" : "▸ Đóng hết ngày") : (edView === "group" ? "▾ Mở hết nhóm" : "▾ Mở hết ngày")}</button></div>` : ""}
-      <p class="ed-count">${rows.length} khoản${unpaid ? ` · <em class="ed-bad">${unpaid} khoản chưa có người chi</em>` : ""}</p>
+      <div class="ed-bar">
+        <div class="ed-view" role="group" aria-label="Kiểu xem danh sách">
+          <button type="button" class="ed-view-btn" data-v="group" aria-pressed="${edView === "group"}">Theo nhóm</button>
+          <button type="button" class="ed-view-btn" data-v="day" aria-pressed="${edView === "day"}">Theo ngày</button></div>
+        ${rows.length ? `<button type="button" class="ed-fold-btn" data-view="${edView}" data-open="${allOpen(rows) ? "0" : "1"}">${allOpen(rows) ? (edView === "group" ? "▸ Đóng hết nhóm" : "▸ Đóng hết ngày") : (edView === "group" ? "▾ Mở hết nhóm" : "▾ Mở hết ngày")}</button>` : ""}
+      </div>
+      ${unpaid ? `<p class="ed-count"><em class="ed-bad">${unpaid} khoản chưa có người chi</em></p>` : ""}
       ${!rows.length ? `<p class="ed-empty">Chưa có khoản nào.</p>`
         : edView === "group" ? `${costGroupOrder(rows).map(groupHtml).join("")}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`
         : days.map(dayHtml).join("")}
@@ -2597,7 +2597,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=44` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=55` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

@@ -303,9 +303,10 @@ table.cost small {
 .ed-view-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 6px 14px; border-radius: var(--r-pill); cursor: pointer; }
 .ed-view-btn[aria-pressed="true"] { background: var(--act); color: var(--on-accent); }
 .ed-view-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
-/* nút Mở hết / Đóng hết nhóm: góc phải, chữ nhỏ */
-.ed-fold-all { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
-.ed-fold-btn { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; padding: 4px 2px; cursor: pointer; }
+/* hàng: thanh Theo nhóm | Theo ngày bên trái, nút Mở / Đóng hết bên phải, cùng một dòng */
+.ed-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+.ed-bar .ed-view { margin: 0; }
+.ed-fold-btn { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; padding: 4px 2px; cursor: pointer; white-space: nowrap; }
 .ed-fold-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 /* theo nhóm: chữ A, B, C trước tên nhóm; số thứ tự trước mỗi khoản; dòng Tổng cuối danh sách */
 .ed-letter { display: inline-block; min-width: 1.4em; color: var(--sea); }
@@ -321,10 +322,13 @@ table.cost small {
 .ed-grp .ed-list { gap: 3px; padding: 0 6px 6px; }
 .ed-grp .ed-list li > .ed-act { width: 28px; font-size: 13px; }
 /* ít khung viền: nhóm chỉ có đường kẻ dưới, khoản ngăn cách bằng đường kẻ mỏng, không khung riêng cho từng khoản */
-.ed-grp { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }   /* thử: nhóm có khung bao quanh */
-.ed-grp > summary { padding: 8px 6px; }
+.ed-grp { margin: -1px 0 0; border: 1px solid var(--line); border-radius: 0; background: var(--surface); }   /* các nhóm dính nhau: viền chung 1 đường */
+/* bo góc chỉ ở khung ngoài cùng của cả khối nhóm (nhóm đầu và nhóm cuối) */
+.ed-grp:first-of-type { border-radius: var(--r-md) var(--r-md) 0 0; margin-top: 0; }
+.ed-grp:last-of-type { border-radius: 0; }   /* nhóm cuối dính vào thanh Tổng bên dưới */
+.ed-grp > summary { padding: 14px 12px; }
 /* đường kẻ mỏng dưới tên nhóm, chỉ khi nhóm đang mở (lúc đóng, viền khung đã là đường kẻ) */
-.ed-grp[open] > summary { border-bottom: 1px solid var(--line); }
+.ed-grp[open] > summary { border-bottom: 0; }
 /* mũi tên "›" sau chữ cái (A, B…) hoặc trước tên ngày, xoay xuống khi mở (kiểu mẫu) */
 .ed-chev { display: inline-block; width: 10px; margin: 0 0 0 8px; color: var(--sea); font-size: 18px; font-weight: 400; line-height: 1; text-align: center; vertical-align: middle; position: relative; top: -1px; transition: transform .15s; }
 .ed-chev::before { content: "›"; }
@@ -337,7 +341,7 @@ table.cost small {
 .ed-grp .ed-list li > button { background: none; }
 .ed-grp .ed-list li > .ed-act { border-left: 0; background: none; }
 .ed-grp .ed-list li > .ed-act:hover, .ed-grp .ed-list li > button:hover { background: var(--surface-2); }
-.ed-grp .ed-total { margin: 8px 0 0; }
+.ed-grp + .ed-total, .ed-grp .ed-total { margin: 0 0 12px; border-radius: 0 0 var(--r-md) var(--r-md); }   /* Tổng dính dưới khối nhóm, cách mục Quyết toán một khoảng */
 .ed-grp .cost-edit { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
   column-gap: 6px; row-gap: 0; align-items: baseline; padding: 5px 8px; font-size: var(--fs-sm); }
 .ed-grp .cost-edit .ed-main { display: contents; }
@@ -1123,3 +1127,12 @@ table.cost small {
   text-decoration: underline solid color-mix(in srgb, var(--sea) 55%, transparent);
   text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .how-tap { color: var(--muted); font-size: var(--fs-sm); }
+/* khung Chú thích: tiêu đề và nội dung là một khối thống nhất (một khung, một nền), chữ 12px */
+.how-fold { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
+.how-fold > summary, .how-fold[open] > summary { margin: 0; padding: 8px 10px; border: 0; background: none; }
+.how-fold .how-note { margin: 0; padding: 0 10px 10px; font-size: var(--fs-xs); line-height: 1.4; background: none; border: 0; }
+.how-fold .how-note p + p { margin-top: 2px; }
+.how-fold .how-ex { margin: 6px 0 0; color: var(--text); }
+/* dòng tóm tắt ngoài khung Chú thích */
+.settle-short { margin: 0 0 8px; color: var(--text); font-size: var(--fs-sm); }
+.settle-short small { color: var(--muted); font-size: var(--fs-xs); }
