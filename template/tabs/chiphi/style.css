@@ -1130,6 +1130,12 @@ table.cost small {
 .how-tap { color: var(--muted); font-size: var(--fs-sm); }
 /* khung Chú thích: tiêu đề và nội dung là một khối thống nhất (một khung, một nền), chữ 12px */
 .how-fold { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); overflow: hidden; }
+/* Chú thích nằm ngay trên bảng/thẻ quyết toán: dính liền với khung đó */
+.settle-view > .how-fold { margin: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; border-bottom: 0; }
+/* chế độ Thẻ: Chú thích là khung đứng riêng phía trên các thẻ, viền đủ 4 cạnh */
+.settle-view[data-view="cards"] > .how-fold { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+/* viền bảng quyết toán: bỏ viền trên để dính với khung Chú thích phía trên */
+.settle-view .table-wrap.desk { border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
 .how-fold > summary, .how-fold[open] > summary { margin: 0; padding: 8px 10px; border: 0; background: none; }
 .how-fold .how-note { margin: 0; padding: 0 10px 10px; font-size: var(--fs-xs); line-height: 1.4; background: none; border: 0; }
 .how-fold .how-note { color: var(--text); font-weight: var(--fw-regular); }

@@ -208,3 +208,4 @@ Lưu ý: trang vẫn chạy khi thiếu migration (có fallback), nhưng tính n
 - **Đang làm (máy này):** không còn file sửa dở.
 - Template đã đồng bộ tab Ảnh với chuyến.
 - Tự lên kế hoạch (đã push 6c37b18 và các thay đổi sau, chưa push phần cuối): 4 mục đã có từ "Thêm chuyến" (điểm đến, ngày đi, số ngày, số người) gập lại thành một dòng tóm tắt có "✏️ Sửa"; còn thiếu mục nào thì tự mở (core/v1/plan-ui.js `#plan-known`, popups.css `?v=56`, plan-ui.js `?v=16`, app.js `?v=390`). Chưa push.
+- Quyết toán (đã push cùng commit này): khung Chú thích dính với bảng/thẻ, chế độ Thẻ có khung riêng; nhóm "Nộp cho" và "trả lại" mặc định đóng; bỏ "(làm tròn nghìn)" trong dòng ví dụ.

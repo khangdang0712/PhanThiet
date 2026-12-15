@@ -890,7 +890,7 @@ const numVn = v => Math.round(v).toLocaleString("vi-VN");
 function formulaParts(r, holderM) {
   const rounded = Math.round(r.exact) !== r.net;
   const term = v => (v < 0 ? `(−${numVn(-v)})` : numVn(v));   // số âm trong phép trừ: để trong ngoặc
-  const res = (exact, net) => (rounded ? `${numVn(exact)} → <b>${numVn(net)}</b> <small>(làm tròn nghìn)</small>` : `<b>${numVn(net)}</b>`);
+  const res = (exact, net) => (rounded ? `${numVn(exact)} → <b>${numVn(net)}</b>` : `<b>${numVn(net)}</b>`);
   if (r.net < -0.5) {   // hoàn lại: Ứng trước − Tổng/người
     return { formula: "Hoàn lại = Ứng trước − Tổng/người",
       steps: `${numVn(r.spent)} − ${term(r.after)} = ${res(-r.exact, -r.net)}` };
@@ -1086,7 +1086,7 @@ function memberTables(items, members) {
     let body;
     if (holderM) {
       // mỗi nhóm chuyển tiền gập / mở được (nhớ trạng thái như các khung khác); tiêu đề là nút bấm, mã QR không làm đổi trạng thái
-      const group = (cls, title, list, line) => list.length ? `<details class="settle-group cost-group ${cls}" data-key="settle-${cls}"${foldAttr("settle-" + cls, true)}>
+      const group = (cls, title, list, line) => list.length ? `<details class="settle-group cost-group ${cls}" data-key="settle-${cls}"${foldAttr("settle-" + cls, false)}>
           <summary class="settle-head"><span>${title}</span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></summary>
           <ul class="settle-list">${list.map(line).join("")}</ul></details>` : "";
       const qrBtn = qrSrc() || canEdit() ? `<button type="button" class="qr-open" aria-label="Xem mã QR chuyển khoản">📱 Mã QR</button>` : "";
@@ -1111,6 +1111,11 @@ function memberTables(items, members) {
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   lastSettle = { rows, total, n };
   lastTables = { rest: `
+    <div class="settle-view" data-view="${settleView}">
+    <div class="view-bar"><div class="mode-seg">
+      <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
+      <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div>
+      <button type="button" class="rot-open">↻ Xem ngang</button></div>
     <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
     ${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
       <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.</p>
@@ -1120,11 +1125,6 @@ function memberTables(items, members) {
         <li><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</li>
       </ul>
       ${exampleNote(rows, holderM)}</div></details>` : ""}
-    <div class="settle-view" data-view="${settleView}">
-    <div class="view-bar"><div class="mode-seg">
-      <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
-      <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div>
-      <button type="button" class="rot-open">↻ Xem ngang</button></div>
     <div class="table-wrap desk">${people}</div>
     <div class="settle-cards">${shown.map(r => {
       const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần phải đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
@@ -2714,7 +2714,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=77` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=82` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
