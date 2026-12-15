@@ -230,6 +230,18 @@
   const staticMap = (ll, key) => key ? { src: `https://maps.geoapify.com/v1/staticmap?style=osm-bright&width=640&height=420&center=lonlat:${ll[1]},${ll[0]}` +
     `&zoom=16&marker=lonlat:${ll[1]},${ll[0]};color:%23e03131;size:large&apiKey=${encodeURIComponent(key)}`,
     caption: "Vị trí trên bản đồ (không phải ảnh chụp)", credit: "Bản đồ: Geoapify, © OpenStreetMap" } : null;
+  // ảnh minh hoạ theo loại (cấu hình illustrations): chỉ dùng khi không có ảnh thật của nơi đó, ghi rõ "Ảnh minh hoạ".
+  // kind: "meal" | "breakfast" | "cafe" | "stay" | "resort"; name: tên quán (chọn ảnh theo món trong tên); i: xoay vòng ảnh mặc định
+  function illus(kind, name, i, cfg) {
+    const ill = cfg.illustrations; if (!ill) return null;
+    const t = words(name);   // so nguyên từ, giữ dấu
+    let key = kind === "stay" || kind === "resort" ? ill[kind]
+      : kind !== "cafe" && name ? (ill.food.find(([ws]) => hasWord(t, ws)) || [])[1] : null;
+    if (!key) { const list = ill[kind] || ill.meal; key = list[(i || 0) % list.length]; }
+    const im = ill.images[key];
+    return im ? { src: im.src, page: im.page, credit: im.credit,   // label (không dùng caption): bảng images chỉ lưu label
+      label: kind === "stay" || kind === "resort" ? "Ảnh minh hoạ — không phải ảnh của chỗ ở này" : "Ảnh minh hoạ — không phải ảnh của quán" } : null;
+  }
   // Trung tâm khu tham quan: điểm (trong n điểm đầu danh sách) có tổng khoảng cách tới các điểm còn lại nhỏ nhất —
   // không bị một điểm ở xa kéo lệch như trung bình cộng. Dùng để tìm chỗ ở "tiện đi lại".
   function sightsCenter(list, fallback, n = 8) {
@@ -282,8 +294,8 @@
         breakdown: real ? [] : [[`${ctx.rooms} phòng × ${ctx.nights} đêm × ${vnd(tier.price)} (ước tính)`, total]],
         locationNote: near,
         pros: [near, h.stars ? `${h.stars} sao (theo dữ liệu bản đồ)` : ""].filter(Boolean),
-        cons: [real ? "" : "Giá là ước tính, cần kiểm tra lại", photos.length ? "" : "Chưa có ảnh chụp thật — bấm \"Xem ảnh thật\""].filter(Boolean),
-        photos: { site: photos.concat(map ? [map] : []) } };
+        cons: [real ? "" : "Giá là ước tính, cần kiểm tra lại", photos.length ? "" : "Chưa có ảnh chụp thật (đang hiện ảnh minh hoạ) — bấm \"Xem ảnh thật\""].filter(Boolean),
+        photos: { site: (photos.length ? photos : [illus(h.tier === 3 ? "resort" : "stay", "", 0, cfg)].filter(Boolean)).concat(map ? [map] : []) } };
       if (!real) s.estimate = true;
       if (h.stars) s.stars = h.stars;
       if (h.phone) s.phone = h.phone;
@@ -375,20 +387,29 @@
     const chosen = nearestOrder(pool.slice(0, quota.reduce((a, b) => a + b, 0)), base);
     const byDay = []; let k = 0;
     quota.forEach(q => { byDay.push(chosen.slice(k, k + q)); k += q; });
+    onStep("Tìm ảnh điểm tham quan…");
+    for (const s of chosen) if (!s.image) s.photos = await commonsPhotos(s).catch(() => []);   // lần lượt (Commons hay báo bận khi gọi dồn)
 
     const tier = cfg.foodTiers[budget.lv.food], stayTier = cfg.stayTiers[budget.lv.stay];
     const used = new Set();
     const auto = "Gợi ý tự động — cần kiểm tra lại giờ mở cửa và giá.";
-    const placeChoices = list => list.map(p => ({ name: p.name, ll: p.ll, label: p.name, map: [p.name, p.addr || dest.name].join(", "),
-      note: [p.addr, p.hours ? `Giờ mở cửa (theo ${p.src}): ${p.hours}` : "", `Cách ${kmText(p.dist ?? 0)}`].filter(Boolean).join(" · ") }));
+    // quán ăn / cà phê không có ảnh chụp thật (API miễn phí không có): mỗi lựa chọn kèm ảnh minh hoạ theo món
+    let illN = 0;
+    const placeChoices = (list, ik) => list.map(p => ({ name: p.name, ll: p.ll, label: p.name, map: [p.name, p.addr || dest.name].join(", "),
+      note: [p.addr, p.hours ? `Giờ mở cửa (theo ${p.src}): ${p.hours}` : "", `Cách ${kmText(p.dist ?? 0)}`].filter(Boolean).join(" · "),
+      images: [illus(ik, p.name, illN++, cfg)].filter(Boolean) }));
     const mealSlot = (time, title, anchor, per, kind = "food", group = "Ăn uống") => {
       const list = kind === "cafe" ? (cafes.length ? cafes : foods) : foods;
+      const ik = kind === "cafe" ? "cafe" : title === "Ăn sáng" ? "breakfast" : "meal";
       const picks = nearby(list, anchor, used).map(p => ({ ...p, dist: km(anchor, p.ll) }));
       return { time, title, note: picks.length ? auto : `Chưa tìm được quán gần đây — tự chọn quán khoảng ${vnd(per)}/người.`,
-        choices: placeChoices(picks), cost: { group, label: title, amount: per * people, per } };
+        choices: placeChoices(picks, ik), images: picks.length ? [] : [illus(ik, "", illN++, cfg)].filter(Boolean),
+        cost: { group, label: title, amount: per * people, per } };
     };
     const sightSlot = (time, s) => ({ time, title: s.name, note: [s.desc, s.paid ? "Có thể thu vé (giá vé ước tính)." : "Thường không thu vé."].filter(Boolean).join(" · "),
-      ll: s.ll, label: s.name, map: `${s.name}, ${dest.name}`, images: s.image ? [{ ...s.image, label: s.name }] : [],
+      ll: s.ll, label: s.name, map: `${s.name}, ${dest.name}`,
+      images: s.image ? [{ ...s.image, label: s.name }] : s.photos?.length ? s.photos
+        : [staticMap(s.ll, cfg.geoapifyKey)].filter(Boolean).map(m => ({ src: m.src, credit: m.credit, label: m.caption })),
       cost: s.paid ? { group: "Vui chơi", label: `Vé ${s.name}`, amount: cfg.ticketPerPerson * people, per: cfg.ticketPerPerson } : null });
 
     const modeName = budget.modeName;
@@ -408,6 +429,7 @@
         if (days > 1) {
           // stay: true = khoản tiền phòng (trang chủ gắn id khoản này vào danh sách chỗ ở, để tab Phòng cập nhật khi đổi chỗ / nhập giá thật)
           slots.push(hotel ? { time: hm(round15(t)), title: `Nhận phòng · ${hotel.name}`, ll: hotel.ll, label: hotel.name, map: `${hotel.name}, ${hotel.addr || dest.name}`,
+              images: (stayList[0]?.photos?.site || []).slice(0, 2).map(m => (m.label ? m : { ...m, label: m.caption })),   // bảng images lưu label, không có caption
               note: `${budget.rooms} phòng × ${budget.nights} đêm, ${pick.total ? "giá đã xem" : "giá ước tính"} ${vnd(stayTotal)}. Xem ảnh, giá và chỗ ở khác ở tab Phòng.`,
               cost: { group: "Chỗ ở", label: `Chỗ ở ${hotel.name} (${budget.nights} đêm)`, amount: stayTotal, stay: true } }
             : { time: hm(round15(t)), title: "Nhận phòng", note: `Chưa chọn chỗ ở — tự chọn khoảng ${vnd(stayTier.price)}/phòng/đêm.`,

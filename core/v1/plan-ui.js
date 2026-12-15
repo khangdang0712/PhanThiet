@@ -1,16 +1,16 @@
 /* plan-ui.js — "✨ Tự lên kế hoạch" trong tab Lịch trình (chỉ editor, khi lịch trình của chuyến còn trống).
-   app.js tự tải file này (cùng planner-config.js, planner.js) khi bấm nút lần đầu; dùng chung các hàm của app.js
+   app.js tự tải file này (cùng planner-config.js, planner.js, provinces.js, datepick.js) khi bấm nút lần đầu; dùng chung các hàm của app.js
    (sbFetch, esc, fmtVnd, itinDialog, addCloseX, tripDates, checkEditor, canEdit, reloadAfterEdit, TRIP, ITINERARY, PLACES).
    3 bước: 1. nhập → "Tìm chỗ ở" (TripPlanner.prepare) → 2. chọn chỗ ở, nhập giá thật nếu đã xem → "Xếp lịch"
-   (TripPlanner.build) → 3. xem trước → "Áp dụng": ghi khung giờ, lựa chọn A/B/C, ảnh, khoản ước tính, chỗ ở vào chuyến đang mở.
+   (TripPlanner.build) → 3. xem trước → "Áp dụng": ghi khung giờ, lựa chọn A/B/C, ảnh, khoản ước tính, chỗ ở vào chuyến đang mở;
+   ngày đi / số ngày chọn trong hộp khác với chuyến thì đổi luôn các ngày của chuyến (thêm ngày trống / bỏ ngày cuối, nhãn ngày, khoảng ngày).
    Sửa trường nhập nào thì quay về bước 1. Lỗi giữa chừng thì xoá các dòng vừa thêm. */
 (function () {
-  const DAY_MS = 86400000, MIN_BUDGET = 100000;
-  const money = v => Number(String(v || "").replace(/\D/g, "")) || 0;
+  const DAY_MS = 86400000, MIN_BUDGET = 100000, MAX_DAYS = 30;
+  const money = v => moneyValue(v) || 0;   // ô tiền dùng chung của app.js (moneyField): hiểu cả "10tr", "1,5tr"
   const vnd = n => fmtVnd(Math.round(n || 0));
   const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  let dlg, form, msgEl, preview, goBtn, backBtn;
+  let dlg, form, msgEl, preview, goBtn, backBtn, dur;
   let prep = null, draft = null, busy = false;
   let pickTier = null, pickIdx = 0, pickList = [];   // bước 2: mức giá đang xem, chỗ đang chọn, danh sách đang hiện
 
@@ -20,13 +20,18 @@
     dlg = itinDialog("plan-dlg");
     dlg.innerHTML = `<form method="dialog" class="cost-form" id="plan-form">
       <h3>✨ Tự lên kế hoạch</h3>
-      <p class="nt-note">Tự xếp ${n} ngày của chuyến theo ngân sách: tìm chỗ ở, điểm tham quan, quán ăn có thật trên bản đồ; giá là ước tính.</p>
-      <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="dest" value="${esc(TRIP.title || "")}" autocomplete="off"></label>
-      <label><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="vd TP Hồ Chí Minh" autocomplete="off"></label>
+      <p class="nt-note">Tự xếp lịch theo ngân sách: tìm chỗ ở, điểm tham quan, quán ăn có thật trên bản đồ; giá là ước tính.</p>
+      <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="dest" value="${esc(TRIP.title || "")}" placeholder="Gõ để chọn, vd Đà Lạt" autocomplete="off"></label>
+      <label><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="Gõ để chọn, vd TP Hồ Chí Minh" autocomplete="off"></label>
       <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start" value="${dates ? dates.ci : ""}"></label>
+      <div class="dur-row">
+        <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select name="dur"></select></span></label>
+        <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
+      </div>
+      <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
+      <p class="qd-sum" id="plan-sum"></p>
       <p class="nt-note" id="plan-days"></p>
-      <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
-      <label><span class="lbl">Tổng ngân sách (đ) <span class="req">*</span></span><input name="budget" inputmode="numeric" placeholder="vd 10.000.000" autocomplete="off"></label>
+      <label><span class="lbl">Tổng ngân sách (đ) <span class="req">*</span></span>${moneyField('name="budget" placeholder="vd 10.000.000"', "", "budget")}</label>
       <label><span class="lbl">Đi bằng</span><span class="sel"><select name="travel">
         <option value="auto">Tự chọn theo quãng đường</option><option value="car">Ô tô</option><option value="bus">Xe khách</option><option value="plane">Máy bay</option>
       </select></span></label>
@@ -35,7 +40,15 @@
       <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="plan-cancel">Huỷ</button>
         <button type="button" class="plan-back" hidden>Tìm lại</button><button type="button" class="plan-go" disabled>Tìm chỗ ở</button></div>
     </form>`;
-    form = dlg.querySelector("form"); msgEl = dlg.querySelector("#plan-msg"); preview = dlg.querySelector("#plan-preview");
+    form = dlg.querySelector("form");
+    // gợi ý tỉnh thành / điểm du lịch khi gõ, giống ô Điểm đến ở trang chủ (core/v1/provinces.js); nút 63 / 34 tỉnh dưới ô Điểm đến dùng cho cả hai ô
+    ProvSuggest.attach(form.elements.dest, { seg: true }); ProvSuggest.attach(form.elements.origin);
+    // ngày đi + "Đi mấy ngày" giống hộp Chuyến mới ở trang chủ (core/v1/datepick.js); mặc định theo số ngày đã có của chuyến
+    const f = form.elements;
+    DatePick.dmy(f.start); DatePick.dmy(f.end);
+    dur = DatePick.duration({ start: f.start, end: f.end, sel: f.dur, endField: form.querySelector(".end-field"), sum: dlg.querySelector("#plan-sum"),
+      onChange: () => { if (!busy && (prep || draft)) { prep = draft = null; preview.innerHTML = ""; } if (msgEl) refresh(); } });
+    msgEl = dlg.querySelector("#plan-msg"); preview = dlg.querySelector("#plan-preview");
     goBtn = dlg.querySelector(".plan-go"); backBtn = dlg.querySelector(".plan-back");
     prep = draft = null; busy = false;
     if (!dlg.dataset.wired) {   // gắn sự kiện một lần cho hộp thoại (nội dung vẽ lại mỗi lần mở)
@@ -44,6 +57,7 @@
       dlg.addEventListener("change", e => { if (e.target.name !== "stay" && e.target.name !== "stier") refresh(); });
       dlg.addEventListener("click", onClick);
     }
+    dur.set(n);   // mặc định: số ngày đã có của chuyến
     addCloseX(dlg); dlg.showModal();
     refresh();
   }
@@ -55,10 +69,9 @@
   }
 
   // ---- đọc và kiểm tra form ----
-  const endOf = start => { const d = new Date(start + "T00:00:00"); return new Date(d.getTime() + (ITINERARY.length - 1) * DAY_MS); };
   const values = () => {
-    const f = form.elements, end = f.start.value ? iso(endOf(f.start.value)) : "";
-    return { title: f.dest.value.trim(), dest: f.dest.value.trim(), origin: f.origin.value.trim(), start: f.start.value, end,
+    const f = form.elements;
+    return { title: f.dest.value.trim(), dest: f.dest.value.trim(), origin: f.origin.value.trim(), start: f.start.value, end: f.end.value,
       people: Number(f.people.value), budget: money(f.budget.value), mode: f.travel.value };
   };
   const missing = () => {
@@ -66,6 +79,7 @@
     if (!f.dest.value.trim()) miss.push("Điểm đến");
     if (!f.origin.value.trim()) miss.push("Xuất phát từ");
     if (!f.start.value) miss.push("Ngày đi");
+    if (!f.end.value) miss.push(dur.mode() === "x" ? "Ngày về" : "Số ngày");
     if (!f.people.value) miss.push("Số người");
     if (!money(f.budget.value)) miss.push("Tổng ngân sách");
     return miss;
@@ -74,13 +88,22 @@
     const f = form.elements, n = Number(f.people.value);
     if (f.people.value && (!Number.isInteger(n) || n < 1 || n > 50)) return "Số người từ 1 đến 50.";
     if (f.budget.value && money(f.budget.value) < MIN_BUDGET) return `Ngân sách tối thiểu ${vnd(MIN_BUDGET)}.`;
+    if (f.start.value && f.end.value) {
+      const d = dur.days();
+      if (d < 1) return "Ngày về phải từ ngày đi trở đi.";
+      if (d > MAX_DAYS) return `Chuyến tối đa ${MAX_DAYS} ngày.`;
+    }
     return "";
   };
   function refresh() {
     const miss = missing(), err = check(), step = !prep?.ok ? 1 : !draft ? 2 : 3, f = form.elements;
-    const n = ITINERARY.length;
-    dlg.querySelector("#plan-days").textContent = f.start.value
-      ? `${n} ngày: ${dmy(new Date(f.start.value + "T00:00:00"))} → ${dmy(endOf(f.start.value))} (theo số ngày đã có của chuyến)` : `${n} ngày (theo số ngày đã có của chuyến)`;
+    // báo trước nếu Áp dụng sẽ đổi ngày của chuyến
+    const n = ITINERARY.length, d = dur.days(), cur = tripDates();
+    const changes = [d && d !== n ? `${d > n ? `thêm ${d - n}` : `bớt ${n - d}`} ngày (đang có ${n} ngày)` : "",
+      f.start.value && cur && f.start.value !== cur.ci ? "dời ngày đi" : ""].filter(Boolean);
+    const note = dlg.querySelector("#plan-days");
+    note.textContent = changes.length ? `Khi Áp dụng, chuyến sẽ ${changes.join(" và ")}.` : "";
+    note.hidden = !changes.length;   // dòng trống không chiếm khoảng cách của lưới
     preview.hidden = !prep;
     backBtn.hidden = !prep?.ok;
     backBtn.textContent = step === 3 ? "← Đổi chỗ ở" : "Tìm lại";
@@ -92,10 +115,6 @@
   }
   function onInput(e) {
     const name = e.target.name;
-    if (name === "budget" || name === "stayreal") {          // số tiền có dấu chấm hàng nghìn
-      const v = money(e.target.value);
-      e.target.value = v ? v.toLocaleString("vi-VN") : "";
-    }
     if (name === "stay") { pickIdx = Number(e.target.value); return; }   // bước 2: chọn chỗ ở (giữ kết quả tìm)
     if (name === "stier") { pickTier = Number(e.target.value); pickIdx = 0; preview.innerHTML = stayHtml(prep); return; }
     if (name === "stayreal") return;
@@ -172,7 +191,7 @@
         <div class="nt-tiers" role="radiogroup" aria-label="Mức chỗ ở">${tiers.map(t => `<label><input type="radio" name="stier" value="${t.i}"${t.i === pickTier ? " checked" : ""}><span>${esc(t.name)} <small>(${t.n})</small></span></label>`).join("")}</div>
       </div>
       <div class="nt-stays">${pickList.map(card).join("")}</div>
-      <label><span class="lbl">Giá thật cả chuyến của chỗ đã chọn (đ)</span><input name="stayreal" inputmode="numeric" placeholder="để trống: dùng giá ước tính" autocomplete="off"></label>
+      <label><span class="lbl">Giá thật cả chuyến của chỗ đã chọn (đ)</span>${moneyField('name="stayreal" placeholder="để trống: dùng giá ước tính"', "", "stay")}</label>
       <p class="nt-note">Giá ước tính theo loại chỗ ở, không phải giá thật. Bấm "Xem giá thật" để xem giá và phòng trống đúng ngày, rồi nhập vào ô trên.
         Mức cao hơn ngân sách vẫn chọn được, khi xếp lịch sẽ báo nếu vượt.</p>`;
   }
@@ -213,15 +232,24 @@
       </div>${d.days.map(day).join("")}`;
   }
 
-  // ---- lưu vào chuyến đang mở: ngày (chủ đề), khung giờ → lựa chọn A/B/C, ảnh → khoản ước tính → chỗ ở. Mỗi bảng gửi một lần. ----
+  // ---- lưu vào chuyến đang mở: ngày thêm (nếu chọn nhiều ngày hơn), khung giờ → lựa chọn A/B/C, ảnh → khoản ước tính → chỗ ở
+  //      → nhãn ngày, chủ đề, khoảng ngày của chuyến → bớt ngày cuối (nếu chọn ít ngày hơn). Mỗi bảng gửi một lần. ----
   async function applyPlan(plan) {
     await checkEditor();
     if (!canEdit()) throw new Error("Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép.");
     if (ITINERARY.some(d => d.slots?.length)) throw new Error("Lịch trình đã có khung giờ — chỉ tự lên kế hoạch cho chuyến còn trống.");
     const post = (table, body, rep) => sbFetch(`/rest/v1/${table}`, { method: "POST", body: JSON.stringify(body), headers: { Prefer: rep ? "return=representation" : "return=minimal" } });
-    const dayId = n => ITINERARY[n - 1]?._id;
-    const added = { slots: [], costs: [] };
+    const patch = (path, body) => sbFetch(`/rest/v1/${path}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+    const n = plan.days.length, old = ITINERARY.length, ids = ITINERARY.map(d => d._id);
+    const dayId = k => ids[k - 1];
+    const added = { slots: [], costs: [], days: [] };
     try {
+      // chọn nhiều ngày hơn chuyến đang có: thêm ngày ở cuối trước (khung giờ cần id ngày)
+      if (n > old) {
+        const ins = await post("days", plan.days.slice(old).map(d => ({ trip_id: TRIP.tripId, day_number: d.dayNumber, date_label: d.dateLabel, theme: d.theme || null })), true);
+        added.days = ins.map(r => r.id);
+        ins.forEach(r => { ids[r.day_number - 1] = r.id; });
+      }
       const src = {}, slotRows = [];
       plan.days.forEach(d => d.slots.forEach((s, i) => {
         if (!dayId(d.dayNumber)) return;
@@ -231,14 +259,18 @@
       }));
       const slotIns = slotRows.length ? await post("slots", slotRows, true) : [];
       added.slots = slotIns.map(r => r.id);
-      const choices = [], images = [];
+      const choices = [], choiceSrc = [], images = [];
+      const imgRow = (im, j, owner) => ({ slot_id: null, choice_id: null, ...owner, position: j,   // gửi gộp: mọi dòng phải cùng các cột
+         src: im.src, label: im.label || null, credit: im.credit || null, source_page: im.page || null });
       slotIns.forEach(r => {
         const s = src[r.day_id + ":" + r.position];
-        (s?.choices || []).forEach((c, j) => choices.push({ slot_id: r.id, position: j + 1, name: c.name, note: c.note || null,
-          map_query: c.map || null, map_label: c.label || null, lat: c.ll?.[0] ?? null, lng: c.ll?.[1] ?? null }));
-        (s?.images || []).forEach((im, j) => images.push({ slot_id: r.id, position: j, src: im.src, label: im.label || null, credit: im.credit || null, source_page: im.page || null }));
+        (s?.choices || []).forEach((c, j) => { choices.push({ slot_id: r.id, position: j + 1, name: c.name, note: c.note || null,
+          map_query: c.map || null, map_label: c.label || null, lat: c.ll?.[0] ?? null, lng: c.ll?.[1] ?? null }); choiceSrc.push(c); });
+        (s?.images || []).forEach((im, j) => images.push(imgRow(im, j, { slot_id: r.id })));
       });
-      if (choices.length) await post("choices", choices);
+      // ảnh của lựa chọn (ảnh minh hoạ quán ăn / cà phê) cần id lựa chọn vừa tạo: trả về theo đúng thứ tự gửi
+      const choiceIns = choices.length ? await post("choices", choices, true) : [];
+      choiceIns.forEach((r, k) => (choiceSrc[k]?.images || []).forEach((im, j) => images.push(imgRow(im, j, { choice_id: r.id }))));
       if (images.length) await post("images", images);
       // khoản ước tính: khoản gắn khung giờ (ngày + giờ) và khoản cố định; người chi = người chi chính
       const costRow = (c, day, time, k) => ({ trip_id: TRIP.tripId, kind: "estimate", day_number: day, time_label: time, group_name: c.group, label: c.label,
@@ -249,11 +281,19 @@
       plan.fixed.forEach(c => costs.push(costRow(c, null, null, costs.length)));
       const costIns = costs.length ? await post("costs", costs, true) : [];
       added.costs = costIns.map(r => r.id);
-      // chủ đề ngày; ngày đầu xuất phát từ nhà (không vẽ từ chỗ ở trên bản đồ). Ngày đã có chủ đề thì giữ.
+      // nhãn ngày theo ngày đi đã chọn, chủ đề ngày; ngày đầu xuất phát từ nhà (không vẽ từ chỗ ở trên bản đồ). Ngày đã có chủ đề thì giữ.
       for (const d of plan.days) {
-        const day = ITINERARY[d.dayNumber - 1]; if (!day?._id) continue;
-        const body = { starts_at_base: d.dayNumber !== 1, ...(day.theme ? {} : { theme: d.theme || null }) };
-        await sbFetch(`/rest/v1/days?id=eq.${day._id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+        const day = ITINERARY[d.dayNumber - 1]; if (!day?._id) continue;   // ngày vừa thêm đã có đủ
+        const body = { starts_at_base: d.dayNumber !== 1, date_label: d.dateLabel, ...(day.theme ? {} : { theme: d.theme || null }) };
+        await patch(`days?id=eq.${day._id}`, body);
+      }
+      // khoảng ngày của chuyến (trang chủ, đầu trang) — cùng dạng với lúc tạo chuyến: "09/01 → 11/01/2027"
+      const a = new Date(plan.input.start + "T00:00:00"), b = new Date(plan.input.end + "T00:00:00");
+      await patch(`trips?id=eq.${TRIP.tripId}`, { date_range: `${dmy(a)} → ${dmy(b)}/${b.getFullYear()}`, nights: n - 1 });
+      // chọn ít ngày hơn: khoản chi cũ của ngày bị bỏ giữ lại nhưng bỏ gắn ngày / giờ, rồi xoá các ngày cuối (ngày trống, chưa có khung giờ)
+      if (n < old) {
+        await patch(`costs?trip_id=eq.${TRIP.tripId}&day_number=gt.${n}`, { day_number: null, time_label: null });
+        await sbFetch(`/rest/v1/days?trip_id=eq.${TRIP.tripId}&day_number=gt.${n}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
       }
       // chỗ ở (trips.stays, db/015): chỗ đã chọn giữ id khoản tiền phòng; chỗ ở đã thêm trước đó giữ lại phía sau (bỏ chọn, bỏ trùng tên)
       if (plan.stays?.length && TRIP.staysCol) {
@@ -264,9 +304,9 @@
         await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ stays: [...fresh, ...old] }), headers: { Prefer: "return=minimal" } });
       }
     } catch (e) {
-      // lỗi giữa chừng: xoá khung giờ (lựa chọn, ảnh xoá theo) và khoản vừa thêm, để lịch trình không dở dang
-      const del = (table, ids) => ids.length ? sbFetch(`/rest/v1/${table}?id=in.(${ids.join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {}) : null;
-      await del("costs", added.costs); await del("slots", added.slots);
+      // lỗi giữa chừng: xoá khung giờ (lựa chọn, ảnh xoá theo), khoản và ngày vừa thêm, để lịch trình không dở dang
+      const del = (table, list) => list.length ? sbFetch(`/rest/v1/${table}?id=in.(${list.join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {}) : null;
+      await del("costs", added.costs); await del("slots", added.slots); await del("days", added.days);
       throw new Error("Không lưu được kế hoạch: " + e.message);
     }
   }

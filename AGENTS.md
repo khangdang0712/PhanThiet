@@ -59,6 +59,9 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
   - **Ngày:** ngày có thật (vd không có 31/02), ngày về không trước ngày đi.
   - Kiểm tra ở trình duyệt chỉ để báo sớm; dữ liệu quan trọng nên có ràng buộc trong database (`check`) khi thêm bảng / cột mới.
 - **Số tiền:** hiển thị có dấu chấm phân cách hàng nghìn (1.000.000), không hiện 1000000.
+- **Ô nhập tiền** (người dùng yêu cầu 15/12): luôn dựng bằng `moneyField(attrs, value, presets)` trong `core/v1/app.js` — có chữ "đ" và nút ✕ trong ô,
+  hàng nút số có sẵn hợp ngữ cảnh (bộ số trong `MONEY_PRESETS`; bấm là điền số đó), vẫn gõ được số lẻ (123.456) và gõ tắt "150k", "1,5tr", "2tr5"
+  (đổi thành số khi rời ô, lúc gõ có dòng "= 1.500.000đ"). Đọc số tiền bằng `moneyValue()`, không bỏ chữ bằng `replace(/\D/g, "")` ("1,5tr" sẽ thành 15).
 - **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
 - **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
@@ -88,6 +91,8 @@ chuyen/index.html             trang dùng chung cho chuyến tạo trong web (?s
 chuyen/tabs/                  bản sao của trips/<slug>/tabs/ cho trang dùng chung — sửa tab thì sửa cả hai nơi
 core/v1/planner.js            tự lên kế hoạch chuyến theo ngân sách (thuật toán, không AI): tìm chỗ ở → xếp lịch; tải khi bấm "✨ Tự lên kế hoạch" ở tab Lịch trình hoặc "Gợi ý chỗ ở" ở tab Phòng
 core/v1/plan-ui.js            hộp "✨ Tự lên kế hoạch" 3 bước trong tab Lịch trình (chỉ khi lịch trình trống) và lưu kế hoạch vào chuyến đang mở; app.js tự tải
+core/v1/provinces.js          gợi ý tỉnh thành (63 cũ / 34 mới) + điểm du lịch khi gõ ô địa danh; dùng ở trang chủ (Chuyến mới) và plan-ui.js (Tự lên kế hoạch)
+core/v1/datepick.js           chọn ngày đi (3 ô Ngày / Tháng / Năm) + "Đi mấy ngày" + dòng tóm tắt; dùng ở trang chủ (Chuyến mới, Sửa chuyến) và plan-ui.js
 core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
 planner-config.js             cấu hình planner: khoá Geoapify, đơn giá giả định, tỷ lệ ngân sách, từ khoá lọc điểm tham quan
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)
@@ -146,7 +151,16 @@ template/                     khung để tạo chuyến mới
   lưu trong repo, qua `tools/add_photos.py` (tự nén, xoá GPS).
 - Ảnh phải **đúng là nơi đó** (không lấy ảnh nơi khác cho đủ). Kiểm tra link trả 200 và `image/*` khi tải không kèm Referer
   (trang đặt `referrer: no-referrer`). Không dùng link ảnh Google Maps (`lh3.googleusercontent.com`) vì hết hạn.
-  Không tìm được ảnh thật thì để trống và báo người dùng. Ghi `credit` + `page` cho mỗi ảnh.
+  Ghi `credit` + `page` cho mỗi ảnh.
+- **Gợi ý lịch trình / chỗ ở luôn có ảnh** (người dùng yêu cầu 15/12) — áp dụng cho agent tự viết lịch trình, chỗ ở và cho code tự gợi ý
+  (`core/v1/planner.js`: "✨ Tự lên kế hoạch", "Gợi ý chỗ ở"):
+  - **Ảnh thật trước:** ảnh đúng nơi đó (theo quy tắc trên).
+  - **Không có ảnh thật thì dùng ảnh minh hoạ đúng loại:** quán ăn → ảnh món ăn (ưu tiên đúng món theo tên quán: phở, bún, cơm, hải sản, bánh mì…);
+    khách sạn / nhà nghỉ / homestay → ảnh phòng; resort → ảnh resort / hồ bơi; cà phê → ly cà phê hoặc view quán.
+    Ảnh minh hoạ **phải ghi rõ** "Ảnh minh hoạ — không phải ảnh của quán / chỗ ở này" (trường `label`), kèm `credit` + `page`.
+  - Điểm tham quan không có ảnh thật: dùng ảnh bản đồ vị trí (ghi "không phải ảnh chụp"), không lấy ảnh nơi khác.
+  - Bộ ảnh minh hoạ nằm trong `illustrations` của `planner-config.js` (Wikimedia Commons, giấy phép mở). Thêm ảnh mới: xem tận mắt đúng nội dung,
+    kiểm tra tải được không kèm Referer, ghi tác giả + giấy phép.
 - Toạ độ `ll`: lấy từ Google Maps (số sau `!3d` là lat, sau `!4d` là lng). Không tìm thấy chính xác thì đặt gần đúng và thêm `approx: true`.
   `label` = tên ngắn hiện cạnh ghim.
 - **Sửa toạ độ hoặc thứ tự điểm → chạy `python3 tools/build_routes.py <slug>`** để tra lại đường đi (chỉ gọi OSRM cho chặng mới).

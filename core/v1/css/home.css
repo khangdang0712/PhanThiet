@@ -28,7 +28,7 @@
 .cover-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cover-btns [hidden] { display: none !important; }
 .cover-clear { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--warn); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
-#cover-note:empty { display: none; }
+.cover-field .hint:empty { display: none; }
 
 /* trang chủ: nút đăng nhập ở góc phải, chuyến riêng tư */
 .home-login { float: right; margin-top: -4px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
@@ -37,29 +37,3 @@
 
 /* hàng nút cuối hộp Chuyến mới: chữ trên nút không xuống dòng ở màn 320px */
 #new-form .cost-dlg-btns button { white-space: nowrap; }
-/* hộp Chuyến mới: nút chọn danh sách tỉnh gợi ý cho ô Điểm đến (63 cũ / 34 hiện hành) */
-.prov-seg { display: flex; gap: 6px; margin-top: -4px; }
-.prov-seg button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 6px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
-.prov-seg button[aria-pressed="true"] { background: var(--hero-a); border-color: var(--hero-a); color: var(--on-hero); }
-.prov-seg button:focus-visible { outline: 2px solid var(--sea); outline-offset: 1px; }
-/* gợi ý Điểm đến khi gõ (danh sách ngay dưới ô nhập, đẩy các trường bên dưới xuống) */
-.prov-sug { list-style: none; margin: -6px 0 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow); }
-.prov-sug[hidden] { display: none; }
-.prov-sug li { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: var(--r-sm); cursor: pointer; }
-.prov-sug li b { font-weight: 600; color: var(--text); }
-.prov-sug li small { font-size: var(--fs-xs); color: var(--muted); }
-.prov-sug li:hover, .prov-sug li[aria-selected="true"] { background: var(--sea-soft); }
-/* hộp Chuyến mới: "Đi mấy ngày" và "Số người" cùng một hàng, dòng tóm tắt khoảng ngày */
-.dur-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: end; }
-.dur-row .sel { display: flex; min-width: 0; }
-.dur-row .sel select { font-size: var(--fs-base); font-weight: 400; padding-right: 28px; }
-.dur-row .sel::after { right: 11px; }
-.dur-row input { min-width: 0; }
-.cost-form label.end-field[hidden] { display: none; }
-.qd-sum { margin: -2px 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--sea); }
-.qd-sum:empty { display: none; }
-/* chọn ngày bằng 3 ô Ngày / Tháng / Năm (hộp Chuyến mới, hộp Sửa chuyến) */
-.dmy { display: grid; grid-template-columns: 1fr 1.15fr 1.25fr; gap: 6px; }
-.dmy .sel { display: flex; min-width: 0; }
-.dmy .sel select { padding: 9px 24px 9px 10px; font-size: var(--fs-base); font-weight: 400; }
-.dmy .sel::after { right: 10px; }

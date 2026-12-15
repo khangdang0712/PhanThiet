@@ -303,10 +303,11 @@ function renderPlanCta() {
     <p class="hint">Nhập nơi xuất phát và ngân sách: tự tìm chỗ ở, điểm tham quan, quán ăn và xếp lịch cho ${ITINERARY.length} ngày, kèm chi phí ước tính.</p>` : "";
 }
 let planUiReady = null;
-// core/v1/plan-ui.js (+ planner-config.js, planner.js): chỉ tải khi bấm "✨ Tự lên kế hoạch"
+// core/v1/plan-ui.js (+ planner-config.js, planner.js, provinces.js, datepick.js): chỉ tải khi bấm "✨ Tự lên kế hoạch"
 async function openPlanUi() {
   try {
-    planUiReady ||= loadPlanner().then(() => loadScript(new URL("plan-ui.js?v=2", CORE_URL)));
+    planUiReady ||= Promise.all([loadPlanner(), loadScript(new URL("provinces.js?v=1", CORE_URL)), loadScript(new URL("datepick.js?v=1", CORE_URL))])
+      .then(() => loadScript(new URL("plan-ui.js?v=7", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -485,12 +486,12 @@ let directionsReady = null;
 let plannerConfReady = null, plannerReady = null;
 function loadPlannerConfig() {
   if (typeof PLANNER_CONFIG !== "undefined") return Promise.resolve();
-  plannerConfReady ||= loadScript(new URL("../../planner-config.js?v=3", CORE_URL));
+  plannerConfReady ||= loadScript(new URL("../../planner-config.js?v=4", CORE_URL));
   plannerConfReady.catch(() => { plannerConfReady = null; });
   return plannerConfReady;
 }
 function loadPlanner() {
-  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=5", CORE_URL)));
+  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=6", CORE_URL)));
   plannerReady.catch(() => { plannerReady = null; });
   return plannerReady;
 }
@@ -1258,7 +1259,7 @@ function renderMembersTab(msg = "") {
         <button type="button" class="mem-del mt-del" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span></li>`).join("")}</ul>
       <form class="mt-add" onsubmit="return false">
         <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
-        <label class="mt-field">Tiền cọc<input id="mem-dep" class="money-input" inputmode="numeric" value="500.000" autocomplete="off"></label>
+        <label class="mt-field mt-money">Tiền cọc${moneyField('id="mem-dep"', "500.000", "deposit")}</label>
         <button type="button" class="mem-add mt-btn mt-btn-add"><span aria-hidden="true">＋</span> Thêm</button>
       </form>
     </section>
@@ -1407,7 +1408,17 @@ function renderPick(box) {
   const other = `<li class="pick-opt" data-v="Khác">Khác</li>`;   // luôn ở đầu
   ul.innerHTML = other + (isNew ? `<li class="pick-opt new" data-v="${esc(q)}">＋ Dùng mới: “${esc(q)}”</li>` : "") +
     (hits.map(o => `<li class="pick-opt" data-v="${esc(o)}">${esc(o)}</li>`).join("") || (isNew ? "" : `<li class="pick-empty">Không có gợi ý</li>`));
-  ul.hidden = false;
+  ul.hidden = false; fitDrop(ul);
+}
+// danh sách gợi ý nổi đè lên popup (.pick-list, .place-sug): chiều cao vừa phần còn thấy của popup, thiếu chỗ bên dưới thì mở lên trên
+function fitDrop(ul) {
+  ul.classList.remove("up");
+  const box = ul.closest("dialog")?.getBoundingClientRect() || { top: 0, bottom: innerHeight };
+  const r = ul.parentElement.getBoundingClientRect();
+  const below = Math.min(box.bottom, innerHeight) - r.bottom - 16, above = r.top - Math.max(box.top, 0) - 16;
+  const up = below < 160 && above > below;
+  ul.classList.toggle("up", up);
+  ul.style.maxHeight = Math.max(100, Math.min(260, up ? above : below)) + "px";
 }
 // ô số nguyên không âm (data-int: số người, số phòng…): chỉ giữ chữ số khi gõ / dán — không nhập được số âm, "e", ","
 // (chạy ở pha capture, trước các bộ kiểm tra của form)
@@ -1423,15 +1434,83 @@ document.addEventListener("input", e => {
   if (e.target.name === "group") syncLabelOptions();
   renderPick(box);
 });
-// ô số tiền: tự thêm dấu chấm phân cách hàng nghìn khi gõ (1000000 → 1.000.000)
+/* ---------- Ô nhập tiền (dùng chung): moneyField() ----------
+   Ô có chữ "đ" ở cuối, nút ✕ xoá nhanh, hàng nút số có sẵn (bấm là điền số đó) và vẫn gõ được số lẻ.
+   Gõ số: tự thêm dấu chấm hàng nghìn (1000000 → 1.000.000). Gõ tắt: "150k", "1,5tr", "2tr5", "1.5 triệu" → đổi thành số khi rời ô,
+   trong lúc gõ có dòng "= 1.500.000đ". Đọc số tiền luôn qua moneyValue() (không tự bỏ chữ: "1,5tr" không thành 15). */
+const MONEY_PRESETS = {
+  cost:    [50000, 100000, 200000, 500000, 1000000],       // Thành tiền (khoản chi)
+  slot:    [20000, 50000, 100000, 200000, 500000],         // Chi phí phát sinh (khung giờ)
+  deposit: [200000, 500000, 1000000, 2000000],             // Tiền cọc (thành viên mới)
+  stay:    [1000000, 2000000, 3000000, 5000000, 10000000], // Tổng tiền chỗ ở cả chuyến
+  pmin:    [200000, 300000, 500000],                       // Giá/phòng/đêm từ
+  pmax:    [500000, 1000000, 2000000],                     // Giá/phòng/đêm đến
+  budget:  [3000000, 5000000, 10000000, 20000000, 50000000], // Tổng ngân sách (Tự lên kế hoạch)
+};
+// số tiền (VND, số nguyên) từ chữ người dùng gõ; null nếu không hiểu. Có đơn vị (k, nghìn, ngàn, tr, triệu) thì "," hoặc "." với 1–2 chữ số sau là phần lẻ;
+// không có đơn vị thì "." là dấu hàng nghìn và không nhận dấu phẩy.
+function moneyValue(v) {
+  const t = String(v ?? "").toLowerCase().replace(/\s+/g, "").replace(/(đồng|đ|vnd)$/, "");
+  if (!t) return null;
+  const m = /^(\d[\d.,]*)(k|nghìn|ngàn|tr|triệu)?(\d*)$/.exec(t);
+  if (!m || (m[3] && !m[2])) return null;
+  const [, num, unit, tail] = m;
+  let x;
+  if (unit) {
+    const d = /^(\d+)[.,](\d{1,2})$/.exec(num);
+    x = d ? Number(`${d[1]}.${d[2]}`) : Number(num.replace(/[.,]/g, ""));
+    if (tail) x += Number("0." + tail);                    // "2tr5" = 2,5 triệu
+    x *= /^(k|nghìn|ngàn)$/.test(unit) ? 1e3 : 1e6;
+  } else {
+    if (num.includes(",")) return null;                    // "1,5" không có đơn vị: không đoán (1,5 nghìn hay 1,5 triệu?) — báo để gõ rõ
+    x = Number(num.replace(/\./g, ""));                    // "." là dấu hàng nghìn
+  }
+  return Number.isFinite(x) ? Math.round(x) : null;
+}
+const moneyShort = n => n >= 1e6 ? (n / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "tr" : (n / 1e3).toLocaleString("vi-VN") + "k";
+// HTML ô nhập tiền. attrs: thuộc tính thêm cho <input> (name, id, placeholder, data-req…); presets: khoá trong MONEY_PRESETS hoặc mảng số
+function moneyField(attrs, value, presets) {
+  const list = Array.isArray(presets) ? presets : MONEY_PRESETS[presets] || [], cur = moneyValue(value);
+  return `<span class="money-box"><input class="money-input" inputmode="numeric" autocomplete="off" ${attrs} value="${esc(value ?? "")}">` +
+    `<span class="money-unit" aria-hidden="true">đ</span><button type="button" class="money-clear" aria-label="Xoá số tiền"${value ? "" : " hidden"}>✕</button></span>` +
+    (list.length ? `<span class="money-chips">${list.map(n => `<button type="button" class="money-chip" data-v="${n}" aria-pressed="${n === cur}">${moneyShort(n)}</button>`).join("")}</span>` : "") +
+    `<small class="money-hint" hidden></small>`;
+}
+// cập nhật nút ✕, nút số đang chọn, dòng giải thích theo giá trị trong ô
+function syncMoney(el) {
+  const box = el.closest(".money-box"); if (!box) return;
+  const wrap = box.parentElement, v = moneyValue(el.value), raw = el.value.trim();
+  box.querySelector(".money-clear").hidden = !raw;
+  wrap.querySelectorAll(":scope > .money-chips .money-chip").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.v === v)));
+  const hint = wrap.querySelector(":scope > .money-hint"), typed = raw && !/^[\d.]+$/.test(raw);   // chỉ giải thích khi gõ tắt / có phần lẻ
+  if (hint) { hint.hidden = !typed; hint.classList.toggle("err", typed && v == null); hint.textContent = !typed ? "" : v == null ? "Chưa hiểu số tiền — vd 150.000, 150k, 1,5tr" : `= ${v.toLocaleString("vi-VN")}đ`; }
+}
+// đặt số tiền vào ô (nút số có sẵn, nút ✕) và báo cho form (input) như khi gõ
+function setMoney(el, n) {
+  el.value = n ? Number(n).toLocaleString("vi-VN") : "";
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+}
 document.addEventListener("input", e => {
   if (!e.target.matches?.(".money-input")) return;
-  const el = e.target, digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, "").length;
-  const digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-  el.value = digits ? Number(digits).toLocaleString("vi-VN") : "";
-  let pos = 0, seen = 0;                                  // giữ con trỏ sau đúng số chữ số đã gõ
-  while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
-  el.setSelectionRange(pos, pos);
+  const el = e.target;
+  // chỉ có chữ số và dấu chấm: định dạng ngay, giữ con trỏ sau đúng số chữ số đã gõ. Có chữ / dấu phẩy (gõ tắt): để nguyên tới khi rời ô
+  if (/^[\d.\s]*$/.test(el.value)) {
+    const digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, "").length;
+    const digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    el.value = digits ? Number(digits).toLocaleString("vi-VN") : "";
+    let pos = 0, seen = 0;
+    while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
+    if (document.activeElement === el) el.setSelectionRange(pos, pos);
+  }
+  syncMoney(el);
+});
+// rời ô: đổi chữ gõ tắt thành số (không hiểu thì để nguyên và báo đỏ ở dòng dưới)
+document.addEventListener("change", e => {
+  if (!e.target.matches?.(".money-input")) return;
+  const el = e.target, v = moneyValue(el.value);
+  if (v != null && el.value !== v.toLocaleString("vi-VN")) { el.value = v.toLocaleString("vi-VN"); el.dispatchEvent(new Event("input", { bubbles: true })); }
+  syncMoney(el);
 });
 document.addEventListener("focusin", e => { if (e.target.matches?.(".pick-input")) renderPick(e.target.closest(".pick")); });
 document.addEventListener("click", e => {   // bấm ra ngoài thì đóng danh sách
@@ -1499,7 +1578,7 @@ function openCostDialog(row, copy) {
       </select></span></label>
     </div>
     ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
-    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span><input name="amount" class="money-input" inputmode="numeric" autocomplete="off" value="${r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : ""}" placeholder="vd 1.000.000"></label>
+    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 1.000.000"', r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : "", "cost")}</label>
     <details class="cost-ex"${(r.excluded || []).length ? " open" : ""}><summary>Ai không góp khoản này${(r.excluded || []).length ? ` (${r.excluded.length})` : ""}</summary>
       <div class="cost-ex-list">${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>
     ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
@@ -1525,8 +1604,8 @@ function dupCostRow(row) {
 // nhân bản trong form sửa: lấy giá trị đang có trong form (kể cả vừa sửa)
 function dupCost() {
   const f = document.querySelector("#cost-dlg form"); if (!f || !editing) return;
-  const val = n => f.elements[n].value.trim(), digits = val("amount").replace(/\D/g, "");
-  openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), amount_vnd: digits ? Number(digits) : "",
+  const val = n => f.elements[n].value.trim(), amt = moneyValue(val("amount"));
+  openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), amount_vnd: amt ?? "",
     day_number: f.elements.day.value === "" ? undefined : Number(f.elements.day.value) || null,
     payer_member_id: val("payer") || null, is_optional: !!f.elements.optional?.checked,
     excluded: [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value) });
@@ -1550,7 +1629,7 @@ function costFormMissing(f) {
   if (!f.elements.group.value.trim()) miss.push("Nhóm");
   if (!f.elements.label.value.trim()) miss.push("Tên khoản");
   if (!f.elements.day.value) miss.push("Ngày");
-  if (!f.elements.amount.value.replace(/\D/g, "")) miss.push("Thành tiền");
+  if (!moneyValue(f.elements.amount.value)) miss.push("Thành tiền");
   if (!f.elements.payer.value) miss.push("Người chi");
   return miss;
 }
@@ -1574,8 +1653,7 @@ async function saveCost() {
   await checkEditor();
   if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   const val = n => f.elements[n].value.trim();
-  const digits = val("amount").replace(/\D/g, "");
-  const amount = digits ? Number(digits) : NaN;
+  const amount = moneyValue(val("amount")) ?? NaN;
   const miss = costFormMissing(f);
   if (miss.length) { refreshCostForm(); return; }
   const kind = editing ? editing.kind : f.dataset.kind || (costMode === "act" ? "actual" : "estimate");
@@ -1689,13 +1767,13 @@ function openSlotDialog(di, si) {
         <option value="rest"${sl.kind === "rest" ? " selected" : ""}>Nghỉ ngơi</option></select></span></label>
     </div>
     ${pickField("title", "Tiêu đề <span class=\"req\">*</span>", TRIP.slotSuggest || SLOT_TITLE_SUGGEST, sl.title)}
-    <label><span class="lbl">Chi phí phát sinh</span><input name="cost" class="money-input" inputmode="numeric" autocomplete="off" value="${esc(sl.cost ? (/^[\d.\s]+đ?$/.test(sl.cost) ? Number(sl.cost.replace(/\D/g, "")).toLocaleString("vi-VN") : sl.cost) : "")}" placeholder="vd 50.000"></label>
+    <label><span class="lbl">Chi phí phát sinh</span>${moneyField('name="cost" placeholder="vd 50.000"', sl.cost ? (/^[\d.\s]+đ?$/.test(sl.cost) ? Number(sl.cost.replace(/\D/g, "")).toLocaleString("vi-VN") : sl.cost) : "", "slot")}</label>
     <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
-    <div class="map-row">
+    <div class="map-row drop-wrap">
       <label class="map-field"><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Gõ tên để xem gợi ý" autocomplete="off"></label>
       <button type="button" class="slot-geo" aria-label="Tìm toạ độ theo tên" title="Tìm toạ độ theo tên">🔎</button>
+      <ul class="place-sug" id="place-sug" hidden></ul>
     </div>
-    <ul class="place-sug" id="place-sug" hidden></ul>
     <p class="geo-msg" id="geo-msg"></p>
     <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
     <div class="slot-est">${slotEstimateHtml(di, si)}</div>
@@ -1824,8 +1902,8 @@ function suggestPlaces(q) {
         ? items.map((it, i) => `<li><button type="button" class="place-pick" data-i="${i}">${esc(it.label)}</button></li>`).join("")
         : `<li class="place-none">Không có gợi ý</li>`;
       list._items = items;
-      list.hidden = false;
-    } catch (e) { list.innerHTML = `<li class="place-none">Không lấy được gợi ý</li>`; list.hidden = false; }
+      list.hidden = false; fitDrop(list);
+    } catch (e) { list.innerHTML = `<li class="place-none">Không lấy được gợi ý</li>`; list.hidden = false; fitDrop(list); }
   }, 350);
 }
 document.addEventListener("click", async e => {
@@ -2118,8 +2196,7 @@ function openStayPrice(id) {
   // khoản tiền phòng đang khác giá chỗ ở (vd đã tính thêm phòng): mặc định không tick, tránh sửa nhầm
   const cost = p.id === TRIP.chosen ? stayCostRow(p) : null;
   stayDialog(id, `<h3>Giá thật · ${esc(p.name)}</h3>
-    <label><span class="lbl">Tổng tiền cả chuyến (đ) <span class="req">*</span></span><input name="total" class="money-input" inputmode="numeric" autocomplete="off" data-req="Tổng tiền"
-      value="${p.estimate ? "" : fmtMoneyInput(p.priceMin)}" placeholder="vd 3.800.000"></label>
+    <label><span class="lbl">Tổng tiền cả chuyến (đ) <span class="req">*</span></span>${moneyField('name="total" data-req="Tổng tiền" placeholder="vd 3.800.000"', p.estimate ? "" : fmtMoneyInput(p.priceMin), "stay")}</label>
     <label><span class="lbl">Phòng</span><input name="rooms" value="${esc(p.rooms || "")}" placeholder="vd 2 phòng × 4 người"></label>
     <label><span class="lbl">Ghi chú giá</span><input name="note" value="${esc(p.estimate ? "" : p.priceNote || "")}" placeholder="vd Booking 16/12, gồm ăn sáng"></label>
     ${cost ? `<label class="st-check"><input type="checkbox" name="cost"${p.estimate || p.priceMin === cost.amount_vnd ? " checked" : ""}> Sửa khoản “${esc(cost.label)}” ở tab Chi phí thành số tiền này (đang là ${fmtVnd(cost.amount_vnd)})</label>` : ""}
@@ -2127,7 +2204,7 @@ function openStayPrice(id) {
 }
 async function saveStayPrice() {
   const dlg = $("stay-dlg"), f = dlg.querySelector("form"), msg = $("stay-msg"), id = dlg.dataset.id, p = stayById(id);
-  const total = Number(f.elements.total.value.replace(/\D/g, "")) || 0;
+  const total = moneyValue(f.elements.total.value) || 0;
   if (!p || !total) return;
   const next = { ...p, priceMin: total, priceMax: total, priceNote: f.elements.note.value.trim() || "Giá nhập tay.", rooms: f.elements.rooms.value.trim() || p.rooms, breakdown: [] };
   delete next.estimate;
@@ -2185,8 +2262,9 @@ function openStaySuggest() {
   const d = tripDates(), dlg = itinDialog("sug-dlg"), people = TRIP.people || 2;
   dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
     <h3>✨ Gợi ý chỗ ở</h3>
-    <div class="sug-row"><label><span class="lbl">Giá/phòng/đêm từ (đ)</span><input name="pmin" class="money-input" inputmode="numeric" autocomplete="off" placeholder="vd 300.000"></label>
-      <label><span class="lbl">đến (đ)</span><input name="pmax" class="money-input" inputmode="numeric" autocomplete="off" placeholder="vd 1.000.000"></label></div>
+    <p class="sug-head">Giá mỗi phòng / đêm (đ)</p>
+    <div class="sug-row"><label><span class="lbl">Từ</span>${moneyField('name="pmin" placeholder="300.000"', "", "pmin")}</label>
+      <label><span class="lbl">Đến</span>${moneyField('name="pmax" placeholder="1.000.000"', "", "pmax")}</label></div>
     <div class="sug-row"><label><span class="lbl">Nhận phòng <span class="req">*</span></span><input type="date" name="ci" value="${d?.ci || ""}"></label>
       <label><span class="lbl">Trả phòng <span class="req">*</span></span><input type="date" name="co" value="${d?.co || ""}"></label></div>
     <div class="sug-row"><label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
@@ -2200,9 +2278,9 @@ function openStaySuggest() {
   addCloseX(dlg); dlg.showModal(); refreshSuggest();
 }
 function sugValues() {
-  const f = $("sug-dlg").querySelector("form"), v = n => f.elements[n].value, num = n => Number(String(v(n)).replace(/\D/g, "")) || 0;
+  const f = $("sug-dlg").querySelector("form"), v = n => f.elements[n].value, num = n => Number(String(v(n)).replace(/\D/g, "")) || 0, cash = n => moneyValue(v(n)) || 0;
   const nights = v("ci") && v("co") ? Math.round((new Date(v("co")) - new Date(v("ci"))) / 86400000) : 0;
-  return { pmin: num("pmin"), pmax: num("pmax"), ci: v("ci"), co: v("co"), people: num("people"), rooms: num("rooms"), near: v("near"), nights };
+  return { pmin: cash("pmin"), pmax: cash("pmax"), ci: v("ci"), co: v("co"), people: num("people"), rooms: num("rooms"), near: v("near"), nights };
 }
 function refreshSuggest() {
   const v = sugValues(), miss = [];
@@ -2458,7 +2536,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=14` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=15` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2484,6 +2562,8 @@ const tabFromHash = h => (TABS[h] ? h : placeIds.has(h) ? "phong" : null);
 
 /* ---------- Sự kiện: một bộ xử lý click cho cả trang, khớp selector đầu tiên theo thứ tự ---------- */
 const CLICKS = [
+  [".money-chip", el => { const inp = el.parentElement.parentElement.querySelector(".money-input"); if (inp) setMoney(inp, +el.dataset.v); }],
+  [".money-clear", el => { const inp = el.closest(".money-box").querySelector(".money-input"); setMoney(inp, 0); inp.focus(); }],
   [".tab", el => { showTab(el.id.replace("tabbtn-", ""), true); window.scrollTo({ top: 0 }); }],
   [".dir-go", el => openDirections(el)],                                                        // trước [data-from]
   [".st-suggest", () => openStaySuggest()],
@@ -2549,7 +2629,7 @@ const CLICKS = [
   [".rot-flip", () => $("rot-view").classList.toggle("cw")],   // đổi chiều xoay: ngược kim đồng hồ / thuận
   [".ed-toggle", () => { editCollapsed = !editCollapsed; renderCosts(); }],
   [".mem-add", async () => {
-    const name = $("mem-name").value.trim(), dep = Number(($("mem-dep").value || "").replace(/\D/g, "")) || 0, msg = $("mem-msg");
+    const name = $("mem-name").value.trim(), dep = moneyValue($("mem-dep").value) || 0, msg = $("mem-msg");
     if (!name) { msg.textContent = "Nhập tên thành viên."; return; }
     if ((TRIP.members || []).some(n => n.trim().toLowerCase() === name.toLowerCase())) { msg.textContent = "Tên này đã có trong chuyến."; return; }
     try {

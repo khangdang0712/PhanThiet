@@ -10,9 +10,9 @@
 <link rel="stylesheet" href="core/v1/css/base.css?v=7">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=1">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=2">
-<link rel="stylesheet" href="core/v1/css/popups.css?v=42">
+<link rel="stylesheet" href="core/v1/css/popups.css?v=48">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=1">
-<link rel="stylesheet" href="core/v1/css/home.css?v=19">
+<link rel="stylesheet" href="core/v1/css/home.css?v=22">
 </head>
 <body>
 <header>
@@ -39,19 +39,20 @@
   <form method="dialog" class="cost-form" id="new-form">
     <button type="button" class="dlg-x new-cancel" aria-label="Đóng">✕</button>
     <h3>Chuyến mới</h3>
-    <p class="hint">Tạo chuyến trống (các ngày và thành viên tạm). Muốn tự xếp lịch theo ngân sách: mở chuyến, vào tab Lịch trình, bấm "✨ Tự lên kế hoạch".</p>
-    <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="title" placeholder="Gõ để chọn, vd Đà Lạt" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="prov-sug" aria-expanded="false"></label>
-    <ul class="prov-sug" id="prov-sug" role="listbox" hidden></ul>
-    <div class="prov-seg" role="group" aria-label="Danh sách tỉnh thành gợi ý">
-      <button type="button" data-prov="old" aria-pressed="true" title="63 tỉnh thành trước ngày 1/7/2025">63 tỉnh cũ</button><button type="button" data-prov="new" aria-pressed="false" title="34 tỉnh thành sau sáp nhập, từ ngày 1/7/2025">34 tỉnh mới</button>
-    </div>
+    <p class="hint">Tạo xong, vào tab Lịch trình bấm "✨ Tự lên kế hoạch" để xếp lịch theo ngân sách.</p>
+    <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="title" placeholder="Gõ để chọn, vd Đà Lạt" autocomplete="off"></label>
     <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
     <div class="dur-row">
-      <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select id="dur-sel"><option value="">Chọn…</option><option value="1">1 ngày</option><option value="2">2 ngày 1 đêm</option><option value="3">3 ngày 2 đêm</option><option value="4">4 ngày 3 đêm</option><option value="5">5 ngày 4 đêm</option><option value="6">6 ngày 5 đêm</option><option value="7">7 ngày 6 đêm</option><option value="8">8 ngày 7 đêm</option><option value="9">9 ngày 8 đêm</option><option value="10">10 ngày 9 đêm</option><option value="x">Khác (chọn ngày về)</option></select></span></label>
+      <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select id="dur-sel"></select></span></label>
       <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people"></label>
     </div>
     <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
     <p class="qd-sum" id="qd-sum"></p>
+    <details class="cost-ex cover-field" id="new-cover-field"><summary>📷 Ảnh bìa ở trang chủ <small id="new-cover-state"></small></summary>
+      <div class="cover-prev" id="new-cover-prev"></div>
+      <div class="cover-btns"><label class="rc-add">📷 Chọn ảnh<input type="file" id="new-cover-file" accept="image/*" hidden></label><button type="button" class="cover-clear" id="new-cover-clear">Bỏ ảnh</button></div>
+      <p class="hint" id="new-cover-note"></p>
+    </details>
     <p class="ed-msg" id="new-msg"></p>
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="new-cancel">Huỷ</button>
       <button type="button" class="new-save" disabled>Tạo chuyến</button></div>
@@ -69,7 +70,7 @@
     </details>
     <div class="ed-dates">
       <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start"></label>
-      <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select id="edit-dur"><option value="">Chọn…</option><option value="1">1 ngày</option><option value="2">2 ngày 1 đêm</option><option value="3">3 ngày 2 đêm</option><option value="4">4 ngày 3 đêm</option><option value="5">5 ngày 4 đêm</option><option value="6">6 ngày 5 đêm</option><option value="7">7 ngày 6 đêm</option><option value="8">8 ngày 7 đêm</option><option value="9">9 ngày 8 đêm</option><option value="10">10 ngày 9 đêm</option><option value="x">Khác (chọn ngày về)</option></select></span></label>
+      <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select id="edit-dur"></select></span></label>
       <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
     </div>
     <p class="qd-sum" id="edit-sum"></p>
@@ -98,6 +99,8 @@
   </div>
 </dialog>
 <script src="trips.js?v=4"></script>
+<script src="core/v1/provinces.js?v=1"></script>
+<script src="core/v1/datepick.js?v=1"></script>
 <script>
 (function () {
   // Mở thẳng chuyến mặc định, trừ khi link có ?all
@@ -225,24 +228,6 @@
 
   // ---- tạo chuyến mới (editor): chuyến trống = chuyến + các ngày + thành viên tạm ----
   // Tự lên kế hoạch theo ngân sách nằm trong tab Lịch trình của chuyến (core/v1/plan-ui.js), không ở trang chủ.
-  // gợi ý Điểm đến: tỉnh thành Việt Nam, 63 đơn vị trước 1/7/2025 hoặc 34 đơn vị sau sáp nhập (Nghị quyết 202/2025/QH15);
-  // vẫn gõ tự do được (vd tên thành phố "Phan Thiết", "Đà Lạt")
-  const PROV_OLD = ["Hà Nội", "TP Hồ Chí Minh", "Hải Phòng", "Đà Nẵng", "Cần Thơ", "Huế",
-    "An Giang", "Bà Rịa - Vũng Tàu", "Bắc Giang", "Bắc Kạn", "Bạc Liêu", "Bắc Ninh", "Bến Tre", "Bình Định", "Bình Dương",
-    "Bình Phước", "Bình Thuận", "Cà Mau", "Cao Bằng", "Đắk Lắk", "Đắk Nông", "Điện Biên", "Đồng Nai", "Đồng Tháp", "Gia Lai",
-    "Hà Giang", "Hà Nam", "Hà Tĩnh", "Hải Dương", "Hậu Giang", "Hòa Bình", "Hưng Yên", "Khánh Hòa", "Kiên Giang", "Kon Tum",
-    "Lai Châu", "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Long An", "Nam Định", "Nghệ An", "Ninh Bình", "Ninh Thuận", "Phú Thọ",
-    "Phú Yên", "Quảng Bình", "Quảng Nam", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sóc Trăng", "Sơn La", "Tây Ninh",
-    "Thái Bình", "Thái Nguyên", "Thanh Hóa", "Tiền Giang", "Trà Vinh", "Tuyên Quang", "Vĩnh Long", "Vĩnh Phúc", "Yên Bái"];
-  // [tên, các tỉnh cũ gộp vào]
-  const PROV_NEW = [["Hà Nội"], ["Huế"], ["Lai Châu"], ["Điện Biên"], ["Sơn La"], ["Lạng Sơn"], ["Quảng Ninh"], ["Thanh Hóa"],
-    ["Nghệ An"], ["Hà Tĩnh"], ["Cao Bằng"], ["Tuyên Quang", "Hà Giang"], ["Lào Cai", "Yên Bái"], ["Thái Nguyên", "Bắc Kạn"],
-    ["Phú Thọ", "Vĩnh Phúc, Hòa Bình"], ["Bắc Ninh", "Bắc Giang"], ["Hưng Yên", "Thái Bình"], ["Hải Phòng", "Hải Dương"],
-    ["Ninh Bình", "Hà Nam, Nam Định"], ["Quảng Trị", "Quảng Bình"], ["Đà Nẵng", "Quảng Nam"], ["Quảng Ngãi", "Kon Tum"],
-    ["Gia Lai", "Bình Định"], ["Khánh Hòa", "Ninh Thuận"], ["Lâm Đồng", "Đắk Nông, Bình Thuận"], ["Đắk Lắk", "Phú Yên"],
-    ["TP Hồ Chí Minh", "Bình Dương, Bà Rịa - Vũng Tàu"], ["Đồng Nai", "Bình Phước"], ["Tây Ninh", "Long An"],
-    ["Cần Thơ", "Sóc Trăng, Hậu Giang"], ["Vĩnh Long", "Bến Tre, Trà Vinh"], ["Đồng Tháp", "Tiền Giang"],
-    ["Cà Mau", "Bạc Liêu"], ["An Giang", "Kiên Giang"]];
   // ô số nguyên không âm (data-int): chỉ giữ chữ số khi gõ / dán — không gõ được "-", "+", "e", "," (chạy trước các bộ kiểm tra của form)
   document.addEventListener("input", e => {
     const el = e.target;
@@ -250,94 +235,8 @@
     const v = el.value.replace(/\D+/g, "");
     if (v !== el.value) el.value = v;
   }, true);
-  // ---- chọn ngày bằng 3 ô chọn Ngày / Tháng / Năm (thay ô lịch của trình duyệt); giá trị vẫn nằm trong input ẩn dạng yyyy-mm-dd ----
-  function dmyPicker(input) {
-    input.type = "hidden";
-    const box = document.createElement("div");
-    box.className = "dmy";
-    const sel = (cls, ph) => `<span class="sel"><select class="${cls}" aria-label="${ph}"><option value="">${ph}</option></select></span>`;
-    box.innerHTML = sel("dmy-d", "Ngày") + sel("dmy-m", "Tháng") + sel("dmy-y", "Năm");
-    input.after(box);
-    const [dS, mS, yS] = box.querySelectorAll("select");
-    const y0 = new Date().getFullYear();
-    const fill = (s, vals, fmt = v => v) => { const cur = s.value; s.innerHTML = s.options[0].outerHTML + vals.map(v => `<option value="${v}">${fmt(v)}</option>`).join(""); s.value = vals.includes(+cur) ? cur : ""; };
-    fill(mS, Array.from({ length: 12 }, (_, i) => i + 1), v => "Th " + v);
-    const fillYears = extra => fill(yS, [...new Set([y0 - 1, y0, y0 + 1, y0 + 2, y0 + 3, ...(extra ? [extra] : [])])].sort());
-    const fillDays = () => { const y = +yS.value || 2024, m = +mS.value || 1; fill(dS, Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => i + 1)); };
-    fillYears(); fillDays();
-    // input → 3 ô chọn (khi giá trị được đặt từ code: nút chọn nhanh, tự tính ngày về, mở hộp Sửa)
-    input._dmySet = () => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.value || "");
-      if (!m) { dS.value = mS.value = yS.value = ""; fillDays(); return; }
-      fillYears(+m[1]); yS.value = String(+m[1]); mS.value = String(+m[2]); fillDays(); dS.value = String(+m[3]);
-    };
-    // 3 ô chọn → input; đủ cả 3 mới có giá trị
-    box.addEventListener("change", e => {
-      e.stopPropagation();
-      if (e.target !== dS) fillDays();
-      input.value = dS.value && mS.value && yS.value ? `${yS.value}-${String(mS.value).padStart(2, "0")}-${String(dS.value).padStart(2, "0")}` : "";
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  }
-  // điểm du lịch quen thuộc (không phải tỉnh): [tên, tỉnh cũ, tỉnh mới]
-  const SPOTS = [["Đà Lạt", "Lâm Đồng", "Lâm Đồng"], ["Bảo Lộc", "Lâm Đồng", "Lâm Đồng"], ["Phan Thiết", "Bình Thuận", "Lâm Đồng"],
-    ["Mũi Né", "Bình Thuận", "Lâm Đồng"], ["Nha Trang", "Khánh Hòa", "Khánh Hòa"], ["Cam Ranh", "Khánh Hòa", "Khánh Hòa"],
-    ["Vũng Tàu", "Bà Rịa - Vũng Tàu", "TP Hồ Chí Minh"], ["Côn Đảo", "Bà Rịa - Vũng Tàu", "TP Hồ Chí Minh"],
-    ["Hội An", "Quảng Nam", "Đà Nẵng"], ["Sa Pa", "Lào Cai", "Lào Cai"], ["Hạ Long", "Quảng Ninh", "Quảng Ninh"],
-    ["Cát Bà", "Hải Phòng", "Hải Phòng"], ["Phú Quốc", "Kiên Giang", "An Giang"], ["Châu Đốc", "An Giang", "An Giang"],
-    ["Quy Nhơn", "Bình Định", "Gia Lai"], ["Pleiku", "Gia Lai", "Gia Lai"], ["Tuy Hòa", "Phú Yên", "Đắk Lắk"],
-    ["Buôn Ma Thuột", "Đắk Lắk", "Đắk Lắk"], ["Phong Nha", "Quảng Bình", "Quảng Trị"], ["Mộc Châu", "Sơn La", "Sơn La"],
-    ["Mai Châu", "Hòa Bình", "Phú Thọ"], ["Tam Đảo", "Vĩnh Phúc", "Phú Thọ"]];
-  // bỏ dấu để gõ "da" hay "ĐA" đều ra "Đà Lạt", "Đà Nẵng"…
-  const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
-  const provSeg = document.querySelector(".prov-seg"), provSug = document.getElementById("prov-sug");
-  const destInput = document.querySelector('#new-form input[name="title"]');
-  let provKind = "old", provItems = [], provHi = -1;
-  function setProv(kind) {
-    provKind = kind;
-    provSeg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.prov === kind)));
-    try { localStorage.setItem("prov-list", kind); } catch (e) {}   // nhớ lựa chọn trên máy này
-    if (!provSug.hidden) showSug();
-  }
-  // danh sách gợi ý: tỉnh thành theo danh sách đang chọn + điểm du lịch (ghi tỉnh của nó)
-  function sugSource() {
-    const provs = provKind === "new" ? PROV_NEW.map(([n, g]) => [n, g ? "gộp " + g : "tỉnh / thành phố"]) : PROV_OLD.map(n => [n, "tỉnh / thành phố"]);
-    return [...provs, ...SPOTS.map(([n, o, w]) => [n, provKind === "new" ? w : o])];
-  }
-  function showSug() {
-    const q = fold(destInput.value.trim());
-    if (!q) { hideSug(); return; }
-    const rank = n => { const f = fold(n); return f.startsWith(q) ? 0 : f.split(/[\s-]+/).some(w => w.startsWith(q)) ? 1 : f.includes(q) ? 2 : 9; };
-    provItems = sugSource().map(x => [...x, rank(x[0])]).filter(x => x[2] < 9)
-      .sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0], "vi")).slice(0, 8);
-    if (!provItems.length || (provItems.length === 1 && fold(provItems[0][0]) === q)) { hideSug(); return; }
-    provHi = -1;
-    provSug.innerHTML = provItems.map(([n, note], i) => `<li role="option" data-i="${i}"><b>${esc(n)}</b><small>${esc(note)}</small></li>`).join("");
-    provSug.hidden = false; destInput.setAttribute("aria-expanded", "true");
-  }
-  function hideSug() { provSug.hidden = true; provSug.innerHTML = ""; provItems = []; destInput.setAttribute("aria-expanded", "false"); }
-  function pickSug(i) {
-    destInput.value = provItems[i][0]; hideSug();
-    destInput.dispatchEvent(new Event("input", { bubbles: true }));   // cập nhật "Còn thiếu" / nút Tạo chuyến
-    hideSug();
-  }
-  destInput.addEventListener("input", e => { if (e.isTrusted) showSug(); });
-  destInput.addEventListener("focus", showSug);
-  destInput.addEventListener("blur", () => setTimeout(hideSug, 150));
-  destInput.addEventListener("keydown", e => {
-    if (provSug.hidden) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      provHi = (provHi + (e.key === "ArrowDown" ? 1 : -1) + provItems.length) % provItems.length;
-      provSug.querySelectorAll("li").forEach((li, i) => li.setAttribute("aria-selected", String(i === provHi)));
-    } else if (e.key === "Enter" && provHi >= 0) { e.preventDefault(); pickSug(provHi); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hideSug(); }
-  });
-  // pointerdown (không phải click) để chọn trước khi ô nhập mất focus
-  provSug.addEventListener("pointerdown", e => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); pickSug(+li.dataset.i); } });
-  provSeg.addEventListener("click", e => { const b = e.target.closest("[data-prov]"); if (b) { setProv(b.dataset.prov); destInput.focus(); } });
-  let provPref = "old"; try { provPref = localStorage.getItem("prov-list") === "new" ? "new" : "old"; } catch (e) {}
-  setProv(provPref);
+  // gợi ý Điểm đến khi gõ (tỉnh thành + điểm du lịch, nút 63 / 34 tỉnh): core/v1/provinces.js
+  const destSug = ProvSuggest.attach(document.querySelector('#new-form input[name="title"]'), { seg: true });
   const newDlg = document.getElementById("new-dlg"), newForm = document.getElementById("new-form"), newMsg = document.getElementById("new-msg");
   const saveBtn = newForm.querySelector(".new-save");
   const WD = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
@@ -347,7 +246,7 @@
     const f = newForm.elements, miss = [];
     if (!f.title.value.trim()) miss.push("Điểm đến");
     if (!f.start.value) miss.push("Ngày đi");
-    if (!f.end.value) miss.push(durN === "x" ? "Ngày về" : "Số ngày");
+    if (!f.end.value) miss.push(newDur.mode() === "x" ? "Ngày về" : "Số ngày");
     if (!f.people.value) miss.push("Số người");
     return miss;
   };
@@ -369,42 +268,32 @@
     newMsg.textContent = [miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "", err].filter(Boolean).join(" ");   // báo cả lỗi nhập lẫn trường còn thiếu
     newMsg.classList.toggle("err", miss.length > 0 || !!err);
   };
-  // ---- chọn ngày: ngày đi (3 ô Ngày / Tháng / Năm) + ô chọn "Đi mấy ngày" (1–10 ngày), "Khác" mới hiện ô Ngày về ----
-  let durN = null;   // số ngày đang chọn (1–10), "x" = tự chọn ngày về, null = chưa chọn
-  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const addDays = (v, n) => iso(new Date(new Date(v + "T00:00:00").getTime() + n * DAY_MS));
-  const WD_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-  const shortDate = v => { const d = new Date(v + "T00:00:00"); return `${WD_SHORT[d.getDay()]} ${dmy(d)}`; };
-  // đồng bộ ngày về theo số ngày, nút đang chọn, ô Ngày về, dòng tóm tắt
-  function syncDates() {
-    const f = newForm.elements;
-    if (durN && durN !== "x" && f.start.value) f.end.value = addDays(f.start.value, durN - 1);
-    if (durN && durN !== "x" && !f.start.value) f.end.value = "";
-    if (durN && durN !== "x") f.end._dmySet?.();   // ngày về tự tính → hiện lên 3 ô chọn
-    newForm.querySelector(".end-field").hidden = durN !== "x";
-    document.getElementById("dur-sel").value = durN == null ? "" : String(durN);
-    const sum = document.getElementById("qd-sum");
-    if (f.start.value && f.end.value && f.end.value >= f.start.value) {
-      const n = Math.round((new Date(f.end.value) - new Date(f.start.value)) / DAY_MS) + 1;
-      sum.textContent = `📅 ${shortDate(f.start.value)} → ${shortDate(f.end.value)} · ${n} ngày${n > 1 ? ` ${n - 1} đêm` : ""}`;
-    } else sum.textContent = "";
-    refreshNew();
-  }
-  document.getElementById("dur-sel").addEventListener("change", e => {
-    e.stopPropagation();
-    const v = e.target.value;
-    durN = v === "x" ? "x" : v ? Number(v) : null;
-    if (!durN) newForm.elements.end.value = "";
-    if (durN === "x") { newForm.elements.end.value = ""; newForm.elements.end._dmySet(); }
-    syncDates();
-    if (durN === "x") newForm.querySelector(".end-field select")?.focus();
-  });
-  dmyPicker(newForm.elements.start); dmyPicker(newForm.elements.end);
-  newForm.elements.start.addEventListener("change", syncDates);
-  newForm.elements.end.addEventListener("change", syncDates);
+  // ---- chọn ngày: ngày đi (3 ô Ngày / Tháng / Năm) + "Đi mấy ngày" (1–10 ngày, Khác = chọn ngày về) — core/v1/datepick.js ----
+  const { addDays, shortDate } = DatePick;
+  DatePick.dmy(newForm.elements.start); DatePick.dmy(newForm.elements.end);
+  const newDur = DatePick.duration({ start: newForm.elements.start, end: newForm.elements.end, sel: document.getElementById("dur-sel"),
+    endField: newForm.querySelector(".end-field"), sum: document.getElementById("qd-sum"), onChange: () => refreshNew() });
   newForm.addEventListener("input", refreshNew);
   newForm.addEventListener("change", refreshNew);
-  document.getElementById("new-trip").addEventListener("click", () => { newForm.reset(); newForm.elements.start.value = newForm.elements.end.value = ""; newForm.elements.start._dmySet(); newForm.elements.end._dmySet(); durN = null; hideSug(); syncDates(); newDlg.showModal(); });
+  // ảnh bìa (tuỳ chọn): chọn trước, tải lên khi bấm Tạo chuyến
+  let newCover = null, newCoverUrl = "";
+  function renderNewCover() {
+    document.getElementById("new-cover-prev").innerHTML = newCover ? `<img src="${esc(newCoverUrl)}" alt="Ảnh bìa">` : `<span>Chưa có ảnh</span>`;
+    document.getElementById("new-cover-state").textContent = newCover ? "· đã chọn ảnh" : "· không bắt buộc";
+    document.getElementById("new-cover-clear").hidden = !newCover;
+    newForm.querySelector("#new-cover-field .rc-add").hidden = !coverCol;
+    document.getElementById("new-cover-file").disabled = !coverCol;
+    document.getElementById("new-cover-note").textContent = !coverCol ? "Cần chạy db/017_trip_covers.sql trong Supabase để thêm ảnh bìa."
+      : newCover ? "Ảnh sẽ được nén và tải lên khi bấm Tạo chuyến." : "";
+  }
+  function setNewCover(f) {
+    if (newCoverUrl) URL.revokeObjectURL(newCoverUrl);
+    newCover = f || null; newCoverUrl = f ? URL.createObjectURL(f) : "";
+    renderNewCover();
+  }
+  document.getElementById("new-cover-file").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) setNewCover(f); });
+  document.getElementById("new-cover-clear").addEventListener("click", () => setNewCover(null));
+  document.getElementById("new-trip").addEventListener("click", () => { setNewCover(null); document.getElementById("new-cover-field").open = false; newForm.reset(); newForm.elements.start.value = newForm.elements.end.value = ""; newForm.elements.start._dmySet(); newForm.elements.end._dmySet(); destSug.hide(); newDur.set(0); newDlg.showModal(); });
   newDlg.querySelectorAll(".new-cancel").forEach(b => b.addEventListener("click", () => newDlg.close()));
   const slugify = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -423,6 +312,7 @@
     };
     const [trip] = await post("trips", { slug, title, date_range: `${dmy(start)} → ${dmy(end)}/${end.getFullYear()}`, people_count: people,
       nights: days - 1, is_public: false }, "return=representation");
+    let coverPath = null;   // ảnh bìa đã tải lên (để xoá nếu lỗi)
     try {
       const dayRows = Array.from({ length: days }, (_, i) => {
         const d = new Date(start.getTime() + i * DAY_MS);
@@ -431,7 +321,15 @@
       await post("days", dayRows, "return=minimal");
       // thành viên tạm; người đầu là người chi chính (members.is_primary)
       await post("members", Array.from({ length: people }, (_, i) => ({ trip_id: trip.id, name: `Thành viên ${i + 1}`, is_primary: i === 0 })), "return=minimal");
+      if (v.cover) {
+        newMsg.textContent = "Đang tải ảnh bìa lên…";
+        coverPath = `${slug}/${Date.now()}.jpg`;
+        await storage("POST", coverPath, await shrinkImage(v.cover));
+        const res = await fetch(`${SB.url}/rest/v1/trips?id=eq.${trip.id}`, { method: "PATCH", headers: { ...authHeaders(), Prefer: "return=minimal" }, body: JSON.stringify({ cover_path: coverPath }) });
+        if (!res.ok) throw new Error(`Không lưu được ảnh bìa (HTTP ${res.status})`);
+      }
     } catch (e) {
+      if (coverPath) await storage("DELETE", coverPath).catch(() => {});
       // lỗi giữa chừng: xoá chuyến vừa tạo (các bảng con xoá theo) để không còn dữ liệu dở dang.
       // Cần quyền xoá trips (db/014). Xoá không được thì báo rõ để xoá tay, không im lặng bỏ qua.
       const del = await fetch(`${SB.url}/rest/v1/trips?id=eq.${trip.id}`, { method: "DELETE", headers: { ...authHeaders(), Prefer: "return=representation" } })
@@ -445,7 +343,7 @@
     busy = true; refreshNew(); newMsg.classList.remove("err"); newMsg.textContent = "Đang tạo chuyến…";
     try {
       const f = newForm.elements;
-      const slug = await createTrip({ title: f.title.value, start: f.start.value, end: f.end.value, people: f.people.value });
+      const slug = await createTrip({ title: f.title.value, start: f.start.value, end: f.end.value, people: f.people.value, cover: coverCol ? newCover : null });
       location.href = `chuyen/?slug=${encodeURIComponent(slug)}#lichtrinh`;
     } catch (e) {
       busy = false; refreshNew(); newMsg.classList.add("err"); newMsg.textContent = e.message;
@@ -507,13 +405,12 @@
     else coverRemove = true;
     renderCover(); refreshEdit();
   });
-  const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   // ngày đi từ date_range "dd/mm → dd/mm/yyyy" (chuyến qua năm mới: ngày đi thuộc năm trước)
   function startOf(range) {
     const m = String(range || "").match(/(\d{1,2})\/(\d{1,2})\D+(\d{1,2})\/(\d{1,2})\/(\d{4})/);
     if (!m) return "";
     const y = +m[2] > +m[4] ? +m[5] - 1 : +m[5];
-    return isoOf(new Date(y, +m[2] - 1, +m[1]));
+    return DatePick.iso(new Date(y, +m[2] - 1, +m[1]));
   }
   function refreshEdit() {
     const f = editForm.elements, miss = [], dated = !editTrip?.folder && editLoaded;
@@ -637,7 +534,8 @@
       busy = false; editDlg.close(); loadTrips();
     } catch (e) { busy = false; refreshEdit(); editMsg.classList.add("err"); editMsg.textContent = "Không lưu được: " + e.message; }
   }
-  dmyPicker(editForm.elements.start); dmyPicker(editForm.elements.end);
+  DatePick.dmy(editForm.elements.start); DatePick.dmy(editForm.elements.end);
+  document.getElementById("edit-dur").innerHTML = DatePick.durOptions();
   document.getElementById("edit-dur").addEventListener("change", e => {
     const f = editForm.elements, prev = editCount(), v = e.target.value;
     editDur = v === "x" ? "x" : v ? Number(v) : null;
@@ -652,7 +550,7 @@
   let delTrip = null;
   function openDel(id) {
     delTrip = tripRows.find(x => x.id === id); if (!delTrip || meta[delTrip.slug]) return;
-    document.getElementById("del-text").innerHTML = `“<b>${esc(delTrip.title)}</b>”${delTrip.date_range ? ` (${esc(delTrip.date_range)})` : ""} sẽ bị xoá hẳn khỏi dữ liệu, gồm các ngày, khung giờ, chi phí, thành viên và chỗ ở. Không khôi phục được.`;
+    document.getElementById("del-text").innerHTML = `“<b>${esc(delTrip.title)}</b>”${delTrip.date_range ? ` (${esc(delTrip.date_range)})` : ""} sẽ bị xoá hẳn khỏi dữ liệu, gồm các ngày, khung giờ, chi phí, thành viên, chỗ ở và ảnh đã tải lên (hoá đơn, mã QR, ảnh bìa). Không khôi phục được.`;
     delMsg.textContent = ""; delDlg.querySelector(".del-yes").disabled = false;
     delDlg.showModal();
   }
@@ -660,10 +558,27 @@
     const yes = delDlg.querySelector(".del-yes");
     yes.disabled = true; delMsg.textContent = "";
     try {
+      // đường dẫn ảnh hoá đơn phải lấy trước khi xoá (dòng cost_receipts xoá theo chuyến)
+      const rc = await fetch(`${SB.url}/rest/v1/costs?trip_id=eq.${delTrip.id}&select=cost_receipts(path)`, { headers: authHeaders() });
+      if (!rc.ok) throw new Error("không đọc được danh sách ảnh hoá đơn (HTTP " + rc.status + ")");
+      const receipts = (await rc.json()).flatMap(c => (c.cost_receipts || []).map(r => r.path));
       const res = await fetch(`${SB.url}/rest/v1/trips?id=eq.${delTrip.id}`, { method: "DELETE", headers: { ...authHeaders(), Prefer: "return=representation" } });
       if (!res.ok) throw new Error("HTTP " + res.status);
-      if (!(await res.json()).length) throw new Error("database chưa cho xoá chuyến — chạy db/014_create_trip_rights.sql trong Supabase rồi thử lại");
-      delDlg.close(); loadTrips();
+      const gone = await res.json();
+      if (!gone.length) throw new Error("database chưa cho xoá chuyến — chạy db/014_create_trip_rights.sql trong Supabase rồi thử lại");
+      // xoá file ảnh trong Storage sau khi đã xoá dữ liệu (xoá trước mà xoá dữ liệu lỗi thì chuyến còn lại bị mất ảnh)
+      const files = { receipts, qr: [gone[0].qr_path], covers: [gone[0].cover_path] };
+      let left = 0;
+      for (const [bucket, paths] of Object.entries(files)) {
+        const list = paths.filter(Boolean);
+        if (!list.length) continue;
+        const r = await fetch(`${SB.url}/storage/v1/object/${bucket}`, { method: "DELETE", body: JSON.stringify({ prefixes: list }), headers: authHeaders() }).catch(() => null);
+        const done = r?.ok ? (await r.json()).length : 0;
+        left += list.length - done;
+      }
+      loadTrips();
+      if (left) { delMsg.textContent = `Đã xoá chuyến, nhưng còn ${left} file ảnh chưa xoá được trong Storage.`; return; }
+      delDlg.close();
     } catch (e) { yes.disabled = false; delMsg.textContent = "Không xoá được: " + e.message; }
   }
   delDlg.querySelectorAll(".del-cancel").forEach(b => b.addEventListener("click", () => delDlg.close()));

@@ -21,6 +21,8 @@
 .mt-field input, .mt-field select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-base); }
 .mt-field .sel select { font-weight: 600; }
 .mt-field:not(.mt-grow) { width: 120px; }
+/* ô Tiền cọc (ô tiền dùng chung có nút số có sẵn): chiếm cả hàng, nút Thêm xuống hàng dưới */
+.mt-field.mt-money { flex: 1 1 100%; width: auto; }
 .mt-grow { flex: 1 1 180px; }
 .mt-btn { padding: 10px 18px; border: 0; border-radius: var(--r-sm); background: var(--act); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .mt-msg { margin: 0; font-size: var(--fs-sm); color: var(--muted); min-height: 1em; }
@@ -49,6 +51,10 @@
 #members-tab button.mt-del, #members-tab button.mem-del { color: var(--bad); border-color: var(--bad); }
 #members-tab button.mem-cancel { color: var(--muted); border-color: var(--line); }
 #members-tab button.mt-btn-add { padding: 9px 16px; }
+/* nút trong ô tiền dùng chung giữ kiểu của popups.css, không theo kiểu nút của tab (viền đậm, màu nhấn) */
+#members-tab button.money-chip { padding: 5px 4px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--text); font-size: var(--fs-xs); }
+#members-tab button.money-chip[aria-pressed="true"] { background: var(--sea-soft); border-color: var(--sea); color: var(--sea); }
+#members-tab button.money-clear { padding: 0; border: 0; color: var(--muted); }
 /* tab Thành viên trên màn hình rất hẹp (≈320px): không tràn ngang, nút gọn lại */
 #members-tab, #members-tab .mt-card, #members-tab .mt-list, #members-tab .mt-add { min-width: 0; max-width: 100%; }
 .mt-list li { min-width: 0; }
