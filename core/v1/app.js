@@ -580,10 +580,10 @@ function loadPlanner() {
 function loadDirections() {
   if (!directionsReady) {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=2", CORE_URL);
+    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=3", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
-    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadScript(new URL("directions.js?v=1", CORE_URL))]);
+    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadScript(new URL("directions.js?v=2", CORE_URL))]);
     directionsReady.catch(() => { directionsReady = null; css.remove(); });
   }
   return directionsReady;
@@ -613,9 +613,12 @@ async function openDirections(el) {
 }
 
 /* ---------- Bản đồ lộ trình (Leaflet) ---------- */
-const DAY_COLORS = ["#e03131", "#2f9e44", "#7048e8", "#1971c2", "#d6336c", "#e67700"];   // màu đậm, tách khỏi màu đường/biển của nền bản đồ
-const LEG_COLORS = ["#e03131", "#1971c2", "#f08c00", "#2f9e44", "#9c36b5", "#0c8599", "#d6336c", "#5c940d", "#4263eb", "#a61e4d", "#e8590c", "#364fc7"];   // màu từng chặng
-const dayColor = i => ITINERARY[i].color || DAY_COLORS[i % DAY_COLORS.length];
+// màu bản đồ lấy từ biến chung trong tokens.css (--map-*): đổi màu ở đó, không sửa ở đây
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const cssList = name => cssVar(name).split(/\s+/).filter(Boolean);
+let DAY_COLORS, LEG_COLORS;   // màu từng ngày / từng chặng, đọc lúc vẽ bản đồ lần đầu
+const mapColors = () => { DAY_COLORS ||= cssList("--map-day-colors"); LEG_COLORS ||= cssList("--map-leg-colors"); };
+const dayColor = i => { mapColors(); return ITINERARY[i].color || DAY_COLORS[i % DAY_COLORS.length]; };
 
 function decodePolyline(str) {                       // Google encoded polyline (độ chính xác 1e-5)
   const out = []; let i = 0, lat = 0, lng = 0;
@@ -642,7 +645,7 @@ function pointAlong(px, f) {                         // điểm và hướng ở
   }
 }
 function drawLeg(path, color, straight) {          // viền trắng cho nổi trên nền + mũi tên chỉ hướng
-  L.polyline(path, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(mapLayer);
+  L.polyline(path, { color: cssVar("--map-ring"), weight: 8, opacity: 0.9, interactive: false }).addTo(mapLayer);
   L.polyline(path, { color, weight: 4, opacity: 1, interactive: false, dashArray: straight ? "6 6" : null }).addTo(mapLayer);
   const px = path.map(ll => tripMap.project(ll, 12));
   if (straight && px[0].distanceTo(px[px.length - 1]) < 30) return;
@@ -674,12 +677,12 @@ function drawMap() {
   const { main, alts } = dayPoints(mapDay), color = dayColor(mapDay), pts = [];
   let km = 0, min = 0, known = true;
   main.slice(1).forEach((p, k) => {                  // mỗi chặng một màu; chưa có đường thật thì nối thẳng, nét đứt
-    drawLeg(p.leg ? decodePolyline(p.leg.path) : [main[k].ll, p.ll], LEG_COLORS[k % LEG_COLORS.length], !p.leg);
+    mapColors(); drawLeg(p.leg ? decodePolyline(p.leg.path) : [main[k].ll, p.ll], LEG_COLORS[k % LEG_COLORS.length], !p.leg);
     if (p.leg) { km += p.leg.km; min += p.leg.min; } else known = false;
   });
   main.filter(p => !p.base).forEach(p => { addPin(p, "", color, p.num, 100); pts.push(p.ll); });
   alts.forEach(p => { addPin(p, "alt", color, p.num); pts.push(p.ll); });
-  if (baseLL()) { addPin(basePoint(), "base", "#1d2a33", "🏨", 200); pts.push(baseLL()); }
+  if (baseLL()) { addPin(basePoint(), "base", cssVar("--map-base"), "🏨", 200); pts.push(baseLL()); }
   mapBounds = pts.length ? L.latLngBounds(pts) : null;
   $("map-total").innerHTML = km ? `<span><i style="--c:${color}"></i>${esc(ITINERARY[mapDay].day)}: <b>${known ? "" : "≥ "}${fmtKm(km)}</b> · ~${fmtMin(min)} lái xe</span>` : "";
   fitMap();
@@ -741,7 +744,7 @@ function renderPicker() {
   const list = main.concat(alts).filter(p => p.id && !seen.has(p.id) && seen.add(p.id)).sort((a, b) => a.seq - b.seq);
   const sel = pickedList(), limit = GMAPS_MAX_STOPS + (pickFromHere ? 1 : 2), need = pickFromHere ? 1 : 2;
   $("map-pick").innerHTML = `<p class="mp-h">Chỉ xem vài điểm? Chạm để chọn rồi mở trên Google Maps</p>
-    ${list.length ? `<div class="mp-list">${list.map(p => chip(p, dayColor(mapDay))).join("")}</div>` : ""}${baseLL() ? `<div class="mp-list">${chip(basePoint(), "#e8590c")}</div>` : ""}
+    ${list.length ? `<div class="mp-list">${list.map(p => chip(p, dayColor(mapDay))).join("")}</div>` : ""}${baseLL() ? `<div class="mp-list">${chip(basePoint(), cssVar("--map-base-label"))}</div>` : ""}
     <div class="mp-from" role="radiogroup">
       <button type="button" class="map-btn" data-from="here" aria-checked="${pickFromHere}" role="radio">📍 Từ vị trí của tôi</button>
       <button type="button" class="map-btn" data-from="first" aria-checked="${!pickFromHere}" role="radio">Từ điểm đầu tiên đã chọn</button>
@@ -2760,7 +2763,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=94` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=96` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

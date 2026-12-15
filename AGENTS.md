@@ -123,6 +123,8 @@ template/                     khung để tạo chuyến mới
 - **Thứ tự nạp CSS quan trọng:** thứ tự `<link>` trong trang là thứ tự cascade. Thêm file mới phải khai báo đúng vị trí và cập nhật ở cả `trips/<slug>/index.html`, `template/index.html`, `index.html`.
 - **Trạng thái nút dùng chung** (đang chọn, viền focus) đặt ở `base.css`; nút mới chỉ thêm selector vào file chức năng của nó.
 - **Không đặt mã màu viết cứng** (`#1d6fd6`, `#fff`...) trong CSS; dùng biến ở `tokens.css`. Không đặt biến tự tham chiếu chính nó.
+  Cả trong JS: màu bản đồ (ngày, chặng, ghim, đường chỉ đường) đọc từ biến `--map-*` trong `tokens.css` qua `cssVar()` / `cssList()`; lớp phủ, nền mờ popup, xem ảnh toàn màn hình dùng `--scrim`, `--overlay`, `--lb-*`.
+  Đổi bảng màu = sửa `tokens.css` (và khối tối trong `base.css`), không sửa từng file.
 - **Mỗi file có comment đầu file** ghi chức năng và lưu ý thứ tự nạp; comment từng nhóm rule bằng tiếng Việt.
   Màu luôn dùng biến (`var(--...)`), phải đẹp ở cả nền sáng và tối.
 

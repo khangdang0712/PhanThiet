@@ -24,7 +24,7 @@
   }
 .gallery figcaption {
     position: absolute; left: 10px; bottom: 10px;
-    background: rgba(0,0,0,.6); color: var(--on-accent);
+    background: var(--overlay); color: var(--on-accent);
     font-size: var(--fs-xs); font-weight: var(--fw-bold);
     padding: 3px 10px; border-radius: var(--r-pill);
   }
@@ -37,7 +37,7 @@
 .gal-btn {
     position: absolute; top: 50%; transform: translateY(-50%);
     width: 34px; height: 34px; border-radius: 50%;
-    border: 0; background: rgba(0,0,0,.45); color: var(--on-accent);
+    border: 0; background: var(--overlay-soft); color: var(--on-accent);
     font-size: var(--fs-lg); line-height: 34px; cursor: pointer;
     display: block;
   }
@@ -45,14 +45,14 @@
 .gal-btn.next { right: 8px; }
 .gal-count {
     position: absolute; right: 10px; bottom: 10px;
-    background: rgba(0,0,0,.55); color: var(--on-accent);
+    background: var(--overlay); color: var(--on-accent);
     font-size: var(--fs-xs); padding: 2px 8px; border-radius: var(--r-pill);
   }
 .gallery .ph { position: relative; height: 100%; }
 .gallery .credit {
     position: absolute; right: 6px; bottom: 6px;
     font-size: var(--fs-xs); line-height: 1.3; padding: 1px 5px; border-radius: var(--r-sm);
-    background: rgba(0,0,0,.5); max-width: 45%;
+    background: var(--overlay-soft); max-width: 45%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 .gallery .credit, .gallery .credit a { color: var(--on-accent); text-decoration: none; }
@@ -60,15 +60,15 @@
 .lightbox {
   position: fixed; inset: 0; z-index: 50;
   display: flex; flex-direction: column;
-  background: #111; color: #eee;
+  background: var(--lb-bg); color: var(--lb-text);
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
 }
 .lightbox[hidden] { display: none; }
 .lb-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: var(--fs-sm); }
 .lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-bold); }
-.lb-count { color: #aaa; font-variant-numeric: tabular-nums; }
+.lb-count { color: var(--lb-muted); font-variant-numeric: tabular-nums; }
 .lb-del { margin-left: auto; padding: 7px 12px; border: 0; border-radius: var(--r-pill); background: var(--bad); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.lb-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: var(--on-accent); font-size: var(--fs-lg); cursor: pointer; }
+.lb-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: color-mix(in srgb, var(--lb-text) 12%, transparent); color: var(--lb-text); font-size: var(--fs-lg); cursor: pointer; }
 .lb-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; }
 .lb-track::-webkit-scrollbar { display: none; }
 .lb-slide { flex: 0 0 100%; scroll-snap-align: center; display: grid; place-items: center; padding: 0 6px; }
@@ -79,9 +79,9 @@
 .lb-thumbs { display: flex; gap: 6px; padding: 10px 14px 4px; overflow-x: auto; }
 .lb-thumbs:empty { display: none; }
 .lb-thumbs button { flex: 0 0 auto; width: 56px; height: 42px; padding: 0; border: 2px solid transparent; border-radius: var(--r-sm); overflow: hidden; background: none; cursor: pointer; opacity: .6; }
-.lb-thumbs button.on { border-color: #fff; opacity: 1; }
+.lb-thumbs button.on { border-color: var(--lb-text); opacity: 1; }
 .lb-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lb-hint { margin: 0; padding: 6px 14px 12px; font-size: var(--fs-xs); color: #999; text-align: center; }
+.lb-hint { margin: 0; padding: 6px 14px 12px; font-size: var(--fs-xs); color: var(--lb-muted); text-align: center; }
 /* ảnh hoá đơn */
 .rc-open { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); padding: 0 2px; cursor: pointer; }
 .rc-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -89,7 +89,7 @@
 .rc-thumb { position: relative; width: 64px; height: 64px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); }
 .rc-thumb.new { border-color: var(--sea); }
 .rc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rc-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: var(--on-accent); font-size: var(--fs-xs); line-height: 20px; cursor: pointer; }
+.rc-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--overlay); color: var(--on-accent); font-size: var(--fs-xs); line-height: 20px; cursor: pointer; }
 /* Ảnh: Khuôn viên / Phòng */
 .gal-switch { display: flex; gap: 6px; padding: 0 14px 10px; }
 .alt-body .gal-switch { padding-top: 12px; }

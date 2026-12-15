@@ -14,7 +14,9 @@
   const st = { mode: MODES[pref.mode] ? pref.mode : "motorcycle", type: TYPES[pref.type] ? pref.type : "short", voice: !!pref.voice,
     to: null, opts: [], fromKey: "me", route: null, nav: null, seq: 0, toLL: null };
   const savePref = () => store(() => localStorage.setItem(PREF_KEY, JSON.stringify({ mode: st.mode, type: st.type, voice: st.voice })));
-  const ROUTE_COLOR = "#1971c2";   // cùng bảng màu với bản đồ lộ trình (app.js LEG_COLORS)
+  // màu lấy từ biến chung trong tokens.css (--map-route, --map-start, --map-ring)
+  const tok = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const ROUTE_COLOR = tok("--map-route"), START_COLOR = tok("--map-start"), RING = tok("--map-ring");
 
   /* ---------- Tính khoảng cách ---------- */
   const rad = x => x * Math.PI / 180;
@@ -195,9 +197,9 @@
   function draw(fit) {
     layer.clearLayers();
     const r = st.route; if (!r) return;
-    L.polyline(r.path, { color: "#fff", weight: 9, opacity: 0.95, interactive: false }).addTo(layer);
+    L.polyline(r.path, { color: RING, weight: 9, opacity: 0.95, interactive: false }).addTo(layer);
     L.polyline(r.path, { color: ROUTE_COLOR, weight: 5, opacity: 1, interactive: false }).addTo(layer);
-    L.circleMarker(r.from, { radius: 7, color: "#fff", weight: 3, fillColor: "#2f9e44", fillOpacity: 1 }).addTo(layer).bindTooltip("Xuất phát");
+    L.circleMarker(r.from, { radius: 7, color: RING, weight: 3, fillColor: START_COLOR, fillOpacity: 1 }).addTo(layer).bindTooltip("Xuất phát");
     L.marker(r.to, { icon: L.divIcon({ className: "dir-pin-wrap", html: `<span class="dir-pin">🏁</span>`, iconSize: [30, 30], iconAnchor: [15, 28] }) })
       .addTo(layer).bindTooltip(st.to.name);
     if (fit) map.fitBounds(L.latLngBounds(r.path), { padding: [24, 24] });
@@ -294,7 +296,7 @@
     const pos = [p.coords.latitude, p.coords.longitude], acc = p.coords.accuracy || 20;
     meLayer.clearLayers();
     L.circle(pos, { radius: acc, weight: 0, fillColor: ROUTE_COLOR, fillOpacity: 0.12, interactive: false }).addTo(meLayer);
-    L.circleMarker(pos, { radius: 8, color: "#fff", weight: 3, fillColor: ROUTE_COLOR, fillOpacity: 1, interactive: false }).addTo(meLayer);
+    L.circleMarker(pos, { radius: 8, color: RING, weight: 3, fillColor: ROUTE_COLOR, fillOpacity: 1, interactive: false }).addTo(meLayer);
     if (nav.follow) map.setView(pos, Math.max(map.getZoom(), 17), { animate: true });
     setMsg("");
     if (dist(pos, r.to) < 30) return arrived();

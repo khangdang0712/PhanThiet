@@ -303,3 +303,13 @@
 .st-suggest { width: 100%; border-color: var(--sea); color: var(--sea); }
 .st-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .st-edit .st-del { color: var(--bad); }
+
+/* bảng giá phòng (roomCostTable): từng khoản, Tổng cộng, tiền cọc — chuyển từ CSS tab Chi phí sang đây vì chỉ tab Phòng dùng */
+table.cost { min-width: 0; margin: 0 0 12px; overflow: hidden; border-radius: var(--r-md); background: var(--surface-2); font-size: var(--fs-sm); }
+table.cost td { padding: 7px 12px; border-bottom: 1px solid var(--line); }
+table.cost td:first-child { width: 55%; min-width: 0; color: var(--muted); }
+table.cost td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+table.cost .amt { white-space: nowrap; }
+table.cost tr.sum td { color: var(--text); font-weight: var(--fw-bold); }
+table.cost tr.deposit td { color: var(--warn); font-weight: var(--fw-bold); }
+table.cost small { color: var(--muted); font-weight: var(--fw-regular); }

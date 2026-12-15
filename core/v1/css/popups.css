@@ -16,7 +16,7 @@
 .cost-form .sel { display: flex; }
 .cost-form .sel select { font-weight: var(--fw-regular); padding-right: 34px; }
 .cost-dlg { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); width: min(440px, calc(100% - 32px)); padding: 18px; }
-.cost-dlg::backdrop { background: rgba(0, 0, 0, 0.35); }
+.cost-dlg::backdrop { background: var(--scrim); }
 .cost-form { display: grid; gap: 12px; margin: 0; }
 .cost-form h3 { margin: 0; }
 .cost-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
@@ -27,7 +27,7 @@
    Khung chứa (.pick, .drop-wrap) giữ vị trí; JS fitDrop() chỉnh chiều cao vừa phần còn lại của popup, thiếu chỗ thì mở lên trên (.up) */
 .pick, .drop-wrap { position: relative; }
 .pick-list, .place-sug, .prov-sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; max-height: 260px; overflow: auto; overscroll-behavior: contain; list-style: none; margin: 4px 0 0; padding: 4px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); }
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); }
 .pick-list.up, .place-sug.up, .prov-sug.up { top: auto; bottom: 100%; margin: 0 0 4px; }
 .pick-list[hidden], .place-sug[hidden], .prov-sug[hidden] { display: none; }
 /* nút chọn danh sách tỉnh gợi ý (63 cũ / 34 mới) và các dòng gợi ý địa danh — core/v1/provinces.js (Chuyến mới, Tự lên kế hoạch) */

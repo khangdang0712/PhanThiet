@@ -19,7 +19,7 @@ h1 span { white-space: nowrap; }
 .trip-dates:empty { display: none; }
 .trip-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .trip-facts li {
-    background: rgba(255,255,255,.16);
+    background: color-mix(in srgb, var(--on-hero) 16%, transparent);
     border-radius: var(--r-pill);
     padding: 5px 12px;
     font-size: var(--fs-sm);

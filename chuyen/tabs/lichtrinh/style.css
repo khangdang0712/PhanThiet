@@ -98,27 +98,27 @@
 .mk {
   display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
   background: var(--c); color: var(--on-accent); font: 700 13px/1 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif;
-  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); box-sizing: border-box;
+  border: 2px solid var(--map-ring); box-shadow: 0 1px 4px var(--map-shadow); box-sizing: border-box;
 }
-.mk.alt { width: 20px; height: 20px; margin: 3px; background: #fff; color: var(--c); border: 2px dashed var(--c); font-size: var(--fs-xs); }
-.mk.base { background: #fff; font-size: var(--fs-base); border-color: #1d2a33; }
+.mk.alt { width: 20px; height: 20px; margin: 3px; background: var(--map-ring); color: var(--c); border: 2px dashed var(--c); font-size: var(--fs-xs); }
+.mk.base { background: var(--map-ring); font-size: var(--fs-base); border-color: var(--map-base); }
 .mk-arrow {
   display: block; width: 0; height: 0; margin: 2px 3px;
   border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-left: 12px solid var(--c);
-  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff);
+  filter: drop-shadow(0 0 1.5px var(--map-ring)) drop-shadow(0 0 1px var(--map-ring));
 }
-.mp { display: grid; gap: 3px; min-width: 160px; font: 13px/1.35 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; color: #1d2a33; }
+.mp { display: grid; gap: 3px; min-width: 160px; font: 13px/1.35 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; color: var(--map-text); }
 .mp b { font-size: var(--fs-sm); }
-.mp small { color: #5f6d76; }
-.mp a { margin-top: 4px; font-weight: var(--fw-bold); color: #0e7c8c; }
+.mp small { color: var(--map-muted); }
+.mp a { margin-top: 4px; font-weight: var(--fw-bold); color: var(--map-link); }
 /* Tên địa điểm cạnh ghim — nền tối để tách khỏi nền sáng của bản đồ */
 .leaflet-tooltip.mk-label {
-  padding: 1px 7px; border: 1px solid rgba(255,255,255,.85); border-radius: var(--r-sm); box-shadow: 0 1px 4px rgba(0,0,0,.35);
-  background: #1d2a33; color: var(--on-accent); font: var(--fw-bold) 12px/1.4 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; white-space: nowrap;
+  padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--map-ring) 85%, transparent); border-radius: var(--r-sm); box-shadow: 0 1px 4px var(--map-shadow);
+  background: var(--map-label); color: var(--on-accent); font: var(--fw-bold) 12px/1.4 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif; white-space: nowrap;
 }
 .leaflet-tooltip.mk-label::before { display: none; }
-.leaflet-tooltip.mk-label.alt { background: #4a5a64; font-weight: var(--fw-bold); }
-.leaflet-tooltip.mk-label.base { background: #e8590c; }
+.leaflet-tooltip.mk-label.alt { background: var(--map-label-alt); font-weight: var(--fw-bold); }
+.leaflet-tooltip.mk-label.base { background: var(--map-base-label); }
 .jump-map {
   display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 8px 14px; border-radius: var(--r-pill); cursor: pointer;
   border: 1px solid var(--hero-a); background: var(--sea-soft); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold);
