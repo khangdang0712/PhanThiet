@@ -303,9 +303,13 @@ table.cost small {
 .ed-view-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 6px 14px; border-radius: var(--r-pill); cursor: pointer; }
 .ed-view-btn[aria-pressed="true"] { background: var(--act); color: var(--on-accent); }
 .ed-view-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+/* nút Mở hết / Đóng hết nhóm: góc phải, chữ nhỏ */
+.ed-fold-all { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
+.ed-fold-btn { border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; padding: 4px 2px; cursor: pointer; }
+.ed-fold-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 /* theo nhóm: chữ A, B, C trước tên nhóm; số thứ tự trước mỗi khoản; dòng Tổng cuối danh sách */
 .ed-letter { display: inline-block; min-width: 1.4em; color: var(--sea); }
-.ed-grp .ed-day-name { text-transform: uppercase; }
+.ed-grp .ed-day-name { flex: 1 1 auto; min-width: 0; text-align: left; }
 .ed-no { flex: 0 0 auto; min-width: 1.2em; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
 .ed-per { color: var(--sea); font-size: var(--fs-xs); }
 .ed-who { display: none; }
@@ -321,6 +325,11 @@ table.cost small {
 .ed-grp > summary { padding: 8px 6px; }
 /* đường kẻ mỏng dưới tên nhóm, chỉ khi nhóm đang mở (lúc đóng, viền khung đã là đường kẻ) */
 .ed-grp[open] > summary { border-bottom: 1px solid var(--line); }
+/* mũi tên "›" ở đầu tiêu đề nhóm / ngày, xoay xuống khi mở (kiểu mẫu) */
+.ed-grp > summary::before { content: "›"; flex: 0 0 auto; order: -1; width: 10px; margin-right: 8px; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; text-align: center; transition: transform .15s; }
+.ed-grp[open] > summary::before { transform: rotate(90deg); }
+.ed-grp > summary { list-style: none; }
+.ed-grp > summary::-webkit-details-marker { display: none; }
 .ed-grp .ed-list { padding: 0 0 8px; gap: 0; }
 .ed-grp .ed-list li { border: 0; border-radius: 6px; background: none; overflow: visible; }
 .ed-grp .ed-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
