@@ -213,8 +213,8 @@ table.cost small {
 }
 
 .settle-group.pay .settle-head {
-  background: var(--warn-soft);
-  color: var(--warn);
+  background: var(--sea-soft);
+  color: var(--sea);
 }
 
 .settle-group.back .settle-head {
@@ -335,13 +335,13 @@ table.cost small {
 .ed-grp[open] .ed-chev { transform: rotate(90deg); }
 .ed-grp > summary { list-style: none; }
 .ed-grp > summary::-webkit-details-marker { display: none; }
-.ed-grp .ed-list { padding: 0 0 8px; gap: 0; background: var(--surface-2); }   /* nội dung khoản có nền khác tiêu đề nhóm */
+.ed-grp .ed-list { padding: 0 0 8px; gap: 0; background: var(--sea-soft); }   /* nội dung khoản có nền xanh nhạt, khác tiêu đề nhóm */
 .ed-grp .ed-list li { border: 0; border-radius: 6px; background: none; overflow: visible; }
 .ed-grp .ed-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .ed-grp .ed-list li:nth-child(even) { background: var(--surface); }   /* so le màu: khoản số chẵn khác khoản số lẻ */
 .ed-grp .ed-list li > button { background: none; }
 .ed-grp .ed-list li > .ed-act { border-left: 0; background: none; }
-.ed-grp .ed-list li > .ed-act:hover, .ed-grp .ed-list li > button:hover { background: var(--surface-2); }
+.ed-grp .ed-list li:hover { background: color-mix(in srgb, var(--sea-soft) 60%, var(--surface)); }   /* rê chuột: cả dòng khoản đổi màu */
 .ed-grp + .ed-total, .ed-grp .ed-total { margin: 0 0 12px; border-radius: 0 0 var(--r-md) var(--r-md); }   /* Tổng dính dưới khối nhóm, cách mục Quyết toán một khoảng */
 .ed-grp .cost-edit { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "no title title" "no sub amt" "no per per";
   column-gap: 6px; row-gap: 0; align-items: baseline; padding: 5px 8px; font-size: var(--fs-sm); }
