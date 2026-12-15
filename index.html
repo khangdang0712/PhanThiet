@@ -302,16 +302,20 @@
   async function createTrip(v) {
     const start = new Date(v.start + "T00:00:00"), end = new Date(v.end + "T00:00:00");
     const days = Math.round((end - start) / DAY_MS) + 1, people = Number(v.people), title = v.title.trim();
-    const slug = `${slugify(title)}-${v.start.slice(0, 4)}`;
+    const base = `${slugify(title)}-${v.start.slice(0, 4)}`;
     if (!slugify(title)) throw new Error("Điểm đến chỉ có ký tự đặc biệt, đổi tên khác.");
     const post = async (table, body, prefer) => {
       const res = await fetch(`${SB.url}/rest/v1/${table}`, { method: "POST", headers: { ...authHeaders(), Prefer: prefer }, body: JSON.stringify(body) });
-      if (res.status === 409 && table === "trips") throw new Error("Đã có chuyến dùng tên link này. Đổi điểm đến hoặc năm.");
-      if (!res.ok) throw new Error(`Không tạo được ${table} (HTTP ${res.status})`);
+      if (!res.ok) throw Object.assign(new Error(`Không tạo được ${table} (HTTP ${res.status})`), { status: res.status });
       return prefer.includes("representation") ? res.json() : null;
     };
-    const [trip] = await post("trips", { slug, title, date_range: `${dmy(start)} → ${dmy(end)}/${end.getFullYear()}`, people_count: people,
-      nights: days - 1, is_public: false }, "return=representation");
+    // link trùng (cùng điểm đến, cùng năm, khác ngày): tự thêm số -2, -3… thay vì bắt đổi tên
+    const tripBody = { title, date_range: `${dmy(start)} → ${dmy(end)}/${end.getFullYear()}`, people_count: people, nights: days - 1, is_public: false };
+    let slug = base, trip = null;
+    for (let k = 2; !trip; k++) {
+      try { [trip] = await post("trips", { ...tripBody, slug }, "return=representation"); }
+      catch (e) { if (e.status !== 409 || k > 50) throw e; slug = `${base}-${k}`; }
+    }
     let coverPath = null;   // ảnh bìa đã tải lên (để xoá nếu lỗi)
     try {
       const dayRows = Array.from({ length: days }, (_, i) => {
