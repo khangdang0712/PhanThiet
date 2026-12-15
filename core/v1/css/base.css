@@ -2,29 +2,29 @@
    Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #15100c;
-      --surface: #201913;
-      --surface-2: #2a2119;
-      --text: #eee5d8;
-      --muted: #b09d88;
-      --line: #43362a;
-      --act: #8c6a45;
-      --sea: #d2b48c;
-      --who: #e6c9a0;
-      --sea-soft: #2b2118;
-      --sand: #d2b48c;
-      --deep: #d2b48c;
-      --on-deep: #15100c;
+      --bg: #170d10;
+      --surface: #22141a;
+      --surface-2: #2c1a21;
+      --text: #efe4e2;
+      --muted: #b39ca0;
+      --line: #45303a;
+      --act: #8a3446;
+      --sea: #e0a49a;
+      --who: #f0b8c0;
+      --sea-soft: #2e1a20;
+      --sand: #e0a49a;
+      --deep: #e0a49a;
+      --on-deep: #170d10;
       --ok: #9fcf7f;
       --ok-soft: #1f2a17;
-      --warn: #e9a45f;
-      --warn-soft: #3a2715;
-      --bad: #f08a78;
-      --bad-soft: #3d1f1a;
+      --warn: #eba46a;
+      --warn-soft: #3a2416;
+      --bad: #f28a8a;
+      --bad-soft: #3d1c20;
       --shadow: none;
-      --hero-a: #3d2b20;
-      --hero-b: #1c140e;
-      --on-hero: #ecd9bd;
+      --hero-a: #4a1824;
+      --hero-b: #1e0a10;
+      --on-hero: #f3d3c8;
       color-scheme: dark;
     }
   }

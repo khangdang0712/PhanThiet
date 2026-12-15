@@ -28,24 +28,24 @@
   --fw-regular: 400; --fw-bold: 700;   /* độ đậm chung cả trang: chỉ 2 mức (chữ thường / nhấn); Arial chỉ có 400 và 700 */
   --on-accent: #ffffff;    /* chữ trên nền hành động / đậm */
   /* lớp phủ và bóng: nền mờ sau popup, nút đặt trên ảnh, bóng của popup nhỏ */
-  --scrim: rgba(21,16,12,.45);           /* nền mờ phía sau popup / hộp thoại */
-  --overlay: rgba(21,16,12,.6);          /* nút, nhãn đặt chồng lên ảnh */
-  --overlay-soft: rgba(21,16,12,.45);
-  --shadow-pop: 0 6px 20px rgba(21,16,12,.2);
+  --scrim: rgba(23,13,16,.45);           /* nền mờ phía sau popup / hộp thoại */
+  --overlay: rgba(23,13,16,.6);          /* nút, nhãn đặt chồng lên ảnh */
+  --overlay-soft: rgba(23,13,16,.45);
+  --shadow-pop: 0 6px 20px rgba(23,13,16,.2);
   /* xem ảnh toàn màn hình: luôn nền tối dù trang đang sáng hay tối */
-  --lb-bg: #120d0a;
-  --lb-text: #f1e8dc;
-  --lb-muted: #a8988a;
+  --lb-bg: #140a0d;
+  --lb-text: #f5e9e6;
+  --lb-muted: #ad989b;
   /* bản đồ: nền bản đồ luôn sáng nên các màu này giống nhau ở cả hai chế độ */
   --map-ring: #ffffff;                   /* viền trắng quanh ghim và đường đi */
-  --map-shadow: rgba(21,16,12,.35);
-  --map-text: #2b2019;                   /* chữ trong ô thông tin (popup Leaflet nền trắng) */
-  --map-muted: #6f5f50;
-  --map-link: #8c6a45;
-  --map-label: #3d2b20;                  /* nhãn tên cạnh ghim */
-  --map-label-alt: #6f5f50;              /* nhãn của điểm phương án khác */
-  --map-base: #3d2b20;                   /* ghim chỗ ở (🏨) */
-  --map-base-label: #b5651d;             /* nhãn và nút chọn của chỗ ở */
+  --map-shadow: rgba(23,13,16,.35);
+  --map-text: #2a1a1e;                   /* chữ trong ô thông tin (popup Leaflet nền trắng) */
+  --map-muted: #6e5a5e;
+  --map-link: #a8636a;
+  --map-label: #5a1f2b;                  /* nhãn tên cạnh ghim */
+  --map-label-alt: #6e5a5e;              /* nhãn của điểm phương án khác */
+  --map-base: #5a1f2b;                   /* ghim chỗ ở (🏨) */
+  --map-base-label: #a8636a;             /* nhãn và nút chọn của chỗ ở */
   --map-route: #1971c2;                  /* đường chỉ đường trong trang */
   --map-start: #2f9e44;                  /* điểm xuất phát khi chỉ đường */
   /* màu từng ngày / từng chặng trên bản đồ (JS đọc danh sách này, cách nhau bằng dấu cách) */
@@ -53,54 +53,54 @@
   --map-leg-colors: #e03131 #1971c2 #f08c00 #2f9e44 #9c36b5 #0c8599 #d6336c #5c940d #4263eb #a61e4d #e8590c #364fc7;
 }
 :root {
-    --bg: #f5efe6;           /* bảng màu "Be cát và nâu socola" (chọn 15/12) */
-    --surface: #fffaf3;
-    --surface-2: #efe5d6;
-    --text: #2b2019;
-    --muted: #6f5f50;
-    --line: #dccbb3;
-    --act: #7a5232;          /* hành động: nút chính, đang chọn (nâu socola) */
-    --sea: #8c6a45;          /* màu nhấn: chữ nhấn, mũi tên, liên kết (nâu caramel) */
-    --who: #6e4a2c;          /* tên người chi và icon */
-    --sea-soft: #f3e8d8;
-    --sand: #d2b48c;
-    --deep: #3d2b20;         /* khối đậm: thanh Tổng (nâu socola) */
-    --on-deep: #ecd9bd;      /* chữ trên khối đậm (be cát) */
+    --bg: #f8f3f1;           /* bảng màu "Rượu vang và vàng hồng" (thử 15/12) */
+    --surface: #fffbfa;
+    --surface-2: #f2e7e4;
+    --text: #2a1a1e;
+    --muted: #6e5a5e;
+    --line: #e3cfcb;
+    --act: #7a2a3a;          /* hành động: nút chính, đang chọn (rượu vang) */
+    --sea: #a8636a;          /* màu nhấn: chữ nhấn, mũi tên, liên kết (vàng hồng) */
+    --who: #7a2a3a;          /* tên người chi và icon */
+    --sea-soft: #f6e6e3;
+    --sand: #e0a49a;
+    --deep: #5a1f2b;         /* khối đậm: thanh Tổng (rượu vang) */
+    --on-deep: #f3d3c8;      /* chữ trên khối đậm (hồng nhạt) */
     --ok: #4d7a3a;
     --ok-soft: #e6eedb;
-    --warn: #a85a1c;
-    --warn-soft: #f7e6d2;
-    --bad: #a8382c;
-    --bad-soft: #f6dcd6;
-    --shadow: 0 1px 2px rgba(61,43,32,.06), 0 6px 18px rgba(61,43,32,.07);
-    --hero-a: #4a3426;
-    --hero-b: #2a1d15;
-    --on-hero: #ecd9bd;
+    --warn: #b35a1f;
+    --warn-soft: #f8e4d6;
+    --bad: #b0303a;
+    --bad-soft: #f8dcdc;
+    --shadow: 0 1px 2px rgba(42,26,30,.06), 0 6px 18px rgba(42,26,30,.07);
+    --hero-a: #5a1f2b;
+    --hero-b: #2e0f17;
+    --on-hero: #f3d3c8;
   }
 :root[data-theme="dark"] {
-    --bg: #15100c;
-    --surface: #201913;
-    --surface-2: #2a2119;
-    --text: #eee5d8;
-    --muted: #b09d88;
-    --line: #43362a;
-    --act: #8c6a45;
-    --sea: #d2b48c;
-    --who: #e6c9a0;
-    --sea-soft: #2b2118;
-    --sand: #d2b48c;
-    --deep: #d2b48c;
-    --on-deep: #15100c;
+    --bg: #170d10;
+    --surface: #22141a;
+    --surface-2: #2c1a21;
+    --text: #efe4e2;
+    --muted: #b39ca0;
+    --line: #45303a;
+    --act: #8a3446;
+    --sea: #e0a49a;
+    --who: #f0b8c0;
+    --sea-soft: #2e1a20;
+    --sand: #e0a49a;
+    --deep: #e0a49a;
+    --on-deep: #170d10;
     --ok: #9fcf7f;
     --ok-soft: #1f2a17;
-    --warn: #e9a45f;
-    --warn-soft: #3a2715;
-    --bad: #f08a78;
-    --bad-soft: #3d1f1a;
+    --warn: #eba46a;
+    --warn-soft: #3a2416;
+    --bad: #f28a8a;
+    --bad-soft: #3d1c20;
     --shadow: none;
-    --hero-a: #3d2b20;
-    --hero-b: #1c140e;
-    --on-hero: #ecd9bd;
+    --hero-a: #4a1824;
+    --hero-b: #1e0a10;
+    --on-hero: #f3d3c8;
     color-scheme: dark;
   }
 /* thanh cuộn mỏng, mờ, mềm: Firefox và Chrome/Safari */
