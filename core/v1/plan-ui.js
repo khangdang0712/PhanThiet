@@ -7,6 +7,7 @@
    Sửa trường nhập nào thì quay về bước 1. Lỗi giữa chừng thì xoá các dòng vừa thêm. */
 (function () {
   const DAY_MS = 86400000, MIN_BUDGET = 100000, MAX_DAYS = 30;
+  const ROAD_MODES = ["car", "rent", "bike"];   // đi bằng xe: người dùng chọn số xe (ô tô thêm số chỗ)
   const money = v => moneyValue(v) || 0;   // ô tiền dùng chung của app.js (moneyField): hiểu cả "10tr", "1,5tr"
   const vnd = n => fmtVnd(Math.round(n || 0));
   const dmy = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -31,10 +32,15 @@
       <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
       <p class="qd-sum" id="plan-sum"></p>
       <p class="nt-note" id="plan-days"></p>
+      <label class="chk"><input type="checkbox" name="nostay"> Không cần chỗ ở (đã có nhà hoặc đi trong ngày)</label>
       <label><span class="lbl">Tổng ngân sách (đ) <span class="req">*</span></span>${moneyField('name="budget" placeholder="vd 10.000.000"', "", "budget")}</label>
-      <label><span class="lbl">Đi bằng</span><span class="sel"><select name="travel">
-        <option value="auto">Tự chọn theo quãng đường</option><option value="car">Ô tô</option><option value="bus">Xe khách</option><option value="plane">Máy bay</option>
-      </select></span></label>
+      <div class="veh-row">
+        <label><span class="lbl">Đi bằng</span><span class="sel"><select name="travel">
+          <option value="auto">Tự chọn theo quãng đường</option><option value="car">Ô tô riêng</option><option value="rent">Ô tô thuê</option><option value="bike">Xe máy</option><option value="bus">Xe khách</option><option value="plane">Máy bay</option>
+        </select></span></label>
+        <label class="veh-field" hidden><span class="lbl">Số xe <span class="req">*</span></span><span class="sel"><select name="vehicles"><option value="">Chọn…</option>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1} xe</option>`).join("")}</select></span></label>
+        <label class="seat-field" hidden><span class="lbl">Số chỗ <span class="req">*</span></span><span class="sel"><select name="seats"><option value="4">4 chỗ</option><option value="7">7 chỗ</option><option value="16">16 chỗ</option></select></span></label>
+      </div>
       <div class="nt-preview" id="plan-preview" hidden></div>
       <p class="ed-msg" id="plan-msg"></p>
       <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="plan-cancel">Huỷ</button>
@@ -54,12 +60,20 @@
     if (!dlg.dataset.wired) {   // gắn sự kiện một lần cho hộp thoại (nội dung vẽ lại mỗi lần mở)
       dlg.dataset.wired = "1";
       dlg.addEventListener("input", onInput);
+      dlg.addEventListener("change", e => { if (e.target.name === "travel") syncVehicle(); });
       dlg.addEventListener("change", e => { if (e.target.name !== "stay" && e.target.name !== "stier") refresh(); });
       dlg.addEventListener("click", onClick);
     }
     dur.set(n);   // mặc định: số ngày đã có của chuyến
+    syncVehicle();
     addCloseX(dlg); dlg.showModal();
     refresh();
+  }
+  // ô Số xe hiện khi đi bằng xe; ô Số chỗ chỉ với ô tô (riêng hoặc thuê)
+  function syncVehicle() {
+    const t = form.elements.travel.value;
+    form.querySelector(".veh-field").hidden = !ROAD_MODES.includes(t);
+    form.querySelector(".seat-field").hidden = !(t === "car" || t === "rent");
   }
   function onClick(e) {
     const t = e.target.closest("button"); if (!t) return;
@@ -72,7 +86,8 @@
   const values = () => {
     const f = form.elements;
     return { title: f.dest.value.trim(), dest: f.dest.value.trim(), origin: f.origin.value.trim(), start: f.start.value, end: f.end.value,
-      people: Number(f.people.value), budget: money(f.budget.value), mode: f.travel.value };
+      people: Number(f.people.value), budget: money(f.budget.value), mode: f.travel.value,
+      vehicles: Number(f.vehicles.value) || 0, seats: Number(f.seats.value) || 7, noStay: f.nostay.checked };
   };
   const missing = () => {
     const f = form.elements, miss = [];
@@ -82,12 +97,18 @@
     if (!f.end.value) miss.push(dur.mode() === "x" ? "Ngày về" : "Số ngày");
     if (!f.people.value) miss.push("Số người");
     if (!money(f.budget.value)) miss.push("Tổng ngân sách");
+    if (ROAD_MODES.includes(f.travel.value) && !f.vehicles.value) miss.push("Số xe");
     return miss;
   };
   const check = () => {
     const f = form.elements, n = Number(f.people.value);
     if (f.people.value && (!Number.isInteger(n) || n < 1 || n > 50)) return "Số người từ 1 đến 50.";
     if (f.budget.value && money(f.budget.value) < MIN_BUDGET) return `Ngân sách tối thiểu ${vnd(MIN_BUDGET)}.`;
+    // đi xe riêng / thuê / xe máy: số xe × số chỗ (xe máy 2 người) phải đủ cho số người
+    if (ROAD_MODES.includes(f.travel.value) && f.vehicles.value && f.people.value && Number.isInteger(n)) {
+      const per = f.travel.value === "bike" ? 2 : Number(f.seats.value) || 7, cap = Number(f.vehicles.value) * per;
+      if (cap < n) return `${Number(f.vehicles.value)} xe ${f.travel.value === "bike" ? "" : per + " chỗ "}chỉ chở được ${cap} người, cần thêm xe hoặc chọn loại xe lớn hơn.`;
+    }
     if (f.start.value && f.end.value) {
       const d = dur.days();
       if (d < 1) return "Ngày về phải từ ngày đi trở đi.";
@@ -107,7 +128,8 @@
     preview.hidden = !prep;
     backBtn.hidden = !prep?.ok;
     backBtn.textContent = step === 3 ? "← Đổi chỗ ở" : "Tìm lại";
-    goBtn.textContent = step === 1 ? "Tìm chỗ ở" : step === 2 ? "Xếp lịch" : draft.ok ? "Áp dụng" : "Xếp lịch";
+    const noStay = f.nostay.checked;   // không cần chỗ ở: bỏ bước chọn chỗ ở, xếp lịch luôn
+    goBtn.textContent = step === 1 ? (noStay ? "Xếp lịch" : "Tìm chỗ ở") : step === 2 ? "Xếp lịch" : draft.ok ? "Áp dụng" : "Xếp lịch";
     goBtn.disabled = busy || miss.length > 0 || !!err;
     if (busy) return;
     msgEl.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : err;
@@ -291,7 +313,7 @@
       }
       // khoảng ngày của chuyến (trang chủ, đầu trang) — cùng dạng với lúc tạo chuyến: "09/01 → 11/01/2027"
       const a = new Date(plan.input.start + "T00:00:00"), b = new Date(plan.input.end + "T00:00:00");
-      await patch(`trips?id=eq.${TRIP.tripId}`, { date_range: `${dmy(a)} → ${dmy(b)}/${b.getFullYear()}`, nights: n - 1 });
+      await patch(`trips?id=eq.${TRIP.tripId}`, { date_range: `${dmy(a)} → ${dmy(b)}/${b.getFullYear()}`, nights: n - 1, budget_vnd: plan.input.budget || null });   // ngân sách đã nhập (db/021)
       // chọn ít ngày hơn: khoản chi cũ của ngày bị bỏ giữ lại nhưng bỏ gắn ngày / giờ, rồi xoá các ngày cuối (ngày trống, chưa có khung giờ)
       if (n < old) {
         await patch(`costs?trip_id=eq.${TRIP.tripId}&day_number=gt.${n}`, { day_number: null, time_label: null });

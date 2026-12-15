@@ -16,12 +16,15 @@ const PLANNER_CONFIG = {
 
   // Đi lại từ nơi xuất phát đến điểm đến (khứ hồi). km = quãng đường lái xe một chiều (OSRM).
   transport: {
-    car:   { name: "Ô tô (xăng + phí đường)", perKm: 3000, seats: 7 },          // mỗi xe, mỗi km
+    car:   { name: "Ô tô riêng (xăng + phí đường)", perKm: 3000 },              // mỗi xe, mỗi km; số xe và số chỗ người dùng chọn
+    rent:  { name: "Ô tô thuê (xăng + phí đường + tiền thuê)", perKm: 3000,
+             rentPerDay: { 4: 900000, 7: 1200000, 16: 2000000 } },              // giá thuê giả định mỗi xe mỗi ngày theo số chỗ — ước tính, cần kiểm tra
+    bike:  { name: "Xe máy (xăng)", perKm: 700, seatsPer: 2 },                  // mỗi xe, mỗi km; mỗi xe chở tối đa 2 người
     bus:   { name: "Xe khách", perKmPerPerson: 1000, min: 150000 },             // mỗi người, mỗi km, tối thiểu mỗi chiều
     plane: { name: "Máy bay", basePerPerson: 1200000, perKmPerPerson: 1500 },   // khứ hồi mỗi người
   },
   // Đi lại tại chỗ mỗi ngày: đi ô tô thì tính xăng theo km; xe khách / máy bay thì taxi theo nhóm 4 người
-  local: { carKmPerDay: 40, taxiPerGroupPerDay: 300000, taxiGroupSize: 4 },
+  local: { carKmPerDay: 40, bikeKmPerDay: 30, taxiPerGroupPerDay: 300000, taxiGroupSize: 4 },
 
   // Mức chỗ ở (giá 1 phòng / đêm). Thuật toán chọn mức cao nhất mà ngân sách cho phép.
   stayTiers: [

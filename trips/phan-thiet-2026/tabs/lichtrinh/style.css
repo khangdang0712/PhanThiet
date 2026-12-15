@@ -157,7 +157,9 @@
 
 /* ===== ✨ Tự lên kế hoạch (core/v1/plan-ui.js): nút trên đầu tab khi lịch trình trống, hộp 3 bước ===== */
 .plan-cta:empty { display: none; }
-.plan-cta { margin: 0 0 16px; padding: 12px; border: 1px dashed var(--sea); border-radius: var(--r-md); background: var(--sea-soft); }
+.plan-cta { margin: 0 0 16px; }
+/* hộp "Tự lên kế hoạch" (lịch còn trống) có khung nét đứt; khi đã có lịch thì chỉ còn nút gợi ý, không khung */
+.plan-cta:has(.plan-open) { padding: 12px; border: 1px dashed var(--sea); border-radius: var(--r-md); background: var(--sea-soft); }
 .plan-open { padding: 8px 14px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
 .plan-cta .hint { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-sm); }
 #plan-form .cost-dlg-btns button { white-space: nowrap; }
@@ -199,3 +201,6 @@
 .nt-stay-price { flex: none; text-align: right; }
 .nt-stay-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 10px 8px; font-size: var(--fs-xs); }
 .nt-stay-links a { color: var(--sea); font-weight: 700; }
+
+/* nút ✨ Gợi ý chỉnh lịch: đúng kiểu nút Gợi ý chỗ ở (tab Phòng, .st-suggest) */
+.gsug-open { width: 100%; padding: 7px 12px; border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }

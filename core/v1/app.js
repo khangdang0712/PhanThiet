@@ -267,7 +267,7 @@ function renderToday() {
 }
 function renderItinerary() {
   if (!tabLoaded.lichtrinh) return;   // HTML của tab Lịch trình chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
-  $("itin-title").textContent = TRIP.itineraryTitle || "Lịch trình";
+  $("itin-title").hidden = true;   // tiêu đề "Lịch trình" (tên chuyến) không hiện nữa
   $("itin-intro").textContent = itinIntro;
   $("itin-intro").insertAdjacentHTML("afterend", dataSourceNote());
   renderPlanCta();
@@ -298,16 +298,97 @@ let autoTabDone = false;
 // nút "✨ Tự lên kế hoạch": chỉ editor, chỉ khi chuyến có ngày nhưng chưa có khung giờ nào (không ghi đè lịch trình đã có)
 function renderPlanCta() {
   const box = $("plan-cta"); if (!box) return;
-  const show = canEditItin() && !!TRIP.tripId && ITINERARY.length > 0 && ITINERARY.every(d => d._id && !d.slots?.length);
-  box.innerHTML = show ? `<button type="button" class="plan-open">✨ Tự lên kế hoạch</button>
-    <p class="hint">Nhập nơi xuất phát và ngân sách: tự tìm chỗ ở, điểm tham quan, quán ăn và xếp lịch cho ${ITINERARY.length} ngày, kèm chi phí ước tính.</p>` : "";
+  const empty = canEditItin() && !!TRIP.tripId && ITINERARY.length > 0 && ITINERARY.every(d => d._id && !d.slots?.length);
+  const planned = canEditItin() && ITINERARY.some(d => d.slots?.length);
+  box.innerHTML = empty ? `<button type="button" class="plan-open">✨ Tự lên kế hoạch</button>
+    <p class="hint">Nhập nơi xuất phát và ngân sách: tự tìm chỗ ở, điểm tham quan, quán ăn và xếp lịch cho ${ITINERARY.length} ngày, kèm chi phí ước tính.</p>`
+    : planned ? `<button type="button" class="gsug-open">✨ Gợi ý chỉnh lịch</button>` : "";
+}
+// khoảng cách đường chim bay (km) giữa hai toạ độ [lat, lng]
+const kmBetween = (a, b) => {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+// gợi ý chỉnh theo quy tắc: mỗi gợi ý có danh sách khung liên quan để người dùng chọn cần sửa cái nào
+function suggestItems() {
+  const out = [], FOOD = /ăn|cà phê|cafe|uống/i;
+  ITINERARY.forEach((day, di) => {
+    const slots = (day.slots || []).filter(s => s.kind !== "rest");
+    const label = `Ngày ${di + 1}`;
+    if (slots.length > 5) out.push({ text: `${label} có ${slots.length} khung giờ, có thể bớt bớt cho đỡ gấp.`, cands: slots.map((s, si) => ({ di, si, name: `${s.time || ""} ${s.title}`.trim() })) });
+    if (slots.length && slots.every(s => FOOD.test(s.title || ""))) out.push({ text: `${label} chỉ có ăn uống, có thể thêm một điểm tham quan.`, cands: [{ di, si: null, name: "Thêm khung mới cho ngày này" }] });
+    slots.forEach((s, si) => {
+      if (si === 0 || !s.ll || !slots[si - 1].ll) return;
+      const d = kmBetween(slots[si - 1].ll, s.ll);
+      if (d > 25) out.push({ text: `${label}: từ “${slots[si - 1].title}” đến “${s.title}” cách khoảng ${Math.round(d)} km, có thể đổi thứ tự hoặc bỏ một điểm.`, cands: [{ di, si: si - 1, name: slots[si - 1].title }, { di, si, name: s.title }] });
+    });
+    // đổi thứ tự: sắp các khung có toạ độ theo đường đi gần nhất (giữ khung đầu), nếu ngắn hơn rõ rệt thì gợi ý
+    const pts = slots.map((s, si) => ({ s, si })).filter(x => x.s.ll && !/^(Xuất phát|Về |Trả phòng|Nhận phòng)/.test(x.s.title || ""));   // bỏ điểm xuất phát / về / nhận, trả phòng (cố định)
+    if (pts.length >= 3) {
+      const len = seq => seq.slice(1).reduce((t, x, k) => t + kmBetween(seq[k].s.ll, x.s.ll), 0);
+      const left = pts.slice(1), route = [pts[0]];
+      while (left.length) {
+        const last = route[route.length - 1], k = left.reduce((b, x, i) => kmBetween(last.s.ll, x.s.ll) < kmBetween(last.s.ll, left[b].s.ll) ? i : b, 0);
+        route.push(left.splice(k, 1)[0]);
+      }
+      const now = len(pts), best = len(route);
+      if (now - best > 3 && best < now * 0.85) {
+        const order = route.map(x => x.s.title).join(" → ");
+        out.push({ text: `${label}: nên đi theo thứ tự ${order} (đi ngắn hơn khoảng ${Math.round(now - best)} km).`, cands: pts.map(x => ({ di, si: x.si, name: x.s.title })) });
+      }
+    }
+    slots.forEach((s, si) => { if (!s.ll && s.title) out.push({ text: `${label}: “${s.title}” chưa có toạ độ nên không hiện trên bản đồ.`, cands: [{ di, si, name: s.title }] }); });
+  });
+  // vượt ngân sách: tổng chi ước tính (khoản ước tính) so với ngân sách đã đặt; gợi ý bớt các khoản tốn nhất
+  if (TRIP.budget) {
+    const est = (TRIP.costRows || []).filter(r => r.kind === "estimate");
+    const total = est.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
+    if (total > TRIP.budget) {
+      const top = [...est.filter(r => r.day_number)].sort((a, b) => (Number(b.amount_vnd) || 0) - (Number(a.amount_vnd) || 0)).slice(0, 4);
+      // khoản gắn ngày (day_number = ngày thứ N) tìm được khung giờ thì mở đúng khung; khoản "Chung" không có khung
+      const cands = top.filter(r => r.day_number).map(r => {
+        const di = r.day_number - 1, si = (ITINERARY[di]?.slots || []).findIndex(s => s.time === r.time_label);
+        return { di, si: si >= 0 ? si : null, name: `${r.label} (${fmtVnd(r.amount_vnd)})` };
+      }).filter(c => ITINERARY[c.di] && c.si != null);   // chỉ những khoản tìm được đúng khung giờ
+      out.unshift({ text: `Tổng chi ước tính ${fmtVnd(total)} đang vượt ngân sách ${fmtVnd(TRIP.budget)} khoảng ${fmtVnd(total - TRIP.budget)}. Các khoản tốn nhất có thể cân nhắc bớt:`, cands });
+    }
+  }
+  return out;
+}
+function openSuggestions() {
+  const items = suggestItems();
+  const dlg = itinDialog("suggest-dlg");
+  // kiểu như hộp Gợi ý chỗ ở (tab Phòng): thẻ sug-item, nút bên phải, chân hộp là nút Đóng
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>✨ Gợi ý chỉnh lịch</h3>
+    ${items.length ? `<div class="sug-list">${items.map((it, i) => `<div class="sug-item">
+        <div class="sug-main">${esc(it.text)}</div>
+        <button type="button" class="gsug-pick" data-i="${i}">Chọn khung ›</button></div>`).join("")}</div>`
+      : `<p class="hint">Chưa có gợi ý nào, lịch đang khá ổn.</p>`}
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="gsug-close">Đóng</button></div></form>`;
+  dlg._items = items;
+  addCloseX(dlg); dlg.showModal();
+}
+// bước 2: hỏi người dùng muốn sửa khung nào trong các khung liên quan
+function openSuggestPick(i) {
+  const dlg = $("suggest-dlg"), it = dlg._items?.[i]; if (!it) return;
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>Bạn muốn sửa khung nào?</h3>
+    <p class="hint">${esc(it.text)}</p>
+    <div class="sug-list">${it.cands.map((c, k) => `<div class="sug-item">
+        <div class="sug-main">${esc(c.name)}</div>
+        <button type="button" class="gsug-cand" data-k="${k}">Sửa ›</button></div>`).join("")}</div>
+    <div class="cost-dlg-btns"><button type="button" class="gsug-back">‹ Quay lại gợi ý</button><span class="grow"></span><button type="button" class="gsug-close">Đóng</button></div></form>`;
+  dlg._pick = it; addCloseX(dlg);
 }
 let planUiReady = null;
 // core/v1/plan-ui.js (+ planner-config.js, planner.js, provinces.js, datepick.js): chỉ tải khi bấm "✨ Tự lên kế hoạch"
 async function openPlanUi() {
   try {
     planUiReady ||= Promise.all([loadPlanner(), loadScript(new URL("provinces.js?v=1", CORE_URL)), loadScript(new URL("datepick.js?v=1", CORE_URL))])
-      .then(() => loadScript(new URL("plan-ui.js?v=8", CORE_URL)));
+      .then(() => loadScript(new URL("plan-ui.js?v=11", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -357,6 +438,7 @@ function applyItinerary(d, src, at) {
     TRIP.base = !ch ? b0 : b0 && fold(b0.name) === fold(ch.name) ? b0 : ch.ll ? { name: ch.name, ll: ch.ll, map: mapQ } : { name: ch.name, map: mapQ };
   }
   TRIP.qrPath = d.qrPath || null;
+  TRIP.budget = d.budget ?? null;   // ngân sách chuyến (db/021), null = chưa đặt
   TRIP.tabVisibility = d.tabVisibility || {};   // tab nào hiện cho người xem (cột tab_visibility, db/009)   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
   TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
@@ -486,12 +568,12 @@ let directionsReady = null;
 let plannerConfReady = null, plannerReady = null;
 function loadPlannerConfig() {
   if (typeof PLANNER_CONFIG !== "undefined") return Promise.resolve();
-  plannerConfReady ||= loadScript(new URL("../../planner-config.js?v=4", CORE_URL));
+  plannerConfReady ||= loadScript(new URL("../../planner-config.js?v=5", CORE_URL));
   plannerConfReady.catch(() => { plannerConfReady = null; });
   return plannerConfReady;
 }
 function loadPlanner() {
-  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=6", CORE_URL)));
+  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=8", CORE_URL)));
   plannerReady.catch(() => { plannerReady = null; });
   return plannerReady;
 }
@@ -2605,7 +2687,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=64` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=69` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2768,6 +2850,11 @@ const CLICKS = [
   [".sl-down", el => moveSlot(+el.dataset.d, +el.dataset.s, 1)],
   [".day-edit", el => openDayDialog(+el.dataset.d)],
   [".plan-open", () => openPlanUi()],
+  [".gsug-open", () => openSuggestions()],
+  [".gsug-pick", el => openSuggestPick(+el.dataset.i)],
+  [".gsug-back", () => openSuggestions()],
+  [".gsug-cand", el => { const c = $("suggest-dlg")._pick?.cands[+el.dataset.k]; $("suggest-dlg").close(); if (c) openSlotDialog(c.di, c.si); }],   // si = null: thêm khung mới cho ngày đó }],
+  [".gsug-close", el => el.closest("dialog").close()],
   [".slot-cancel", () => $("slot-dlg").close()],
   [".img-add-btn", () => addImgFromForm()],
   [".ch-add", () => addChoiceRow()],

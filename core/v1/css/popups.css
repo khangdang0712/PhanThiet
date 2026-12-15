@@ -198,3 +198,15 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 .sug-acts .btn-link { padding: 5px 10px; font-size: var(--fs-xs); }
 .cost-form .st-add { padding: 5px 10px; border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
 .st-add:disabled { opacity: .6; cursor: default; }
+
+/* Tự lên kế hoạch: Đi bằng + Số xe + Số chỗ cùng một hàng (điện thoại xếp dọc) */
+.veh-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.veh-row > label:first-child { grid-column: 1 / -1; }
+.veh-row .sel { display: flex; min-width: 0; }
+.veh-row label[hidden] { display: none; }
+
+/* gợi ý chỉnh lịch (tab Lịch trình, chế độ Sửa): nút trong thẻ sug-item như hộp Gợi ý chỗ ở (tab Phòng) */
+.gsug-pick, .gsug-cand { border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+.gsug-back { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 7px 12px; cursor: pointer; }
+.gsug-pick:focus-visible, .gsug-cand:focus-visible, .gsug-back:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.sug-item .gsug-pick, .sug-item .gsug-cand { align-self: center; }   /* nút căn giữa theo chiều dọc trong thẻ gợi ý */

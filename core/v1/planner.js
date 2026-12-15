@@ -31,17 +31,28 @@
     const mid = days - 2;
     return { breakfast: days - 1, meal: 2 * days - 1, cafe: mid, visits: Math.min(perDay, 1) * 2 + mid * perDay };
   }
+  const ROAD = ["car", "rent", "bike"];   // đi bằng xe do người dùng chọn số xe (và số chỗ với ô tô)
   function pickMode(mode, kmOneWay) { return mode && mode !== "auto" ? mode : kmOneWay > 600 ? "plane" : "car"; }
-  function transportCost(mode, kmOneWay, people, cfg) {
+  // tổng tiền đi lại (khứ hồi): xe × km × đơn giá, ô tô thuê cộng tiền thuê theo số ngày
+  function transportCost(mode, kmOneWay, people, cfg, vehicles = 1, seats = 7, days = 1) {
     const t = cfg.transport[mode];
-    if (mode === "car") return 2 * kmOneWay * t.perKm * Math.ceil(people / t.seats);
+    if (mode === "car" || mode === "bike") return 2 * kmOneWay * t.perKm * vehicles;
+    if (mode === "rent") return 2 * kmOneWay * t.perKm * vehicles + (t.rentPerDay[seats] || 0) * vehicles * days;
     if (mode === "bus") return 2 * people * Math.max(kmOneWay * t.perKmPerPerson, t.min);
     return people * (t.basePerPerson + kmOneWay * t.perKmPerPerson);
   }
-  function localCost(mode, days, people, cfg) {
+  // đi lại tại chỗ mỗi ngày theo số xe đã chọn
+  function localCost(mode, days, people, cfg, vehicles = 1) {
     const l = cfg.local;
-    if (mode === "car") return l.carKmPerDay * days * cfg.transport.car.perKm * Math.ceil(people / cfg.transport.car.seats);
+    if (mode === "car" || mode === "rent") return l.carKmPerDay * days * cfg.transport.car.perKm * vehicles;
+    if (mode === "bike") return l.bikeKmPerDay * days * cfg.transport.bike.perKm * vehicles;
     return Math.ceil(people / l.taxiGroupSize) * days * l.taxiPerGroupPerDay;
+  }
+  // đủ chỗ không: ô tô = số xe × số chỗ, xe máy = số xe × 2 người
+  function capacityOf(mode, people, vehicles, seats, cfg) {
+    if (!ROAD.includes(mode)) return null;
+    const per = mode === "bike" ? cfg.transport.bike.seatsPer : seats;
+    return { per, vehicles, people, short: vehicles * per < people };
   }
   // chi phí từng hạng mục theo mức đã chọn (lv = { stay, food, fun } là chỉ số trong các bảng mức)
   function parts(lv, ctx, cfg) {
@@ -60,15 +71,19 @@
      lặp: nâng hạng mục đang "đói" nhất (tiền / (tỷ lệ mong muốn × avail) nhỏ nhất) nếu còn vừa ngân sách,
      không vừa thì khoá hạng mục đó. Hết hạng mục nâng được thì dừng. Không bao giờ vượt avail.          */
   function budgetPlan(input, cfg) {
-    const { budget, people, days } = input, nights = Math.max(days - 1, 0);
+    const { budget, people, days } = input;
+    // không cần chỗ ở (đã có nhà hoặc đi trong ngày): không đêm nào, không phòng, không tiền phòng
+    const nights = input.noStay ? 0 : Math.max(days - 1, 0);
     const mode = pickMode(input.mode, input.km);
-    const rooms = Math.ceil(people / cfg.roomCapacity);
-    const transport = roundUp(transportCost(mode, input.km, people, cfg));
-    const ctx = { days, people, rooms, nights, local: roundUp(localCost(mode, days, people, cfg)), stayTotal: input.stayTotal ?? null };
+    const rooms = input.noStay ? 0 : Math.ceil(people / cfg.roomCapacity);
+    const vehicles = Math.max(1, Number(input.vehicles) || 1), seats = Number(input.seats) || 7;
+    const transport = roundUp(transportCost(mode, input.km, people, cfg, vehicles, seats, days));
+    const ctx = { days, people, rooms, nights, local: roundUp(localCost(mode, days, people, cfg, vehicles)), stayTotal: input.stayTotal ?? null };
     const reserve = Math.floor(budget * cfg.reservePct);
     const avail = budget - transport - reserve;
     const lv = { stay: 0, food: 0, fun: 0 };
-    const base = { mode, modeName: cfg.transport[mode].name, km: Math.round(input.km), transport, reserve, rooms, nights, avail, steps: [] };
+    const base = { mode, modeName: vehicleName(mode, vehicles, seats, cfg), km: Math.round(input.km), transport, reserve, rooms, nights, noStay: !!input.noStay, avail, steps: [],
+      vehicles, seats: ROAD.includes(mode) && mode !== "bike" ? seats : null, capacity: capacityOf(mode, people, vehicles, seats, cfg) };
     const cost0 = sum(parts(lv, ctx, cfg));
     if (cost0 > avail) {
       const minBudget = roundUp((transport + cost0) / (1 - cfg.reservePct), 100000);
@@ -88,6 +103,15 @@
     const p = parts(lv, ctx, cfg);
     return { ...base, ok: true, lv, parts: p, tierNames: { stay: ctx.stayTotal != null ? "Chỗ ở đã chọn" : cfg.stayTiers[lv.stay].name, food: cfg.foodTiers[lv.food].name, fun: cfg.funTiers[lv.fun].name },
       total: transport + sum(p), counts: counts(days, cfg.funTiers[lv.fun].perDay) };
+  }
+
+  // tên phương tiện đầy đủ, vd "Ô tô riêng 2 xe 7 chỗ (xăng + phí đường)"
+  function vehicleName(mode, vehicles, seats, cfg) {
+    const t = cfg.transport[mode];
+    if (!ROAD.includes(mode)) return t.name;
+    const kind = mode === "bike" ? "Xe máy" : mode === "rent" ? "Ô tô thuê" : "Ô tô riêng";
+    const extra = mode === "bike" ? "" : ` ${seats} chỗ`;
+    return `${kind} ${vehicles} xe${extra}`;
   }
 
   /* ================= 2. Tìm dữ liệu (gọi mạng) ================= */
@@ -334,7 +358,7 @@
     const [dest, origin] = await Promise.all([geocode(input.dest, cfg), geocode(input.origin, cfg)]);
     onStep("Tính quãng đường…");
     const route = await drive(origin.ll, dest.ll);
-    const budget = budgetPlan({ budget: budgetTotal, people, days, mode: input.mode, km: route.km }, cfg);
+    const budget = budgetPlan({ budget: budgetTotal, people, days, mode: input.mode, km: route.km, vehicles: input.vehicles, seats: input.seats, noStay: input.noStay }, cfg);
     const head = { input, dest, origin, route, budget, days, people };
     if (!budget.ok) return { ok: false, ...head };
 
@@ -366,7 +390,7 @@
     const { input, dest, origin, route, days, people, sights } = prep, failed = prep.failed.slice();
     const start = new Date(input.start + "T00:00:00"), budgetTotal = Number(input.budget), hotel = pick.hotel || null;
     const stayTotal = hotel ? pick.total || prep.budget.rooms * prep.budget.nights * cfg.stayTiers[hotel.tier].price : null;
-    const budget = budgetPlan({ budget: budgetTotal, people, days, mode: input.mode, km: route.km, stayTotal }, cfg);
+    const budget = budgetPlan({ budget: budgetTotal, people, days, mode: input.mode, km: route.km, stayTotal, vehicles: input.vehicles, seats: input.seats, noStay: input.noStay }, cfg);
     if (!budget.ok) return { ok: false, input, dest, origin, route, budget, days, people, hotel };
     const base = hotel?.ll || prep.center;
     onStep("Tìm quán ăn quanh chỗ ở…");
@@ -419,14 +443,14 @@
       const last = i === days - 1 && days > 1, first = i === 0;
       if (first) {
         const dep = budget.mode === "plane" ? 7 * 60 : route.hours >= 3 ? 6 * 60 : 7 * 60;
-        const arrive = round15(dep + route.hours * 60 + (budget.mode === "car" && route.hours > 3 ? 30 : 0) + (budget.mode === "plane" ? 120 : 0));
+        const arrive = round15(dep + route.hours * 60 + (ROAD.includes(budget.mode) && route.hours > 3 ? 30 : 0) + (budget.mode === "plane" ? 120 : 0));
         slots.push({ time: hm(dep), title: `Xuất phát từ ${origin.name}`, note: `${modeName} · khoảng ${Math.round(route.km)} km${route.exact ? "" : " (ước lượng)"}, ${route.hours.toFixed(1).replace(".", ",")} giờ. Chi phí đi và về tính ở đây.`,
           cost: { group: "Đi lại", label: `${modeName} đi và về`, amount: budget.transport } });
         const lunch = Math.max(11 * 60 + 30, Math.min(arrive, 13 * 60));
         if (arrive <= 13 * 60) slots.push(mealSlot(hm(round15(lunch)), "Ăn trưa", base, tier.meal));
         else slots.push({ time: "12:00", title: "Ăn trưa dọc đường", note: "Dừng ăn trên đường đi.", cost: { group: "Ăn uống", label: "Ăn trưa dọc đường", amount: tier.meal * people, per: tier.meal } });
         let t = Math.max(arrive, 14 * 60);
-        if (days > 1) {
+        if (days > 1 && !budget.noStay) {
           // stay: true = khoản tiền phòng (trang chủ gắn id khoản này vào danh sách chỗ ở, để tab Phòng cập nhật khi đổi chỗ / nhập giá thật)
           slots.push(hotel ? { time: hm(round15(t)), title: `Nhận phòng · ${hotel.name}`, ll: hotel.ll, label: hotel.name, map: `${hotel.name}, ${hotel.addr || dest.name}`,
               images: (stayList[0]?.photos?.site || []).slice(0, 2).map(m => (m.label ? m : { ...m, label: m.caption })),   // bảng images lưu label, không có caption
@@ -442,7 +466,7 @@
       } else if (last) {
         slots.push(mealSlot("07:00", "Ăn sáng", base, tier.breakfast));
         sts.forEach(s => slots.push(sightSlot("08:30", s)));
-        slots.push(hotel ? { time: "11:00", title: "Trả phòng", note: "", ll: hotel.ll, label: hotel.name } : { time: "11:00", title: "Trả phòng", note: "" });
+        if (!budget.noStay) slots.push(hotel ? { time: "11:00", title: "Trả phòng", note: "", ll: hotel.ll, label: hotel.name } : { time: "11:00", title: "Trả phòng", note: "" });
         slots.push(mealSlot("11:30", "Ăn trưa", sts[0]?.ll || base, tier.meal));
         slots.push({ time: "13:00", title: `Về ${origin.name}`, note: "Kết thúc chuyến." });
       } else {
@@ -461,7 +485,7 @@
       outDays.push({ dayNumber: i + 1, dateLabel: `${WD[d.getDay()]} ${dmy(d)}`, theme, slots });
     }
     // khoản cố định: đi lại tại chỗ
-    const fixed = [{ group: "Đi lại", label: budget.mode === "car" ? "Xăng đi lại tại chỗ" : "Taxi / xe công nghệ tại chỗ", amount: budget.parts.local }];
+    const fixed = [{ group: "Đi lại", label: ROAD.includes(budget.mode) ? (budget.mode === "bike" ? "Xăng xe máy tại chỗ" : "Xăng đi lại tại chỗ") : "Taxi / xe công nghệ tại chỗ", amount: budget.parts.local }];
     const slotCosts = outDays.flatMap(d => d.slots.filter(s => s.cost).map(s => s.cost.amount));
     const total = slotCosts.reduce((a, b) => a + b, 0) + fixed.reduce((a, c) => a + c.amount, 0);
     return { ok: true, input, dest, origin, route, budget, hotel, days: outDays, fixed, total, left: budgetTotal - total, stays: stayList,
