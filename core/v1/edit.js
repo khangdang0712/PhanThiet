@@ -577,6 +577,22 @@ async function deleteReceipt() {
 }
 
 /* ---------- Sửa lịch trình: ngày và khung giờ ---------- */
+// chốt lựa chọn A/B/C của khung (k = null: bỏ chốt). Lưu slots.chosen_choice_id (db/025); lựa chọn khác tạm ẩn, không xoá.
+async function chooseOption(di, si, k, btn) {
+  const sl = ITINERARY[di].slots[si], key = di + "-" + si;
+  if (btn) { btn.disabled = true; btn.textContent = "Đang lưu…"; }
+  try {
+    await sbFetch(`/rest/v1/slots?id=eq.${sl._id}`, { method: "PATCH", body: JSON.stringify({ chosen_choice_id: k == null ? null : sl.choices[k]._id }), headers: { Prefer: "return=minimal" } });
+    if (k == null) delete mapVariant[key]; else mapVariant[key] = k;
+    showAllOpts.delete(di + ":" + si);
+    openSlots.add(di + ":" + si);   // vẽ lại vẫn mở thẻ này
+    pointsCache.clear();
+    await reloadAfterEdit();
+  } catch (e) {
+    console.warn("Không lưu được lựa chọn:", e);
+    if (btn) { btn.disabled = false; btn.textContent = /chosen_choice_id/.test(e.message) ? "Chưa chạy db/025 trên Supabase" : "Không lưu được — thử lại"; }
+  }
+}
 let slotEditing = null;   // {di, si}: si = null khi thêm khung giờ mới
 
 const itinDialog = id => { let d = $(id); if (!d) { document.body.insertAdjacentHTML("beforeend", `<dialog id="${id}" class="cost-dlg"></dialog>`); d = $(id); } return d; };

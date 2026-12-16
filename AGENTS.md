@@ -141,7 +141,7 @@ template/                     khung để tạo chuyến mới
 ## Backend và database (Supabase)
 
 - **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
-- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
 - **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
 - **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.
 - **Tiền lưu số nguyên VND** (`bigint`), không lưu chữ.

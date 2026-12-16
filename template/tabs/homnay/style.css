@@ -14,3 +14,20 @@
 .today-cost { margin: 4px 0 12px; font-size: var(--fs-sm); color: var(--muted); }
 .today-cost b { color: var(--text); }
 .today-open { padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+
+/* đếm ngược, thao tác của khung, ghi chú gập ở thẻ "Tiếp theo" */
+.today-left { color: var(--muted); font-weight: var(--fw-bold); text-transform: none; letter-spacing: 0; }
+.today-card.now { border-color: var(--sea); }
+.today-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.today-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.today-btn:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.today-notefold > summary { cursor: pointer; color: var(--sea); font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 2px 0; }
+.today-notefold[open] > summary { margin-bottom: 4px; }
+/* lựa chọn A/B/C (giống tab Lịch trình — tab đó có thể chưa tải nên khai báo lại ở đây) */
+#today .tl-opts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 0; }
+#today .tl-opt { font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 9px 3px 3px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-sm); color: var(--text); }
+#today .tl-opt b { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sea-soft); color: var(--sea); font-size: var(--fs-xs); }
+#today .tl-opt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#today .tl-opt:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+#today .tl-opt.chosen { border-color: var(--sea); }
+#today .tl-opt.chosen b { background: var(--sea); color: var(--on-accent); }

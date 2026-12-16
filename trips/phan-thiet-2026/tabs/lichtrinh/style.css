@@ -270,3 +270,12 @@ body.map-full-open { overflow: hidden; }
 .tl-links { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: baseline; }
 .tl.open .tl-foot .tl-sum { display: none; }
 #itinerary .tl-links .tl-map, #itinerary .tl-links .tl-pics { margin-left: 0; }
+
+/* lựa chọn đã chốt: dòng "✓ Đã chốt …" (editor: Hiện / Ẩn lựa chọn khác, Bỏ chốt); nút "✓ Chốt lựa chọn A" trong từng lựa chọn */
+.opt-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); font-size: var(--fs-sm); color: var(--text); }
+.opt-chosen-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+.opt-chosen-acts button, .opt-choose { padding: 4px 10px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+.opt-choose { display: block; margin: 10px 0 0; border-style: dashed; }
+.opt-choose:disabled { opacity: .6; cursor: default; }
+.tl-opt.chosen { border-color: var(--sea); color: var(--text); }
+.tl-opt.chosen b { background: var(--sea); color: var(--on-accent); }

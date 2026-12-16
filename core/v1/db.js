@@ -63,6 +63,8 @@
           return o;
         });
         if (choices.length) s.choices = choices;
+        const ci = choices.findIndex(c => c._id && c._id === sl.chosen_choice_id);   // lựa chọn đã chốt (db/025); -1 = chưa chốt
+        if (ci >= 0) s.chosen = ci;
         return s;
       });
       return d;
