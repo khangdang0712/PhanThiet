@@ -28,6 +28,16 @@
 .mt-msg { margin: 0; font-size: var(--fs-sm); color: var(--muted); min-height: 1em; }
 /* sửa tên thành viên */
 .mt-acts { display: inline-flex; gap: 6px; align-items: center; }
+/* ô tiền cọc chung và nút Lưu cùng một hàng */
+.mt-dep-all .mt-field.mt-money { flex: 1 1 0; min-width: 0; }
+.mt-dep-all .mem-dep-all { flex: 0 0 auto; height: 42px; padding: 0 16px; }   /* cao bằng ô tiền bên cạnh */
+/* menu ⋯ của từng thành viên: popup nhỏ mở ngay dưới nút ⋯ (kiểu menu tài khoản ở trang chủ) */
+.mem-wrap { position: relative; display: inline-flex; }
+.mem-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 2px; min-width: 150px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); box-shadow: var(--shadow); }
+#members-tab .mem-pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-regular); text-align: left; cursor: pointer; }
+#members-tab .mem-pop button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+#members-tab .mem-pop .mem-del { color: var(--bad); border: 0; }
+#members-tab .mem-pop .sure { color: var(--warn); font-weight: var(--fw-bold); }
 .mt-btn-ghost { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer; }
 .mt-editing { gap: 8px; }
 .mt-edit-input { flex: 1 1 auto; min-width: 0; padding: 8px 12px; border: 2px solid var(--act); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-base); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--act) 18%, transparent); }
@@ -81,3 +91,9 @@
 .mt-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); font-size: var(--fs-sm); cursor: pointer; line-height: 1; }
 .mt-icon:hover { background: var(--sea-soft); }
 .mt-icon.mt-del.sure { width: auto; border-radius: var(--r-pill); padding: 0 10px; font-size: var(--fs-xs); }
+
+/* thêm nhiều người: ô dán danh sách tên, nằm gập dưới form thêm một người */
+.mt-bulk { margin-top: 12px; }
+.mt-bulk summary { cursor: pointer; color: var(--act); font-weight: var(--fw-bold); font-size: var(--fs-sm); }
+.mt-bulk .mt-field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; width: 100%; }
+.mt-bulk textarea { width: 100%; min-height: 110px; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); resize: none; }
