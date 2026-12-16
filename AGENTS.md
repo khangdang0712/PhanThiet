@@ -112,7 +112,8 @@ template/                     khung để tạo chuyến mới
     và `module.exports` — để app React Native dùng lại y nguyên. Tương tự: `db.js` (đọc Supabase → cấu trúc dữ liệu), `planner.js`.
   - Không viết logic nghiệp vụ mới lẫn trong chuỗi HTML: tính ra số liệu bằng hàm thuần trước, rồi mới dựng giao diện.
 
-- **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài duy nhất: Leaflet 1.9.4 từ cdnjs.
+- **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài duy nhất: Leaflet 1.9.4 từ cdnjs,
+  và ngoại lệ leaflet-rotate 0.6.2 (jsDelivr, GPL-3.0; người dùng đồng ý 16/12) để xoay bản đồ Chỉ đường — chỉ tải khi mở Chỉ đường (`loadLeafletRotate()` trong app.js).
   Font chữ cả trang (kể cả bản đồ): **Arial** — không nạp web font. Không thêm thư viện nếu không thật cần.
 - **Hướng dữ liệu:** giao diện dựng từ `data.js`. Không viết cứng tên địa điểm / chuyến trong `core/` — code phải dùng được
   cho chuyến khác (Phú Quốc...). Trường mới trong dữ liệu → thêm vào `core/v1/types.d.ts` và chú thích trong `template/data.js`.

@@ -670,10 +670,10 @@ function loadPlanner() {
 function loadDirections() {
   if (!directionsReady) {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=3", CORE_URL);
+    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=4", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
-    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), loadScript(new URL("directions.js?v=2", CORE_URL))]);
+    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet().then(loadLeafletRotate), loadScript(new URL("directions.js?v=5", CORE_URL))]);
     directionsReady.catch(() => { directionsReady = null; css.remove(); });
   }
   return directionsReady;
@@ -911,6 +911,11 @@ function mapTileLayer() {
 const LEAFLET_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
 let leafletReady = null, mapObserver = null;
 const loadLeaflet = () => (leafletReady ||= typeof L !== "undefined" ? Promise.resolve() : loadScript(LEAFLET_JS));
+// leaflet-rotate (GPL-3.0, jsDelivr — ngoại lệ được người dùng đồng ý 16/12): xoay bản đồ Chỉ đường bằng hai ngón tay.
+// Chỉ tải khi mở Chỉ đường; bản đồ khác không bật rotate nên vẫn như cũ. Lỗi tải thì bản đồ vẫn dùng được, chỉ không xoay.
+const LEAFLET_ROTATE_JS = "https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js";
+let rotateReady = null;
+const loadLeafletRotate = () => (rotateReady ||= loadScript(LEAFLET_ROTATE_JS).catch(e => console.warn("Không tải được leaflet-rotate:", e)));
 function initMap() {
   if (!tabLoaded.lichtrinh) return;
   const box = $("trip-map-box");
