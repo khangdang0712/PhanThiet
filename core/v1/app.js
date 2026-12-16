@@ -174,7 +174,7 @@ function panelBody(o, title, at) {
       btnDir(st, at, "🧭", "stop-dir", o.stops[j - 1], `Chỉ đường tới ${st.name}`)}${st.ll || st.map ? extLink(pointUrl(st), "📍", "stop-map") : ""}</li>`).join("")}</ol>` : ""}
     ${o.note ? noteBlock(o.note) : ""}
     ${infoBlock(o)}
-    ${o.map ? `<p class="panel-dirs">${btnDir({ ...o, name: o.name || title }, at)}${extLink(gmapsSearch(o.map), "📍 Mở Google Maps", "btn-map")}</p>` : ""}`;
+    ${o.map && !resolveLL(o.ll) && !o.stops?.some(st => st.ll) ? `<p class="panel-dirs">${btnDir({ ...o, name: o.name || title }, at, "🗺 Bản đồ")}</p>` : ""}`;
 }
 // khung giờ dạng thẻ gọn: mặc định chỉ giờ, tiêu đề, một dòng tóm tắt; bấm vào thẻ mới mở ảnh, lựa chọn A/B/C, nút chỉ đường.
 // openSlots: khung đang mở ("ngày:khung"), giữ khi đổi ngày / vẽ lại. now = { cur, past }: khung đang diễn ra / đã qua (chỉ ngày hôm nay).
@@ -248,13 +248,19 @@ const hasPlace = sl => !!((sl.ll && sl.map) || sl.choices?.some(c => (c.ll && c.
 // nút "Bản đồ" của một khung: mở hộp bản đồ nhỏ ngay tại chỗ (giống hộp Chỉ đường), không đổi tab, không cuộn trang.
 // Hiện điểm của khung (lựa chọn đang xem / đã chốt; tuyến nhiều điểm thì cả tuyến, đánh số), kèm Chỉ đường và Mở Google Maps.
 let placeMap = null;
+// nút "🗺 Bản đồ" duy nhất của một khung (gộp Bản đồ + Chỉ đường, người dùng chọn 16/12): mở hộp bản đồ tại chỗ,
+// trong hộp có 🧭 Chỉ đường và Mở Google Maps. Khung chỉ có địa chỉ, không có toạ độ thì mở thẳng hộp Chỉ đường.
+function btnPlace(sl, di, si, cls = "btn-map") {
+  const dir = btnDir({ ...sl, name: sl.title }, { d: di, s: si }, "🗺 Bản đồ", cls, null, `Xem ${sl.title} trên bản đồ`, "map-go");
+  return dir || (hasPlace(sl) ? `<button type="button" class="${cls} map-go" data-d="${di}" data-s="${si}">🗺 Bản đồ</button>` : "");
+}
 async function openPlaceMap(di, si) {
   const sl = ITINERARY[di].slots[si], { main, alts } = dayPoints(di), sel = variantOf(di, si), id = `${di}-${si}`;
   const mine = main.concat(alts).filter(p => p.id === id || String(p.id || "").startsWith(id + "-"));
   let pts = mine.filter(p => p.id === `${id}-c${sel}`);
   if (!pts.length) pts = mine;
   if (!pts.length && sl.ll === "base" && baseLL()) pts = [basePoint()];
-  if (!pts.length) return;
+  if (!pts.length) return false;
   await Promise.all([loadLeaflet(), ensureTab("lichtrinh")]);   // ghim dùng CSS bản đồ của tab Lịch trình (chỉ tải, không chuyển tab)
   let dlg = $("place-dlg");
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="place-dlg" class="place-dlg"></dialog>`); dlg = $("place-dlg"); dlg.addEventListener("close", () => { placeMap?.remove(); placeMap = null; }); }
@@ -262,7 +268,7 @@ async function openPlaceMap(di, si) {
   const sub = [ITINERARY[di].day, sl.time, pts.length > 1 ? `${pts.length} điểm` : ""].filter(Boolean).map(esc).join(" · ");
   dlg.innerHTML = `<div class="place-head"><div><b>${esc(sl.title)}</b><small>${sub}</small></div></div>
     <div class="place-map" id="place-map"></div>
-    <div class="place-acts">${btnDir({ ...last, name: labelText(last) }, null, "🧭 Chỉ đường")}${extLink(pts.length > 1 ? gmapsDirUrl(pts, true) : pointUrl(last), "📍 Mở Google Maps", "btn-map")}<button type="button" class="place-close">Đóng</button></div>`;
+    <div class="place-acts">${btnDir({ ...last, name: labelText(last) }, { d: di, s: si }, "🧭 Chỉ đường")}${extLink(pts.length > 1 ? gmapsDirUrl(pts, true) : pointUrl(last), "📍 Mở Google Maps", "btn-map")}<button type="button" class="place-close">Đóng</button></div>`;
   addCloseX(dlg);
   dlg.showModal();
   placeMap?.remove();
@@ -275,6 +281,7 @@ async function openPlaceMap(di, si) {
     placeMap.invalidateSize();
     if (pts.length === 1) placeMap.setView(pts[0].ll, 16); else placeMap.fitBounds(pts.map(p => p.ll), { paddingTopLeft: [30, 36], paddingBottomRight: [120, 36], maxZoom: 16 });   // chừa bên phải cho tên cạnh ghim
   }, 0);
+  return true;
 }
 // mở / gập một thẻ khung giờ (chỉ đổi thẻ đó, không vẽ lại cả ngày)
 function toggleSlot(li, open = !li.classList.contains("open")) {
@@ -391,9 +398,8 @@ function renderToday() {
   const fmtLeft = m => (m >= 60 ? `${Math.floor(m / 60)}g${m % 60 ? ` ${m % 60}p` : ""}` : `${m}p`);
   const nextMin = next ? minOf(next.time) : null, left = nextMin != null ? nextMin - nowMin : null;
   const pics = sl => (sl.images?.length || 0) + (sl.choices || []).reduce((a, c) => a + (c.images?.length || 0), 0);
-  // thao tác của khung: Chỉ đường, Bản đồ, Xem ảnh (khung có lựa chọn A/B/C thì bấm ô lựa chọn để xem ảnh)
-  const acts = (sl, si) => [sl.map || sl.ll ? btnDir({ ...sl, name: sl.title }, { d: di, s: si }) : "",
-    hasPlace(sl) ? `<button type="button" class="tl-map today-btn" data-d="${di}" data-s="${si}">📍 Bản đồ</button>` : "",
+  // thao tác của khung: 🗺 Bản đồ (trong đó có Chỉ đường), Xem ảnh (khung có lựa chọn A/B/C thì bấm ô lựa chọn để xem ảnh)
+  const acts = (sl, si) => [btnPlace(sl, di, si, "today-btn"),
     pics(sl) && !sl.choices?.length ? `<button type="button" class="tl-pics today-btn" data-d="${di}" data-s="${si}">Xem ảnh</button>` : ""].filter(Boolean).join("");
   // đang diễn ra: nhãn có chấm nhấp nháy; giờ + "còn … tới khung sau" một hàng; đủ ghi chú, lựa chọn A/B/C, thao tác
   const curCard = (sl, si) => `<article class="today-card now">
@@ -404,12 +410,12 @@ function renderToday() {
       ${sl.choices?.length ? slotSummary(sl, si, di) : ""}
       ${acts(sl, si) ? `<div class="today-acts">${acts(sl, si)}</div>` : ""}
     </article>`;
-  // tiếp theo: gọn — giờ + "sau …", tiêu đề; Chỉ đường và "Xem ghi chú" cùng một hàng
+  // tiếp theo: gọn — giờ + "sau …", tiêu đề; 🗺 Bản đồ và "Xem ghi chú" cùng một hàng
   const nextCard = (sl, si) => `<article class="today-card next">
       <div class="today-top"><p class="today-label">Tiếp theo</p>
       ${left != null ? `<p class="today-time">sau ${fmtLeft(left)}</p>` : ""}</div>
       <h3>${sl.time ? `<span class="today-h-time">${esc(sl.time)}</span>` : ""}${esc(sl.title)}</h3>
-      ${sl.map || sl.ll || sl.note ? `<div class="today-acts today-row">${sl.map || sl.ll ? btnDir({ ...sl, name: sl.title }, { d: di, s: si }) : ""}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary><p class="today-note">${esc(sl.note)}</p></details>` : ""}</div>` : ""}
+      ${btnPlace(sl, di, si) || sl.note ? `<div class="today-acts today-row">${btnPlace(sl, di, si, "today-btn")}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary><p class="today-note">${esc(sl.note)}</p></details>` : ""}</div>` : ""}
     </article>`;
   // các khung khác trong ngày: mở sẵn, khung đã qua mờ; bấm một khung → mở khung đó ở tab Lịch trình
   const rest = slots.map((sl, i) => ({ sl, i })).filter(x => !shownIdx.has(x.i));
@@ -634,13 +640,13 @@ function dayPoints(di) {           // { main: đường đi chính theo thứ t�
 /* ---------- Chỉ đường trong trang (core/v1/directions.js + css/directions.css, nạp khi bấm lần đầu) ---------- */
 // Nút "🧭 Chỉ đường": o = điểm đến { name, ll?, map? }; at = { d, s } khung giờ (để có lựa chọn "từ điểm trước");
 // from = điểm trước cụ thể (ghim bản đồ, điểm dừng). Không có toạ độ lẫn chuỗi tìm thì không hiện nút.
-function btnDir(o, at, html = "🧭 Chỉ đường", cls = "btn-map", from, label) {
+function btnDir(o, at, html = "🧭 Chỉ đường", cls = "btn-map", from, label, go = "dir-go") {
   const ll = resolveLL(o.ll), fll = from ? resolveLL(from.ll) : null;
   if (!ll && !o.map) return "";
   const data = { name: o.name || o.label || "", q: ll && !o.approx ? "" : o.map || "", ll: ll ? ll.join(",") : "", approx: o.approx ? "1" : "",
     d: at?.d, s: at?.s, "from-name": fll ? labelText(from) : "", "from-ll": fll ? fll.join(",") : "" };
   const attrs = Object.entries(data).filter(([, v]) => v !== "" && v != null).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
-  return `<button type="button" class="${cls} dir-go"${attrs}${label ? ` aria-label="${esc(label)}"` : ""}>${html}</button>`;
+  return `<button type="button" class="${cls} ${go}"${attrs}${label ? ` aria-label="${esc(label)}"` : ""}>${html}</button>`;
 }
 const loadScript = src => new Promise((ok, no) => {
   const s = document.createElement("script");
@@ -1303,8 +1309,9 @@ function renderCosts() {
   if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
   // Chi tiết từng khoản: cùng danh sách theo nhóm như "Sửa khoản" (chỉ xem) khi dữ liệu lấy từ Supabase
   const detailRows = TRIP.costRows ? TRIP.costRows.filter(r => r.kind === (mode === "act" ? "actual" : "estimate")) : null;
+  // editorList nằm trong edit.js (chỉ tải cho người có quyền sửa): khách chưa đăng nhập không gọi, nếu không cả tab bị lỗi
   $("costs").innerHTML = `
-    ${editorList()}
+    ${canEdit() ? editorList() : ""}
     ${members ? `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Quyết toán</summary>
       ${lastTables.rest}
       ${lastTables.moves || `<p class="ed-msg">Chưa đủ dữ liệu để chuyển tiền. Ghi người chi cho mọi khoản để xem.</p>`}</details>` : `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Các khoản chi phí</summary>${costCards(items)}</details>`}
@@ -2221,7 +2228,8 @@ const CLICKS = [
   [".place-close", el => el.closest("dialog").close()],
   [".sim-apply", () => { const d = $("sim-date").value, t = $("sim-time").value; if (d) setSimNow(d + "T" + (t || "12:00")); }],
   [".sim-reset", () => setSimNow(null)],   // nút Đóng nhỏ dưới cùng hộp bản đồ
-  [".tl-map", el => openPlaceMap(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],   // hộp bản đồ tại chỗ
+  [".tl-map", el => openPlaceMap(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
+  [".map-go", async el => { if (!(await openPlaceMap(+el.dataset.d, +el.dataset.s))) openDirections(el); }],   // 🗺 Bản đồ: hộp bản đồ, không vẽ được thì Chỉ đường   // hộp bản đồ tại chỗ
   [".tl-pics", el => {
     const si = +el.dataset.s, sl = ITINERARY[el.dataset.d != null ? +el.dataset.d : currentDay].slots[si];
     openLightbox((sl.images || []).map(im => ({ src: im.src, alt: im.caption || im.label || sl.title })), 0, `${sl.time} · ${sl.title}`);
