@@ -387,8 +387,8 @@ function renderToday() {
   const next = slots.find(sl => { const t = minOf(sl.time); return t != null && t > nowMin; });
   const shownIdx = new Set([cur?.i, slots.indexOf(next)].filter(x => x != null && x >= 0));
   const estToday = (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1).reduce((a, r) => a + (Number(r.amount_vnd) || 0), 0);
-  // "2 giờ 15 phút", "40 phút"
-  const fmtLeft = m => (m >= 60 ? `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ""}` : `${m} phút`);
+  // gọn: "2g 15p", "2g", "40p"
+  const fmtLeft = m => (m >= 60 ? `${Math.floor(m / 60)}g${m % 60 ? ` ${m % 60}p` : ""}` : `${m}p`);
   const nextMin = next ? minOf(next.time) : null, left = nextMin != null ? nextMin - nowMin : null;
   const pics = sl => (sl.images?.length || 0) + (sl.choices || []).reduce((a, c) => a + (c.images?.length || 0), 0);
   // thao tác của khung: Chỉ đường, Bản đồ, Xem ảnh (khung có lựa chọn A/B/C thì bấm ô lựa chọn để xem ảnh)
@@ -397,18 +397,18 @@ function renderToday() {
     pics(sl) && !sl.choices?.length ? `<button type="button" class="tl-pics today-btn" data-d="${di}" data-s="${si}">Xem ảnh</button>` : ""].filter(Boolean).join("");
   // đang diễn ra: nhãn có chấm nhấp nháy; giờ + "còn … tới khung sau" một hàng; đủ ghi chú, lựa chọn A/B/C, thao tác
   const curCard = (sl, si) => `<article class="today-card now">
-      <p class="today-label"><span class="today-dot" aria-hidden="true"></span>Đang diễn ra</p>
-      <p class="today-time">${esc(sl.time || "")}${left != null ? ` · còn ${fmtLeft(left)} tới khung sau` : ""}</p>
-      <h3>${esc(sl.title)}</h3>
+      <div class="today-top"><p class="today-label"><span class="today-dot" aria-hidden="true"></span>Đang diễn ra</p>
+      ${left != null ? `<p class="today-time">còn ${fmtLeft(left)}</p>` : ""}</div>
+      <h3>${sl.time ? `<span class="today-h-time">${esc(sl.time)}</span>` : ""}${esc(sl.title)}</h3>
       ${sl.note ? `<p class="today-note">${esc(sl.note)}</p>` : ""}
       ${sl.choices?.length ? slotSummary(sl, si, di) : ""}
       ${acts(sl, si) ? `<div class="today-acts">${acts(sl, si)}</div>` : ""}
     </article>`;
   // tiếp theo: gọn — giờ + "sau …", tiêu đề; Chỉ đường và "Xem ghi chú" cùng một hàng
   const nextCard = (sl, si) => `<article class="today-card next">
-      <p class="today-label">Tiếp theo</p>
-      <p class="today-time">${esc(sl.time || "")}${left != null ? ` · sau ${fmtLeft(left)}` : ""}</p>
-      <h3>${esc(sl.title)}</h3>
+      <div class="today-top"><p class="today-label">Tiếp theo</p>
+      ${left != null ? `<p class="today-time">sau ${fmtLeft(left)}</p>` : ""}</div>
+      <h3>${sl.time ? `<span class="today-h-time">${esc(sl.time)}</span>` : ""}${esc(sl.title)}</h3>
       ${sl.map || sl.ll || sl.note ? `<div class="today-acts today-row">${sl.map || sl.ll ? btnDir({ ...sl, name: sl.title }, { d: di, s: si }) : ""}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary><p class="today-note">${esc(sl.note)}</p></details>` : ""}</div>` : ""}
     </article>`;
   // các khung khác trong ngày: mở sẵn, khung đã qua mờ; bấm một khung → mở khung đó ở tab Lịch trình
@@ -2017,7 +2017,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=136` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=142` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

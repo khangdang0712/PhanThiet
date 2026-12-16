@@ -23,7 +23,7 @@
 /* Quy ước chung: cỡ chữ 5 bậc, bo góc 3 bậc, màu hành động/lỗi/chữ trên nền đậm.
    Đổi một biến ở đây là đổi cho cả trang. */
 :root {
-  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-lg: 17px; --fs-xl: 24px;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-md: 16px; --fs-lg: 17px; --fs-xl: 24px;
   --r-sm: 8px; --r-md: 12px; --r-pill: 999px;
   --fw-regular: 400; --fw-bold: 700;   /* độ đậm chung cả trang: chỉ 2 mức (chữ thường / nhấn); Arial chỉ có 400 và 700 */
   --on-accent: #ffffff;    /* chữ trên nền hành động / đậm */

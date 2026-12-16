@@ -64,3 +64,16 @@
 .today-sim-row input { height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .today-sim-row button { height: 34px; padding: 0 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .today-sim-row .sim-apply { background: var(--sea); color: var(--on-accent); }
+
+/* tiêu đề và ghi chú tách rõ: tiêu đề to đậm; ghi chú chữ nhỏ hơn, màu nhạt, có vạch bên trái như một đoạn trích */
+.today-card h3 { margin: 4px 0 8px; font-size: var(--fs-md); line-height: 1.35; }   /* 16px (yêu cầu 16/12) */
+.today-card .today-note { margin: 0 0 4px; padding: 2px 0 2px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }
+.today-card.now .today-note { border-left-color: var(--sea); }
+
+/* nhãn (Đang diễn ra / Tiếp theo) và giờ + đếm ngược cùng một hàng; hẹp quá thì giờ xuống dòng */
+.today-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.today-top .today-label, .today-top .today-time { margin: 0; }
+
+/* giờ đứng đầu tiêu đề, màu nhấn để tách khỏi chữ tiêu đề */
+.today-h-time { margin-right: 8px; color: var(--sea); font-variant-numeric: tabular-nums; }
+.today-top .today-time { color: var(--muted); }
