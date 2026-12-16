@@ -31,3 +31,27 @@
 #today .tl-opt:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 #today .tl-opt.chosen { border-color: var(--sea); }
 #today .tl-opt.chosen b { background: var(--sea); color: var(--on-accent); }
+
+/* ---- gọn lại (16/12): giờ + đếm ngược một hàng, nút cùng kiểu, thẻ đang diễn ra nổi bật, danh sách các khung khác ---- */
+.today-head .today-cost { display: inline-block; margin: 0 0 12px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-xs); }
+.today-card.now { background: var(--sea-soft); border-color: var(--sea); }
+.today-label { display: flex; align-items: center; gap: 6px; }
+.today-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sea); animation: today-pulse 1.6s ease-in-out infinite; }
+@keyframes today-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .today-dot { animation: none; } }
+.today-time { color: var(--text); }
+/* nút thao tác trong thẻ: cùng một kiểu, cùng chiều cao */
+#today .today-acts .btn-map, #today .today-acts .today-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-decoration: none; box-shadow: none; cursor: pointer; }
+.today-row { align-items: center; }
+.today-row .today-notefold { margin: 0; }
+.today-row .today-notefold[open] { flex-basis: 100%; }
+/* các khung khác hôm nay: danh sách bấm được, khung đã qua mờ */
+.today-list { list-style: none; padding: 0; margin: 6px 0 0; }
+.today-list li { border-bottom: 1px solid var(--line); }
+.today-list li:last-child { border-bottom: 0; }
+.today-list li.past { opacity: .5; }
+.today-slot { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px 2px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.today-slot b { flex: 0 0 42px; color: var(--sea); }
+.today-slot span { flex: 1 1 auto; min-width: 0; }
+.today-slot i { flex: 0 0 auto; font-style: normal; color: var(--muted); }
+.today-slot:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }

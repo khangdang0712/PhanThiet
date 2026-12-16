@@ -228,3 +228,18 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 .sug-item.pal-use { display: grid; grid-template-columns: 1fr; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); cursor: pointer; }
 .sug-item.pal-use:hover { background: var(--sea-soft); }
 .sug-item.pal-use:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+
+/* Hộp bản đồ của một khung giờ (nút "Bản đồ" ở Lịch trình / Hôm nay): toàn màn hình trên điện thoại, khung giữa trên máy tính */
+dialog.place-dlg { width: 100%; max-width: 640px; height: 100%; max-height: 100dvh; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: var(--bg); color: var(--text); }
+dialog.place-dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog.place-dlg::backdrop { background: var(--scrim); }
+@media (min-width: 700px) { dialog.place-dlg { height: 86vh; margin: 7vh auto; border-radius: var(--r-md); } }
+.place-head { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 56px 10px 16px; border-bottom: 1px solid var(--line); }
+.place-head b { display: block; font-size: var(--fs-base); }
+.place-head small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
+.place-dlg .dlg-x { top: calc(env(safe-area-inset-top, 0px) + 10px); }
+.place-map { flex: 1 1 auto; min-height: 0; background: var(--surface-2); }
+.place-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); border-top: 1px solid var(--line); }
+.place-acts .btn-map { margin: 0; }
+.place-close { margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.place-close:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
