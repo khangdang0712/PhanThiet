@@ -14,20 +14,19 @@
   font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-mode button:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
-.mode-chip { padding: 6px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--surface); color: var(--act);
-  font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.mode-chip.view { border-color: var(--line); color: var(--muted); }
-.mode-chip[hidden] { display: none; }
-
 .sum-pick { display: flex; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .sum-pick label { display: inline-flex; align-items: center; gap: 8px; }
-.sum-lbl { color: var(--muted); font-size: var(--fs-sm); }
+/* "Xem cho" chỉ còn icon 👤 để nằm cùng hàng với Ước tính | Thực tế (điện thoại) */
+@media (max-width: 480px) {
+  .cost-filter .cf-row { gap: 6px; }
+  .cost-filter .sum-pick { gap: 2px; }
+  .cost-filter .sum-pick select { max-width: 116px; padding: 8px 22px 8px 9px; }
+}
 
-/* màn hình rất hẹp (≈320px): nút chế độ và Sửa/Xem vẫn cùng một hàng */
+/* màn hình rất hẹp (≈320px): nút Ước tính | Thực tế vẫn cùng một hàng */
 @media (max-width: 380px) {
   .cost-filter .cf-row > .cost-mode { min-width: 0; }
   .cost-filter .cost-mode button { padding: 6px 10px; font-size: var(--fs-xs); white-space: nowrap; }
-  .cost-filter .mode-chip { padding: 5px 10px; font-size: var(--fs-xs); white-space: nowrap; }
 }
 
 /* tiêu đề nhỏ: "Sửa khoản ước tính", "Bảng quyết toán 10 thành viên" */

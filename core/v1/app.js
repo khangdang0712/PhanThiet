@@ -85,7 +85,8 @@ function sortedPlaces() {
 function renderHeader() {
   document.title = `Chuyến đi ${TRIP.title}`;
   $("trip-title").innerHTML = `${esc(TRIP.emoji || "")} ${esc(TRIP.title)}`;   // ngày đi hiện ở dòng thông tin bên dưới
-  const facts = [`<b>${TRIP.people}</b> người`, `<b>${TRIP.nights}</b> đêm`];
+  // số người dùng icon 👥 (chữ đầy đủ ở tooltip / đọc bằng máy); số đêm giữ chữ
+  const facts = [`<span title="Số người" aria-label="${TRIP.people} người">👥 <b>${TRIP.people}</b></span>`, `<b>${TRIP.nights}</b> đêm`];
   $("trip-facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
   // ngày đi nằm riêng một hàng dưới tên chuyến
   $("trip-dates").innerHTML = TRIP.checkIn ? `<li>${esc(shortDate(TRIP.checkIn))} → ${esc(shortDate(TRIP.checkOut))}</li>` : "";   // "T6 18/12 → CN 20/12" cho gọn
@@ -1187,8 +1188,8 @@ function renderCosts() {
       </tbody></table>
     </details>`;
   }).join("");
-  // hàng 1: Chi phí ước tính | Thực tế + nút Sửa/Xem; hàng 2: Xem cho
-  $("cost-filter").innerHTML = `<div class="cf-row">${modeBar}${canEditRole() ? `<button type="button" class="mode-chip${viewOnly ? " view" : ""}" id="mode-toggle">${viewOnly ? "👁 Xem" : "✏️ Sửa"}</button>` : ""}
+  // hàng 1: Chi phí ước tính | Thực tế; hàng 2: Xem cho (Xem / Sửa nằm ở đầu trang)
+  $("cost-filter").innerHTML = `<div class="cf-row">${modeBar}
     ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
   if (members) resolveViewMember(members);
   if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
@@ -1210,7 +1211,7 @@ function renderCosts() {
 // ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
 function summaryPick(members) {
   const all = viewMember === "__all__";
-  return `<div class="sum-pick"><label><span class="sum-lbl">Xem cho</span><span class="sel"><select id="sum-member">
+  return `<div class="sum-pick"><label><span class="sel"><select id="sum-member" aria-label="Xem cho">
       <option value="__all__" ${all ? "selected" : ""}>Tất cả</option>
       ${members.map(m => `<option ${m === viewMember ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></span></label></div>`;
 }
@@ -1425,11 +1426,19 @@ function updateAcctBtn() {
   updateTabs();
   // nút chuyển chế độ ngay ngoài thanh tab, khỏi phải mở popup đăng nhập
   $("mode-row").hidden = !isEditorNow || !TRIP.supabase;
-  $("eye-btn").textContent = viewOnly ? "👁 Đang xem · Sửa" : "✏️ Đang sửa · Xem";
+  // một icon theo chế độ hiện tại (SVG để đổi được màu): con mắt = đang xem (bấm để sửa), bút = đang sửa (bấm để xem)
+  const eb = $("eye-btn");
+  const ICON = viewOnly
+    ? '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>'
+    : '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';
+  eb.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON}</svg>`;
+  eb.classList.toggle("is-edit", !viewOnly);   // màu icon theo chế độ (xem: xanh lá, sửa: cam)
+  eb.setAttribute("aria-label", viewOnly ? "Đang xem, bấm để sửa" : "Đang sửa, bấm để xem");
+  eb.title = eb.getAttribute("aria-label");
   const btn = $("acct-btn");
   if (!btn) return;
   btn.hidden = !TRIP.supabase;   // nút đăng nhập của chuyến: như trước (khách bấm để đăng nhập)
-  btn.textContent = (isEditorNow && viewOnly ? "👁 " : "") + acctName() + (session ? " ▾" : "");   // đang xem thì có icon con mắt
+  btn.textContent = acctName() + (session ? " ▾" : "");
   btn.classList.toggle("in", !!session);
 }
 function openAcct(msg = "") {
@@ -2769,7 +2778,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=97` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=101` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2912,7 +2921,6 @@ const CLICKS = [
       renderMembersTab("Đã lưu người chi chính.");
     } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
   }],
-  [".mode-chip", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); }],
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-dup", el => dupCostRow((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-rm", el => { const row = (TRIP.costRows || []).find(r => r.id === el.dataset.id); if (row) { editing = row; askDelete(); } }],

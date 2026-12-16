@@ -76,6 +76,8 @@
     --hero-a: #5a1f2b;
     --hero-b: #2e0f17;
     --on-hero: #f3d3c8;
+    --mode-view: #8fd9a0;    /* icon con mắt (đang xem) trên đầu trang: xanh lá sáng */
+    --mode-edit: #f6b26b;    /* icon bút (đang sửa) trên đầu trang: cam sáng */
   }
 :root[data-theme="dark"] {
     --bg: #170d10;
@@ -101,6 +103,8 @@
     --hero-a: #4a1824;
     --hero-b: #1e0a10;
     --on-hero: #f3d3c8;
+    --mode-view: #8fd9a0;    /* icon con mắt (đang xem) trên đầu trang: xanh lá sáng */
+    --mode-edit: #f6b26b;    /* icon bút (đang sửa) trên đầu trang: cam sáng */
     color-scheme: dark;
   }
 /* thanh cuộn mỏng, mờ, mềm: Firefox và Chrome/Safari */
