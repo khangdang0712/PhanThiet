@@ -1339,6 +1339,7 @@ function acctName() {
 }
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
+let joiningMember = null;   // tên người vừa bỏ cọc đang nhập số tiền đã đóng (null = không)
 // tab Thành viên: vòng tròn có chữ cái đầu (tên gọi), màu lấy theo tên; nhãn "Giữ tiền cọc" thay cho chữ nhỏ
 const memberAvatar = n => {
   const h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 5, words = n.trim().split(/\s+/);
@@ -1354,6 +1355,7 @@ function renderMembersTab(msg = "") {
       <ul class="mt-list">${names.map(n => `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}</span></li>`).join("")}</ul></section>`;
     return;
   }
+  const payingCount = names.filter(n => (TRIP.deposits?.[n] || 0) > 0).length;   // số người có tiền cọc (để hiện Bỏ cọc / Không cọc)
   $("members-tab").innerHTML = `
     <section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
@@ -1361,9 +1363,18 @@ function renderMembersTab(msg = "") {
         ? `<li class="mt-editing"><input class="mt-edit-input" value="${esc(n)}" aria-label="Tên mới" autocomplete="off">
             <span class="mt-acts"><button type="button" class="mem-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-save mt-btn" data-id="${esc(TRIP.memberIds[n])}">Lưu</button></span></li>`
-        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}</span>
-        <span class="mt-acts"><button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button>
+        : joiningMember === n
+        ? `<li class="mt-editing"><span class="mt-name">${esc(n)} đã đóng</span>
+            <label class="mt-field mt-money">${moneyField('id="mem-join-dep"', Math.round(TRIP.deposits?.[names.find(x => x !== n && (TRIP.deposits?.[x] || 0) > 0)] || 0).toLocaleString("vi-VN"), "deposit")}</label>
+            <span class="mt-acts"><button type="button" class="mem-join-cancel mt-btn-ghost">Huỷ</button>
+            <button type="button" class="mem-join-save mt-btn" data-name="${esc(n)}">Lưu</button></span></li>`
+        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? ` <span class="mt-tag">Không cọc</span>` : ""}</span>
+        <span class="mt-acts">${payingCount >= 2 && TRIP.deposits?.[n] ? `<button type="button" class="mem-skip mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${!TRIP.deposits?.[n] && payingCount ? `<button type="button" class="mem-join mt-btn-ghost" data-name="${esc(n)}">Đã đóng cọc</button>` : ""}<button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button>
         <button type="button" class="mem-del mt-del mt-icon" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}" title="Xoá" aria-label="Xoá ${esc(n)}">🗑</button></span></li>`).join("")}</ul>
+      <form class="mt-add mt-dep-all" onsubmit="return false">
+        <label class="mt-field mt-money">Tiền cọc mỗi người${moneyField('id="mem-dep-all" placeholder="0 nếu không cọc"', names.length ? Math.round(TRIP.deposits?.[names[0]] || 0).toLocaleString("vi-VN") : "", "deposit")}</label>
+        <button type="button" class="mem-dep-all mt-btn">Áp dụng cho cả nhóm</button>
+      </form>
       <form class="mt-add" onsubmit="return false">
         <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
         <label class="mt-field mt-money">Tiền cọc${moneyField('id="mem-dep" placeholder="để trống nếu không cọc"', "", "deposit")}</label>
@@ -2873,6 +2884,55 @@ const CLICKS = [
     const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
     for (const k of foldKeys(rows)) foldOpen.set(k, open); renderCosts(); }],
   [".grp-use", el => { const g = document.querySelector('#cost-dlg input[name="group"]'); g.value = el.dataset.v; g.dispatchEvent(new Event("input", { bubbles: true })); }],
+  [".mem-skip", async el => {
+    const msg = $("mem-msg"), name = el.dataset.name;
+    if (el.dataset.sure !== "1") {                 // bấm lần đầu: xin xác nhận ngay trên nút
+      el.dataset.sure = "1"; el.textContent = "Chia lại?"; el.classList.add("sure");
+      msg.textContent = `${name} bỏ cọc: số tiền cọc của ${name} chia đều cho những người còn lại.`;
+      return;
+    }
+    const dep = TRIP.deposits || {}, amt = dep[name] || 0;
+    const payers = (TRIP.members || []).filter(x => x !== name && (dep[x] || 0) > 0);
+    if (!amt || !payers.length) { msg.textContent = "Không còn ai đóng cọc để chia."; return; }
+    const share = Math.floor(amt / payers.length), extra = amt - share * payers.length;   // phần lẻ (đồng) cộng cho vài người đầu, tổng vẫn đúng
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: 0 }), headers: { Prefer: "return=minimal" } });
+      for (const [i, x] of payers.entries()) {
+        await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[x]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: dep[x] + share + (i < extra ? 1 : 0) }), headers: { Prefer: "return=minimal" } });
+      }
+      await reloadAfterEdit();
+      renderMembersTab(`${name} bỏ cọc; ${fmtVnd(amt)} được chia cho ${payers.length} người còn lại.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  }],
+  [".mem-join", el => { joiningMember = el.dataset.name; renderMembersTab(); }],
+  [".mem-join-cancel", () => { joiningMember = null; renderMembersTab(); }],
+  [".mem-join-save", async el => {
+    const name = el.dataset.name, raw = $("mem-join-dep").value, x = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: số tiền đã đóng."; return; }
+    if (x === null || !Number.isInteger(x) || x <= 0) { msg.textContent = "Số tiền cọc phải là số nguyên lớn hơn 0."; return; }
+    const dep = TRIP.deposits || {}, payers = (TRIP.members || []).filter(p => p !== name && (dep[p] || 0) > 0);
+    if (!payers.length) { msg.textContent = "Không còn ai đóng cọc để chia lại."; return; }
+    const share = Math.floor(x / payers.length), extra = x - share * payers.length;   // lấy lại đều từ những người đang cọc; phần lẻ trừ ở vài người đầu
+    const news = payers.map((p, i) => ({ id: TRIP.memberIds[p], v: dep[p] - share - (i < extra ? 1 : 0) }));
+    if (news.some(o => o.v < 0)) { msg.textContent = `Những người đang cọc không đủ tiền để chia lại ${fmtVnd(x)}.`; return; }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[name]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: x }), headers: { Prefer: "return=minimal" } });
+      for (const o of news) await sbFetch(`/rest/v1/members?id=eq.${o.id}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: o.v }), headers: { Prefer: "return=minimal" } });
+      joiningMember = null;
+      await reloadAfterEdit();
+      renderMembersTab(`${name} đã đóng ${fmtVnd(x)}; ${payers.length} người còn lại được trừ bớt để chia.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  }],
+  [".mem-dep-all", async () => {
+    const raw = $("mem-dep-all").value, v = moneyValue(raw), n = (TRIP.members || []).length, msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: tiền cọc (nhập 0 nếu không cọc)."; return; }
+    if (v === null || !Number.isInteger(v) || v < 0) { msg.textContent = "Tiền cọc phải là số nguyên từ 0 trở lên."; return; }
+    try {
+      await sbFetch(`/rest/v1/members?trip_id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: v }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đặt tiền cọc ${fmtVnd(v)} cho ${n} người.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  }],
   [".mem-add", async () => {
     const name = $("mem-name").value.trim(), dep = moneyValue($("mem-dep").value) || 0, msg = $("mem-msg");
     if (!name) { msg.textContent = "Nhập tên thành viên."; return; }
