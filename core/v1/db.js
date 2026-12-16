@@ -125,7 +125,8 @@
   const NESTED = (opts) => `select=id,title,intro,fund_holder_id,nights${opts.extra.map(c => "," + c).join("")},` +
     `members:members!members_trip_id_fkey(id,name,deposit_amount${opts.primary ? ",is_primary" : ""}),` +
     `cost_settings(*),` +
-    `days(*,slots(*,choices(*,stops(*),images(*)),images(*))),` +
+    // slots ↔ choices có 2 đường nối từ db/025 (choices.slot_id và slots.chosen_choice_id): phải chỉ rõ khoá ngoại, không thì PostgREST trả 300 (PGRST201)
+    `days(*,slots(*,choices:choices!choices_slot_id_fkey(*,stops(*),images(*)),images(*))),` +
     `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""})`;
   async function load(cfg, fetchFn = fetch) {
     const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;

@@ -55,3 +55,12 @@
 .today-slot span { flex: 1 1 auto; min-width: 0; }
 .today-slot i { flex: 0 0 auto; font-style: normal; color: var(--muted); }
 .today-slot:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+
+/* thử ngày giờ khác (editor / máy thử): gập sẵn, một hàng ô ngày, ô giờ, nút Xem / Về giờ thật */
+.today-sim { margin: 0 0 12px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.today-sim > summary { cursor: pointer; color: var(--muted); font-weight: var(--fw-bold); }
+.today-sim-on { margin-left: 4px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--sea); color: var(--on-accent); font-size: var(--fs-xs); }
+.today-sim-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.today-sim-row input { height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.today-sim-row button { height: 34px; padding: 0 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.today-sim-row .sim-apply { background: var(--sea); color: var(--on-accent); }

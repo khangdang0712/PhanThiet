@@ -348,6 +348,27 @@ function daysUntilTrip(now = nowDate()) {
   const start = new Date(now.getFullYear(), first.m - 1, first.d), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((start - today) / 864e5);
 }
+// thử ngày giờ khác ngay trong tab Hôm nay (đổi ?today= trên link, không tải lại trang). Chỉ hiện ở chế độ Sửa (editor);
+// chế độ Xem và người chưa đăng nhập không thấy khung này (link có sẵn ?today= vẫn xem được ngày giờ đó).
+let simOpen = false;
+const simAllowed = () => canEdit();
+function simHtml(now) {
+  if (!simAllowed()) return "";
+  const pad = n => String(n).padStart(2, "0"), on = new URLSearchParams(location.search).has("today");
+  return `<details class="today-sim"${simOpen ? " open" : ""}><summary>🧪 Thử ngày giờ khác${on ? ` <span class="today-sim-on">đang thử</span>` : ""}</summary>
+    <div class="today-sim-row"><input type="date" id="sim-date" value="${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}" aria-label="Ngày">
+      <input type="time" id="sim-time" value="${pad(now.getHours())}:${pad(now.getMinutes())}" aria-label="Giờ">
+      <button type="button" class="sim-apply">Xem</button>${on ? `<button type="button" class="sim-reset">Về giờ thật</button>` : ""}</div></details>`;
+}
+// đặt / bỏ ngày giờ thử rồi vẽ lại các phần phụ thuộc "bây giờ" (Hôm nay, khung đang diễn ra ở Lịch trình)
+function setSimNow(v) {
+  const q = new URLSearchParams(location.search);
+  if (v) q.set("today", v); else q.delete("today");
+  store(() => history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q.toString().replace(/%3A/g, ":") : "") + location.hash));
+  simOpen = true;
+  renderToday();
+  if (tabLoaded.lichtrinh) renderDay(currentDay);
+}
 function renderToday() {
   if (!tabLoaded.homnay) return;   // HTML của tab Hôm nay chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   const box = $("today"); if (!box) return;
@@ -356,7 +377,7 @@ function renderToday() {
   if (di < 0) {
     const left = daysUntilTrip(now);
     const head = left == null ? "Lịch trình" : left > 0 ? `Còn ${left} ngày nữa đến chuyến đi` : left === 0 ? "Chuyến đi bắt đầu hôm nay" : "Chuyến đi đã kết thúc";
-    box.innerHTML = `<div class="today-head"><h2>${esc(head)}</h2></div>
+    box.innerHTML = `${simHtml(now)}<div class="today-head"><h2>${esc(head)}</h2></div>
       <p class="hint">Trang này hiện lịch của ngày đang đi. Mở tab Lịch trình để xem cả chuyến.</p>`;
     return;
   }
@@ -394,7 +415,7 @@ function renderToday() {
   const rest = slots.map((sl, i) => ({ sl, i })).filter(x => !shownIdx.has(x.i));
   const restList = rest.length ? `<details class="today-more" open><summary>Các khung khác hôm nay (${rest.length})</summary>
       <ul class="today-list">${rest.map(({ sl, i }) => `<li${cur && i < cur.i ? ` class="past"` : ""}><button type="button" class="today-slot" data-d="${di}" data-s="${i}"><b>${esc(sl.time || "")}</b><span>${esc(sl.title)}</span><i aria-hidden="true">›</i></button></li>`).join("")}</ul></details>` : "";
-  box.innerHTML = `<div class="today-head"><h2>Hôm nay · ${esc(shortDate(day.date || day.day))}</h2><p class="hint">${esc(day.day)}${day.theme ? " · " + esc(day.theme) : ""}</p>
+  box.innerHTML = `${simHtml(now)}<div class="today-head"><h2>Hôm nay · ${esc(shortDate(day.date || day.day))}</h2><p class="hint">${esc(day.day)}${day.theme ? " · " + esc(day.theme) : ""}</p>
       ${estToday ? `<p class="today-cost">Ước tính hôm nay: <b>${fmtVnd(estToday)}</b></p>` : ""}</div>
     ${cur ? curCard(cur.sl, cur.i) : `<p class="today-empty">Chưa đến khung giờ đầu tiên hôm nay.</p>`}
     ${next ? nextCard(next, slots.indexOf(next)) : cur ? "" : `<p class="today-empty">Hết lịch hôm nay.</p>`}
@@ -1996,7 +2017,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=135` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=136` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2128,7 +2149,7 @@ const CLICKS = [
   [".exempt-more", el => openExempt(el.dataset.m)],
   [".left-cell", el => openFormula(el.dataset.m)],
   [".f-cell", el => openColFormula(el.dataset.f, el.dataset.m, +el.dataset.k)],
-  [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); }],
+  [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); renderToday(); }],
   [".sl-edit", el => openSlotDialog(+el.dataset.d, +el.dataset.s)],
   [".sl-add", el => openSlotDialog(+el.dataset.d, null)],
   [".sl-up", el => moveSlot(+el.dataset.d, +el.dataset.s, -1)],
@@ -2197,7 +2218,9 @@ const CLICKS = [
     const li = document.querySelector(`#itinerary .tl[data-s="${si}"]`);
     if (li) scrollToEl(li, $("day-nav").getBoundingClientRect().bottom + 8);
   }],
-  [".place-close", el => el.closest("dialog").close()],   // nút Đóng nhỏ dưới cùng hộp bản đồ
+  [".place-close", el => el.closest("dialog").close()],
+  [".sim-apply", () => { const d = $("sim-date").value, t = $("sim-time").value; if (d) setSimNow(d + "T" + (t || "12:00")); }],
+  [".sim-reset", () => setSimNow(null)],   // nút Đóng nhỏ dưới cùng hộp bản đồ
   [".tl-map", el => openPlaceMap(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],   // hộp bản đồ tại chỗ
   [".tl-pics", el => {
     const si = +el.dataset.s, sl = ITINERARY[el.dataset.d != null ? +el.dataset.d : currentDay].slots[si];
@@ -2205,6 +2228,7 @@ const CLICKS = [
   }],
   [".tl-head", el => toggleSlot(el.closest(".tl"))],
 ];
+document.addEventListener("toggle", e => { if (e.target.classList?.contains("today-sim")) simOpen = e.target.open; }, true);
 // tab Hôm nay đang mở thì vẽ lại mỗi phút (đếm ngược, đổi khung đang diễn ra) — chỉ phần Hôm nay
 setInterval(() => { if (!document.hidden && tabLoaded.homnay && !$("tab-homnay")?.hidden) renderToday(); }, 60000);
 // bấm chỗ khác thì đóng menu ⋯ của khung giờ
