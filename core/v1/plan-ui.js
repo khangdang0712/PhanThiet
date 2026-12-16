@@ -1,6 +1,6 @@
 /* plan-ui.js — "✨ Tự lên kế hoạch" trong tab Lịch trình (chỉ editor, khi lịch trình của chuyến còn trống).
    app.js tự tải file này (cùng planner-config.js, planner.js, provinces.js, datepick.js) khi bấm nút lần đầu; dùng chung các hàm của app.js
-   (sbFetch, esc, fmtVnd, itinDialog, addCloseX, tripDates, checkEditor, canEdit, reloadAfterEdit, TRIP, ITINERARY, PLACES).
+   (app.js: sbFetch, esc, fmtVnd, addCloseX, tripDates, checkEditor, canEdit; edit.js — đã tải vì chỉ editor mở được hộp này: itinDialog, moneyField, reloadAfterEdit; TRIP, ITINERARY, PLACES).
    3 bước: 1. nhập → "Tìm chỗ ở" (TripPlanner.prepare) → 2. chọn chỗ ở, nhập giá thật nếu đã xem → "Xếp lịch"
    (TripPlanner.build) → 3. xem trước → "Áp dụng": ghi khung giờ, lựa chọn A/B/C, ảnh, khoản ước tính, chỗ ở vào chuyến đang mở;
    ngày đi / số ngày chọn trong hộp khác với chuyến thì đổi luôn các ngày của chuyến (thêm ngày trống / bỏ ngày cuối, nhãn ngày, khoảng ngày).

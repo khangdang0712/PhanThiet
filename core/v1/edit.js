@@ -1,0 +1,1259 @@
+// edit.js — phần SỬA của trang chuyến (core v1): hộp sửa chi phí, nhóm chi phí, ô nhập tiền, sửa lịch trình (ngày, khung giờ),
+// sửa chỗ ở, gợi ý chỉnh lịch, tải ảnh hoá đơn / mã QR, các thao tác ở tab Thành viên.
+// Chỉ tải cho editor: app.js gọi loadEdit() sau khi checkEditor() xác nhận quyền sửa (người chỉ xem không tải file này).
+// Chạy chung phạm vi với app.js (script thường): dùng thẳng biến / hàm của app.js (TRIP, ITINERARY, $, esc, sbFetch, render…);
+// hàm khai báo ở đây cũng gọi được từ app.js sau khi file đã tải (canEdit() chỉ đúng khi file đã tải xong).
+// Thêm hành vi bấm mới: một dòng trong CLICKS (app.js) để giữ thứ tự; thân xử lý dài đặt trong EDIT_CLICK ở cuối file này.
+
+/* ---------- Gợi ý chỉnh lịch (tab Lịch trình) ---------- */
+// gợi ý chỉnh theo quy tắc: mỗi gợi ý có danh sách khung liên quan để người dùng chọn cần sửa cái nào
+function suggestItems() {
+  const out = [], FOOD = /ăn|cà phê|cafe|uống/i;
+  ITINERARY.forEach((day, di) => {
+    const slots = (day.slots || []).filter(s => s.kind !== "rest");
+    const label = `Ngày ${di + 1}`;
+    if (slots.length > 5) out.push({ text: `${label} có ${slots.length} khung giờ, có thể bớt bớt cho đỡ gấp.`, cands: slots.map((s, si) => ({ di, si, name: `${s.time || ""} ${s.title}`.trim() })) });
+    if (slots.length && slots.every(s => FOOD.test(s.title || ""))) out.push({ text: `${label} chỉ có ăn uống, có thể thêm một điểm tham quan.`, cands: [{ di, si: null, name: "Thêm khung mới cho ngày này" }] });
+    slots.forEach((s, si) => {
+      if (si === 0 || !s.ll || !slots[si - 1].ll) return;
+      const d = kmBetween(slots[si - 1].ll, s.ll);
+      if (d > 25) out.push({ text: `${label}: từ “${slots[si - 1].title}” đến “${s.title}” cách khoảng ${Math.round(d)} km, có thể đổi thứ tự hoặc bỏ một điểm.`, cands: [{ di, si: si - 1, name: slots[si - 1].title }, { di, si, name: s.title }] });
+    });
+    // đổi thứ tự: sắp các khung có toạ độ theo đường đi gần nhất (giữ khung đầu), nếu ngắn hơn rõ rệt thì gợi ý
+    const pts = slots.map((s, si) => ({ s, si })).filter(x => x.s.ll && !/^(Xuất phát|Về |Trả phòng|Nhận phòng)/.test(x.s.title || ""));   // bỏ điểm xuất phát / về / nhận, trả phòng (cố định)
+    if (pts.length >= 3) {
+      const len = seq => seq.slice(1).reduce((t, x, k) => t + kmBetween(seq[k].s.ll, x.s.ll), 0);
+      const left = pts.slice(1), route = [pts[0]];
+      while (left.length) {
+        const last = route[route.length - 1], k = left.reduce((b, x, i) => kmBetween(last.s.ll, x.s.ll) < kmBetween(last.s.ll, left[b].s.ll) ? i : b, 0);
+        route.push(left.splice(k, 1)[0]);
+      }
+      const now = len(pts), best = len(route);
+      if (now - best > 3 && best < now * 0.85) {
+        const order = route.map(x => x.s.title).join(" → ");
+        out.push({ text: `${label}: nên đi theo thứ tự ${order} (đi ngắn hơn khoảng ${Math.round(now - best)} km).`, cands: pts.map(x => ({ di, si: x.si, name: x.s.title })) });
+      }
+    }
+    slots.forEach((s, si) => { if (!s.ll && s.title) out.push({ text: `${label}: “${s.title}” chưa có toạ độ nên không hiện trên bản đồ.`, cands: [{ di, si, name: s.title }] }); });
+  });
+  // vượt ngân sách: tổng chi ước tính (khoản ước tính) so với ngân sách đã đặt; gợi ý bớt các khoản tốn nhất
+  if (TRIP.budget) {
+    const est = (TRIP.costRows || []).filter(r => r.kind === "estimate");
+    const total = est.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
+    if (total > TRIP.budget) {
+      const top = [...est.filter(r => r.day_number)].sort((a, b) => (Number(b.amount_vnd) || 0) - (Number(a.amount_vnd) || 0)).slice(0, 4);
+      // khoản gắn ngày (day_number = ngày thứ N) tìm được khung giờ thì mở đúng khung; khoản "Chung" không có khung
+      const cands = top.filter(r => r.day_number).map(r => {
+        const di = r.day_number - 1, si = (ITINERARY[di]?.slots || []).findIndex(s => s.time === r.time_label);
+        return { di, si: si >= 0 ? si : null, name: `${r.label} (${fmtVnd(r.amount_vnd)})` };
+      }).filter(c => ITINERARY[c.di] && c.si != null);   // chỉ những khoản tìm được đúng khung giờ
+      out.unshift({ text: `Tổng chi ước tính ${fmtVnd(total)} đang vượt ngân sách ${fmtVnd(TRIP.budget)} khoảng ${fmtVnd(total - TRIP.budget)}. Các khoản tốn nhất có thể cân nhắc bớt:`, cands });
+    }
+  }
+  return out;
+}
+
+function openSuggestions() {
+  const items = suggestItems();
+  const dlg = itinDialog("suggest-dlg");
+  // kiểu như hộp Gợi ý chỗ ở (tab Phòng): thẻ sug-item, nút bên phải, chân hộp là nút Đóng
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>✨ Gợi ý chỉnh lịch</h3>
+    ${items.length ? `<div class="sug-list">${items.map((it, i) => `<div class="sug-item">
+        <div class="sug-main">${esc(it.text)}</div>
+        <button type="button" class="gsug-pick" data-i="${i}">Chọn khung ›</button></div>`).join("")}</div>`
+      : `<p class="hint">Chưa có gợi ý nào, lịch đang khá ổn.</p>`}
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="gsug-close">Đóng</button></div></form>`;
+  dlg._items = items;
+  addCloseX(dlg); dlg.showModal();
+}
+
+// bước 2: hỏi người dùng muốn sửa khung nào trong các khung liên quan
+function openSuggestPick(i) {
+  const dlg = $("suggest-dlg"), it = dlg._items?.[i]; if (!it) return;
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>Bạn muốn sửa khung nào?</h3>
+    <p class="hint">${esc(it.text)}</p>
+    <div class="sug-list">${it.cands.map((c, k) => `<div class="sug-item">
+        <div class="sug-main">${esc(c.name)}</div>
+        <button type="button" class="gsug-cand" data-k="${k}">Sửa ›</button></div>`).join("")}</div>
+    <div class="cost-dlg-btns"><button type="button" class="gsug-back">‹ Quay lại gợi ý</button><span class="grow"></span><button type="button" class="gsug-close">Đóng</button></div></form>`;
+  dlg._pick = it; addCloseX(dlg);
+}
+
+/* ---------- Mã QR chuyển khoản (tab Chi phí) ---------- */
+// editor tải ảnh QR mới: nén, lưu vào bucket qr, cập nhật trips.qr_path, xoá ảnh cũ
+async function uploadQr(file) {
+  const msg = $("qr-msg");
+  await checkEditor();
+  if (!canEdit()) { if (msg) msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  try {
+    if (msg) msg.textContent = "Đang tải ảnh…";
+    const old = TRIP.qrPath;
+    const path = `${TRIP.slug}/qr-${Date.now()}.jpg`;
+    await storageReq("POST", path, await shrinkImage(file, 800), "qr");
+    await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ qr_path: path }), headers: { Prefer: "return=minimal" } });
+    if (old) await storageReq("DELETE", old, null, "qr").catch(() => {});
+    TRIP.qrPath = path;
+    renderCosts();
+    openQr();
+    $("qr-msg").textContent = "Đã cập nhật mã QR.";
+  } catch (e) { if (msg) msg.textContent = "Không tải được: " + e.message; }
+}
+
+/* ---------- Danh sách "Sửa khoản" và hộp sửa chi phí ---------- */
+let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ trên máy này, trong lúc mở trang)
+
+// tất cả nhóm đang mở? để nút Mở hết / Đóng hết nhóm đổi chiều
+const foldKeys = rows => costGroupOrder(rows).map(g => "edg:" + g);
+
+const allOpen = rows => foldKeys(rows).every(k => foldOpen.get(k) === true);
+
+/* ---------- Nhóm chi phí tự tạo (db/023) ---------- */
+// tên nhóm: chuẩn hoá NFC, bỏ ký tự điều khiển / vô hình, gộp khoảng trắng, bỏ khoảng trắng đầu cuối
+const cleanGroupName = v => String(v || "").normalize("NFC").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
+
+function groupNameProblem(v) {
+  const name = cleanGroupName(v);
+  if (!name) return "Còn thiếu: Tên nhóm";
+  if ([...name].length > GRP_MAX) return `Tên nhóm tối đa ${GRP_MAX} ký tự`;
+  if (!/[\p{L}\p{N}]/u.test(name)) return "Tên nhóm cần có ít nhất một chữ hoặc số";
+  if (fold(name) === "khac") return "Đã có nhóm “Khác”";
+  const same = sameGroup(name);
+  if (same) return `Đã có nhóm “${same}”`;
+  return "";
+}
+
+function refreshGroupForm(f) {
+  const msg = groupNameProblem(f.elements.grp.value);
+  f.querySelector(".ed-grp-save").disabled = !!msg;
+  // chưa gõ gì thì chưa báo đỏ
+  f.querySelector(".ed-grp-msg").textContent = f.elements.grp.value.trim() ? msg : "";
+}
+
+async function saveCostGroup(f) {
+  const name = cleanGroupName(f.elements.grp.value), problem = groupNameProblem(name);
+  if (problem) { refreshGroupForm(f); return; }
+  const btn = f.querySelector(".ed-grp-save"), msg = f.querySelector(".ed-grp-msg");
+  btn.disabled = true; btn.textContent = "Đang lưu…";
+  const groups = [...(TRIP.costGroups || []), name];
+  try {
+    // một chuyến một dòng cost_settings: có rồi thì sửa cột cost_groups, chưa có thì tạo
+    await sbFetch(`/rest/v1/cost_settings?on_conflict=trip_id`, { method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ trip_id: TRIP.tripId, cost_groups: groups }) });
+    TRIP.costGroups = groups; grpAdding = false;
+    foldOpen.set("edg:" + name, true);   // mở sẵn nhóm vừa tạo
+    renderCosts();
+  } catch (e) {
+    btn.textContent = "Thêm"; btn.disabled = false;
+    msg.textContent = /cost_groups/.test(String(e && e.message)) ? "Cần chạy db/023_cost_groups.sql trên Supabase trước." : `Không lưu được nhóm (${(e && e.message) || "lỗi mạng"}).`;
+  }
+}
+
+// xoá nhóm tự tạo còn trống (chỉ bỏ tên khỏi cost_settings.cost_groups; không có khoản nào bị xoá)
+async function deleteCostGroup(el) {
+  const g = el.dataset.g, groups = (TRIP.costGroups || []).filter(x => x !== g);
+  el.disabled = true; el.textContent = "Đang xoá…";
+  try {
+    await sbFetch(`/rest/v1/cost_settings?on_conflict=trip_id`, { method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ trip_id: TRIP.tripId, cost_groups: groups }) });
+    TRIP.costGroups = groups; foldOpen.delete("edg:" + g); renderCosts();
+  } catch (e) {
+    el.disabled = false; el.textContent = "🗑 Xoá nhóm";
+    el.insertAdjacentHTML("afterend", `<small class="ed-grp-err">Không xoá được nhóm (${esc((e && e.message) || "lỗi mạng")}).</small>`);
+  }
+}
+
+document.addEventListener("input", e => { if (e.target.closest?.(".ed-grp-form")) refreshGroupForm(e.target.closest(".ed-grp-form")); });
+
+document.addEventListener("submit", e => { const f = e.target.closest?.(".ed-grp-form"); if (!f) return; e.preventDefault(); saveCostGroup(f); });
+
+function editorList() {
+  if (!canEdit()) return "";
+  const kind = costMode === "act" ? "actual" : "estimate";
+  const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
+  const unpaid = rows.filter(r => !r.is_fund_payment && !r.payer_member_id).length;
+  return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
+    <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
+      <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
+    <div class="ed-body"${editCollapsed ? " hidden" : ""}>
+      <div class="ed-bar">
+        ${rows.length ? `<button type="button" class="ed-fold-btn" data-open="${allOpen(rows) ? "0" : "1"}">${allOpen(rows) ? "▸ Đóng hết nhóm" : "▾ Mở hết nhóm"}</button>` : ""}
+      </div>
+      ${unpaid ? `<p class="ed-count"><em class="ed-bad">${unpaid} khoản chưa có người chi</em></p>` : ""}
+      ${!rows.length ? `<p class="ed-empty">Chưa có khoản nào.</p>`
+        : costGroupsHtml(rows, true)}
+    </div>`;
+}
+
+function costDialog() {
+  let dlg = $("cost-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-dlg" class="cost-dlg"></dialog>`); dlg = $("cost-dlg"); }
+  return dlg;
+}
+
+function pickField(name, label, options, value) {
+  return `<div class="pick"><label><span class="lbl">${label}</span><input name="${name}" class="pick-input" value="${esc(value || "")}" placeholder="Tìm hoặc gõ mới…" autocomplete="off"></label>
+    <ul class="pick-list" hidden data-options="${esc(JSON.stringify(options))}"></ul></div>`;
+}
+
+// nhóm chi phí cho ô Nhóm: nhóm khai báo trong costSuggest (data.js / trang chuyen/) rồi các nhóm chuyến đã dùng (nhóm tự tạo trên web);
+// trùng nhau khi chỉ khác hoa thường / dấu / khoảng trắng thì giữ một (cách viết khai báo trước)
+const groupKey = g => fold(String(g || "").trim().replace(/\s+/g, " "));
+
+function costGroups() {
+  const out = [], seen = new Set();
+  for (const g of [...Object.keys(TRIP.costSuggest || {}), ...(TRIP.costGroups || []), ...(TRIP.costRows || []).map(r => r.group_name)]) {
+    const k = groupKey(g); if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(String(g).trim());
+  }
+  return out;
+}
+
+// nhóm đã có khớp với chữ đang gõ (bỏ qua hoa thường, dấu, khoảng trắng) — để không tạo nhóm trùng
+const sameGroup = v => costGroups().find(g => groupKey(g) === groupKey(v));
+
+// danh sách gợi ý "Tên khoản" theo nhóm đang chọn: gợi ý khai báo + tên khoản chuyến đã dùng trong nhóm đó
+function syncLabelOptions() {
+  const g = document.querySelector('#cost-dlg input[name="group"]'), l = document.querySelector('#cost-dlg .pick-input[name="label"]');
+  if (!g || !l) return;
+  const grp = sameGroup(g.value) || g.value.trim();
+  const used = (TRIP.costRows || []).filter(r => groupKey(r.group_name) === groupKey(grp)).map(r => r.label);
+  l.closest(".pick").querySelector(".pick-list").dataset.options = JSON.stringify([...new Set([...((TRIP.costSuggest || {})[grp] || []), ...used])]);
+  // gõ tên gần giống nhóm đã có (khác hoa thường / dấu) → nhắc dùng nhóm cũ
+  const hint = $("grp-hint"), same = sameGroup(g.value);
+  if (hint) hint.innerHTML = same && same !== g.value.trim() ? `Đã có nhóm “${esc(same)}” — <button type="button" class="grp-use" data-v="${esc(same)}">dùng nhóm này</button>` : "";
+}
+
+function renderPick(box) {
+  const inp = box.querySelector(".pick-input"), ul = box.querySelector(".pick-list");
+  const opts = JSON.parse(ul.dataset.options), q = inp.value.trim();
+  const hits = opts.filter(o => fold(o) !== "khac" && fold(o).includes(fold(q)));
+  const isNew = q && !opts.some(o => fold(o) === fold(q));
+  const other = `<li class="pick-opt" data-v="Khác">Khác</li>`;   // luôn ở đầu
+  ul.innerHTML = other + (isNew ? `<li class="pick-opt new" data-v="${esc(q)}">＋ Dùng mới: “${esc(q)}”</li>` : "") +
+    (hits.map(o => `<li class="pick-opt" data-v="${esc(o)}">${esc(o)}</li>`).join("") || (isNew ? "" : `<li class="pick-empty">Không có gợi ý</li>`));
+  ul.hidden = false; fitDrop(ul);
+}
+
+// danh sách gợi ý nổi đè lên popup (.pick-list, .place-sug): chiều cao vừa phần còn thấy của popup, thiếu chỗ bên dưới thì mở lên trên
+function fitDrop(ul) {
+  ul.classList.remove("up");
+  const box = ul.closest("dialog")?.getBoundingClientRect() || { top: 0, bottom: innerHeight };
+  const r = ul.parentElement.getBoundingClientRect();
+  const below = Math.min(box.bottom, innerHeight) - r.bottom - 16, above = r.top - Math.max(box.top, 0) - 16;
+  const up = below < 160 && above > below;
+  ul.classList.toggle("up", up);
+  ul.style.maxHeight = Math.max(100, Math.min(260, up ? above : below)) + "px";
+}
+
+document.addEventListener("input", e => {
+  const box = e.target.closest?.(".pick"); if (!box) return;
+  if (e.target.name === "group") syncLabelOptions();
+  renderPick(box);
+});
+
+/* ---------- Ô nhập tiền: moneyField() (đọc số bằng moneyValue() trong logic.js) ---------- */
+// HTML ô nhập tiền. attrs: thuộc tính thêm cho <input> (name, id, placeholder, data-req…); presets: khoá trong MONEY_PRESETS hoặc mảng số
+function moneyField(attrs, value, presets) {
+  const list = Array.isArray(presets) ? presets : MONEY_PRESETS[presets] || [], cur = moneyValue(value);
+  return `<span class="money-box"><input class="money-input" inputmode="numeric" autocomplete="off" ${attrs} value="${esc(value ?? "")}">` +
+    `<span class="money-unit" aria-hidden="true">đ</span><button type="button" class="money-clear" aria-label="Xoá số tiền"${value ? "" : " hidden"}>✕</button></span>` +
+    (list.length ? `<span class="money-chips">${list.map(n => `<button type="button" class="money-chip" data-v="${n}" aria-pressed="${n === cur}">${moneyShort(n)}</button>`).join("")}</span>` : "") +
+    `<small class="money-hint" hidden></small>`;
+}
+
+// cập nhật nút ✕, nút số đang chọn, dòng giải thích theo giá trị trong ô
+function syncMoney(el) {
+  const box = el.closest(".money-box"); if (!box) return;
+  const wrap = box.parentElement, v = moneyValue(el.value), raw = el.value.trim();
+  box.querySelector(".money-clear").hidden = !raw;
+  wrap.querySelectorAll(":scope > .money-chips .money-chip").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.v === v)));
+  const hint = wrap.querySelector(":scope > .money-hint"), typed = raw && !/^[\d.]+$/.test(raw);   // chỉ giải thích khi gõ tắt / có phần lẻ
+  if (hint) { hint.hidden = !typed; hint.classList.toggle("err", typed && v == null); hint.textContent = !typed ? "" : v == null ? "Chưa hiểu số tiền — vd 150.000, 150k, 1,5tr" : `= ${v.toLocaleString("vi-VN")}đ`; }
+}
+
+// đặt số tiền vào ô (nút số có sẵn, nút ✕) và báo cho form (input) như khi gõ
+function setMoney(el, n) {
+  el.value = n ? Number(n).toLocaleString("vi-VN") : "";
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+document.addEventListener("input", e => {
+  if (!e.target.matches?.(".money-input")) return;
+  const el = e.target;
+  // chỉ có chữ số và dấu chấm: định dạng ngay, giữ con trỏ sau đúng số chữ số đã gõ. Có chữ / dấu phẩy (gõ tắt): để nguyên tới khi rời ô
+  if (/^[\d.\s]*$/.test(el.value)) {
+    const digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, "").length;
+    const digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    el.value = digits ? Number(digits).toLocaleString("vi-VN") : "";
+    let pos = 0, seen = 0;
+    while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
+    if (document.activeElement === el) el.setSelectionRange(pos, pos);
+  }
+  syncMoney(el);
+});
+
+// rời ô: đổi chữ gõ tắt thành số (không hiểu thì để nguyên và báo đỏ ở dòng dưới)
+document.addEventListener("change", e => {
+  if (!e.target.matches?.(".money-input")) return;
+  const el = e.target, v = moneyValue(el.value);
+  if (v != null && el.value !== v.toLocaleString("vi-VN")) { el.value = v.toLocaleString("vi-VN"); el.dispatchEvent(new Event("input", { bubbles: true })); }
+  syncMoney(el);
+});
+
+document.addEventListener("focusin", e => { if (e.target.matches?.(".pick-input")) renderPick(e.target.closest(".pick")); });
+
+document.addEventListener("click", e => {   // bấm ra ngoài thì đóng danh sách
+  document.querySelectorAll(".pick-list").forEach(ul => { if (!ul.closest(".pick").contains(e.target)) ul.hidden = true; });
+});
+
+document.addEventListener("keydown", e => {  // Enter trong hộp sửa không đóng hộp; ở ô chọn thì lấy mục đầu
+  if (e.key !== "Enter" || !e.target.closest?.(".cost-form") || e.target.tagName !== "INPUT") return;
+  e.preventDefault();
+  const first = e.target.closest(".pick")?.querySelector(".pick-opt");
+  if (first) { e.target.value = first.dataset.v; first.parentElement.hidden = true; }
+});
+/* ảnh hoá đơn trong hộp sửa: ảnh mới chờ tải (rcPending) và ảnh cũ đánh dấu xoá (rcRemoved) — chỉ thực hiện khi bấm Lưu */
+
+let rcPending = [], rcRemoved = [];
+
+function renderRcThumbs() {
+  const box = $("rc-thumbs"); if (!box) return;
+  const kept = (editing?.receipts || []).filter(r => !rcRemoved.includes(r));
+  box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.url)}" alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button></div>`).join("") +
+    rcPending.map((p, i) => `<div class="rc-thumb new"><img src="${p.preview}" alt="Ảnh mới"><button type="button" class="rc-x rc-undo" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join("");
+}
+
+// nén ảnh trước khi tải: cạnh dài tối đa 1600px, JPEG ~80% — vẽ lại qua canvas nên mất luôn thông tin GPS trong ảnh
+async function shrinkImage(file, max = 1600) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", 0.8));
+}
+
+async function storageReq(method, path, body, bucket = "receipts") {
+  const cfg = TRIP.supabase;
+  if (!session) throw new Error("chưa đăng nhập");
+  const res = await fetch(`${cfg.url}/storage/v1/object/${bucket}/${path}`, { method, body,
+    headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, ...(body ? { "Content-Type": "image/jpeg" } : {}) } });
+  if (!res.ok) throw new Error(`ảnh: ${res.status} ${(await res.text()).slice(0, 120)}`);
+}
+
+document.addEventListener("change", e => {
+  if (e.target.id === "qr-file") { if (e.target.files[0]) uploadQr(e.target.files[0]); return; }
+  if (e.target.id !== "rc-file") return;
+  for (const f of e.target.files) rcPending.push({ file: f, preview: URL.createObjectURL(f) });
+  e.target.value = "";
+  renderRcThumbs(); refreshCostForm();
+});
+
+// row: khoản đang sửa; copy: dữ liệu điền sẵn cho khoản mới (nhân bản từ khoản khác, không kèm ảnh hoá đơn)
+function openCostDialog(row, copy) {
+  editing = row || null;
+  rcPending.forEach(p => URL.revokeObjectURL(p.preview));
+  rcPending = []; rcRemoved = [];
+  const src = row || copy || null;   // có dữ liệu điền sẵn
+  const kind = src ? src.kind : (costMode === "act" ? "actual" : "estimate");
+  const r = src || { group_name: "", label: "", amount_vnd: "", payer_member_id: TRIP.primaryId || null, is_fund_payment: false, is_optional: false, excluded: [] };
+  const ids = TRIP.memberIds || {}, names = TRIP.members || [];
+  const payer = r.payer_member_id || "";
+
+  costDialog().innerHTML = `<form method="dialog" class="cost-form" data-kind="${kind}"${copy?.time_label ? ` data-time="${esc(copy.time_label)}" data-day0="${copy.day_number || 0}"` : ""}>
+    <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
+    ${copy ? `<p class="cost-copy-hint">Đã điền sẵn theo khoản cũ, sửa trường cần đổi rồi bấm Lưu. Ảnh hoá đơn không được sao chép.</p>` : ""}
+    ${pickField("group", "Nhóm <span class=\"req\">*</span>", costGroups(), r.group_name)}
+    <small class="grp-hint" id="grp-hint"></small>
+    <div class="cost-duo">
+    <label><span class="lbl">Ngày <span class="req">*</span></span><span class="sel"><select name="day" required>
+      <option value="" disabled ${src ? "" : "selected"}>— chọn —</option>
+      ${ITINERARY.map((_, i) => `<option value="${i + 1}" ${r.day_number === i + 1 ? "selected" : ""}>Ngày ${i + 1}</option>`).join("")}
+      <option value="0" ${src && !r.day_number ? "selected" : ""}>Chung</option></select></span></label>
+    <label><span class="lbl">Người chi <span class="req">*</span></span><span class="sel"><select name="payer" required><option value="" disabled ${payer ? "" : "selected"}>— chọn —</option>
+      ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
+      </select></span></label>
+    </div>
+    ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
+    <small class="label-hint"></small>
+    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 1.000.000"', r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : "", "cost")}</label>
+    <details class="cost-ex"${(r.excluded || []).length ? " open" : ""}><summary>Ai không góp khoản này${(r.excluded || []).length ? ` (${r.excluded.length})` : ""}</summary>
+      <div class="cost-ex-list">${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>
+    ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
+    <fieldset><legend>Ảnh hoá đơn</legend>
+      <div class="rc-thumbs" id="rc-thumbs"></div>
+      <label class="rc-add">＋ Thêm ảnh<input type="file" id="rc-file" accept="image/*" multiple hidden></label>
+    </fieldset>
+    <p class="ed-msg" id="cost-dlg-msg"></p>
+    <div class="cost-dlg-btns">${row ? `<button type="button" class="cost-dlg-del">Xoá</button><button type="button" class="cost-dlg-dup" title="Tạo khoản mới giống khoản này">⧉ Nhân bản</button>` : ""}<span class="grow"></span>
+      <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save" disabled>Lưu</button></div>
+  </form>`;
+  addCloseX(costDialog()); costDialog().showModal();
+  costSnap = costSnapshot(costDialog().querySelector("form"));   // để biết khi sửa mà chưa đổi gì thì khoá nút Lưu
+  refreshCostForm();
+  renderRcThumbs();
+}
+
+// nhân bản từ danh sách: lấy đúng dữ liệu đã lưu của khoản (không kèm ảnh hoá đơn)
+function dupCostRow(row) {
+  if (!row) return;
+  openCostDialog(null, { kind: row.kind, group_name: row.group_name, label: row.label, amount_vnd: row.amount_vnd, day_number: row.day_number,
+    time_label: row.time_label, payer_member_id: row.payer_member_id, is_optional: row.is_optional, excluded: [...(row.excluded || [])] });
+}
+
+// nhân bản trong form sửa: lấy giá trị đang có trong form (kể cả vừa sửa)
+function dupCost() {
+  const f = document.querySelector("#cost-dlg form"); if (!f || !editing) return;
+  const val = n => f.elements[n].value.trim(), amt = moneyValue(val("amount"));
+  openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), amount_vnd: amt ?? "",
+    day_number: f.elements.day.value === "" ? undefined : Number(f.elements.day.value) || null,
+    payer_member_id: val("payer") || null, is_optional: !!f.elements.optional?.checked,
+    excluded: [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value) });
+}
+
+async function reloadAfterEdit() {
+  // dựng lại cả trang làm trang tạm ngắn lại, trình duyệt kẹp vị trí cuộn xuống cuối: giữ nguyên vị trí của người dùng
+  const y = window.scrollY;
+  await loadItinerary();
+  await checkEditor();
+  updateAcctBtn();
+  renderHeader();
+  renderRooms();
+  renderItinerary();
+  renderCosts();
+  renderPhotos();
+  window.scrollTo(0, y);
+}
+
+// các trường bắt buộc: trả về danh sách tên trường còn thiếu
+function costFormMissing(f) {
+  const miss = [];
+  if (!f.elements.group.value.trim()) miss.push("Nhóm");
+  if (!f.elements.label.value.trim()) miss.push("Tên khoản");
+  if (!f.elements.day.value) miss.push("Ngày");
+  if (!moneyValue(f.elements.amount.value)) miss.push("Thành tiền");
+  if (!f.elements.payer.value) miss.push("Người chi");
+  return miss;
+}
+
+// ảnh chụp nội dung form (và ảnh hoá đơn đang chờ / đã đánh dấu xoá) lúc mở; so với bây giờ để biết đã đổi chưa
+let costSnap = "";
+
+const costSnapshot = f => JSON.stringify([[...new FormData(f)], rcPending.length, rcRemoved.length]);
+
+// cập nhật nút Lưu (disable) và dòng thông báo đỏ theo trạng thái hiện tại của form
+// tên khoản lưu vào database: khoản gắn ngày thì thêm "ngày N" vào sau (Ăn trưa + Ngày 1 → Ăn trưa ngày 1); "Chung" thì giữ nguyên
+const labelForDay = (label, day) => {
+  const base = String(label || "").replace(/\s+ngày \d+$/i, "").trim();
+  return day ? `${base} ngày ${day}` : base;
+};
+
+function refreshCostForm() {
+  const f = document.querySelector("#cost-dlg form"); if (!f) return;
+  const miss = costFormMissing(f), msg = $("cost-dlg-msg");
+  // khi sửa mà chưa đổi gì thì không cho lưu; thêm mới thì chỉ cần đủ trường bắt buộc
+  f.querySelector(".cost-dlg-save").disabled = miss.length > 0 || (!!editing && costSnapshot(f) === costSnap);
+  msg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "";
+  msg.classList.toggle("err", miss.length > 0);
+  // dòng xem trước: tên sẽ được lưu (vd Ăn trưa ngày 1)
+  const hint = f.querySelector(".label-hint");
+  if (hint) { const lab = f.elements.label?.value.trim(), day = Number(f.elements.day?.value) || 0; hint.textContent = lab && day ? `Sẽ lưu: ${labelForDay(lab, day)}` : ""; }
+}
+
+document.addEventListener("input", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
+
+document.addEventListener("change", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
+
+async function saveCost() {
+  const dlg = costDialog(), f = dlg.querySelector("form"), msg = $("cost-dlg-msg");
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  const val = n => f.elements[n].value.trim();
+  const amount = moneyValue(val("amount")) ?? NaN;
+  const miss = costFormMissing(f);
+  if (miss.length) { refreshCostForm(); return; }
+  const kind = editing ? editing.kind : f.dataset.kind || (costMode === "act" ? "actual" : "estimate");
+  const payer = val("payer");
+  const day = Number(f.elements.day.value) || null;          // 0 = Chung
+  const body = { trip_id: TRIP.tripId, kind, group_name: sameGroup(val("group")) || val("group").replace(/\s+/g, " ") || "Khác", label: labelForDay(val("label"), Number(f.elements.day.value) || 0), amount_vnd: amount,
+    payer_member_id: payer || null, is_fund_payment: false,
+    is_optional: kind === "estimate" && !!f.elements.optional?.checked,
+    day_number: day,
+    // giữ giờ của khoản gắn khung giờ nếu vẫn cùng ngày; đổi ngày hoặc thành "Chung" thì bỏ giờ
+    time_label: editing && day === (editing.day_number || null) ? undefined
+      : !editing && f.dataset.time && (day || 0) === Number(f.dataset.day0) ? f.dataset.time : null };   // bản sao cùng ngày giữ khung giờ
+  // khoản theo đơn giá mỗi người (db/018): đổi số tiền bằng tay thì đơn giá mới = số tiền ÷ số người, giữ dòng "đ/người × N";
+  // nếu không chia hết cho số người thì thành khoản cố định (bỏ đơn giá); lưu lại không đổi số thì giữ nguyên
+  if (editing?.per_person_vnd != null && amount !== Number(editing.amount_vnd)) {
+    const mem = (TRIP.members || []).length;
+    body.per_person_vnd = mem && amount % mem === 0 ? amount / mem : null;
+  }
+  const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
+  try {
+    let id = editing?.id;
+    if (editing) await sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+    else id = (await sbFetch(`/rest/v1/costs?select=id`, { method: "POST", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }))[0].id;
+    await sbFetch(`/rest/v1/cost_excluded_members?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    if (excluded.length) await sbFetch(`/rest/v1/cost_excluded_members`, { method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(excluded.map(m => ({ cost_id: id, member_id: m }))) });
+    for (const r of rcRemoved) {
+      await storageReq("DELETE", r.path).catch(() => {});        // file đã mất thì vẫn xoá dòng
+      await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    }
+    let pos = (editing?.receipts || []).length;
+    for (const [i, p] of rcPending.entries()) {
+      msg.textContent = `Đang tải ảnh ${i + 1}/${rcPending.length}…`;
+      const path = `${TRIP.slug}/${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      await storageReq("POST", path, await shrinkImage(p.file));
+      await sbFetch(`/rest/v1/cost_receipts`, { method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ cost_id: id, path, position: pos++ }) });
+    }
+    dlg.close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+
+// hộp xác nhận xoá (thay cho confirm() của trình duyệt)
+function askDelete() {
+  if (!editing) return;
+  let dlg = $("cost-confirm");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-confirm" class="cost-dlg"></dialog>`); dlg = $("cost-confirm"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>Xoá khoản này?</h3>
+    <p>“${esc(editing.label)}” (${fmtVnd(editing.amount_vnd)}) sẽ bị xoá khỏi dữ liệu. Không khôi phục được.</p>
+    <div class="cost-dlg-btns"><span class="grow"></span>
+      <button type="button" class="cost-confirm-no">Giữ lại</button>
+      <button type="button" class="cost-confirm-yes">Xoá</button></div>
+    <p class="ed-msg err" id="cost-confirm-msg"></p></div>`;
+  addCloseX(dlg); dlg.showModal();
+}
+
+async function deleteCost() {
+  if (!editing) return;
+  const msg = $("cost-confirm-msg"), yes = document.querySelector(".cost-confirm-yes");
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  if (yes) yes.disabled = true;
+  try {
+    for (const r of editing.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
+    await sbFetch(`/rest/v1/costs?id=eq.${editing.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    $("cost-confirm").close();
+    $("cost-dlg")?.close();
+    editing = null;
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không xoá được: " + e.message; if (yes) yes.disabled = false; }
+}
+
+// xoá một ảnh hoá đơn: hỏi xác nhận bằng hộp trong trang, rồi xoá file và dòng cost_receipts
+function askReceiptDelete() {
+  const r = lbList[lbCur]?.del; if (!r) return;
+  let dlg = $("rc-confirm");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="rc-confirm" class="cost-dlg"></dialog>`); dlg = $("rc-confirm"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>Xoá ảnh hoá đơn?</h3>
+    <p>Ảnh của “${esc(r.label)}” sẽ bị xoá khỏi dữ liệu. Không khôi phục được.</p>
+    <p class="ed-msg" id="rc-confirm-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span>
+      <button type="button" class="rc-confirm-no">Giữ lại</button>
+      <button type="button" class="rc-confirm-yes">Xoá</button></div></div>`;
+  addCloseX(dlg); dlg.showModal();
+}
+
+async function deleteReceipt() {
+  const r = lbList[lbCur]?.del; if (!r) return;
+  const msg = $("rc-confirm-msg");
+  await checkEditor();
+  if (!canEdit()) { if (msg) msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  try {
+    await storageReq("DELETE", r.path).catch(() => {});       // file đã mất thì vẫn xoá dòng
+    await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    $("rc-confirm")?.close();
+    closeLightbox();
+    await reloadAfterEdit();
+  } catch (e) { if (msg) msg.textContent = "Không xoá được: " + e.message; }
+}
+
+/* ---------- Sửa lịch trình: ngày và khung giờ ---------- */
+let slotEditing = null;   // {di, si}: si = null khi thêm khung giờ mới
+
+const itinDialog = id => { let d = $(id); if (!d) { document.body.insertAdjacentHTML("beforeend", `<dialog id="${id}" class="cost-dlg"></dialog>`); d = $(id); } return d; };
+
+function openSlotDialog(di, si) {
+  const day = ITINERARY[di], sl = si == null ? {} : day.slots[si];
+  slotEditing = { di, si };
+  const dlg = itinDialog("slot-dlg");
+  imgRemoved = []; imgAdded = [];
+  dlg.innerHTML = `<form method="dialog" class="cost-form">
+    <h3>${si == null ? "Thêm" : "Sửa"} khung giờ · ${esc(day.day)}</h3>
+    <div class="slot-duo">
+      <label><span class="lbl">Giờ</span><span class="sel"><select name="time">${timeOptions(sl.time)}</select></span></label>
+      <label><span class="lbl">Loại</span><span class="sel"><select name="kind">
+        <option value="">Bình thường</option>
+        <option value="opt"${sl.kind === "opt" ? " selected" : ""}>Tuỳ chọn</option>
+        <option value="rest"${sl.kind === "rest" ? " selected" : ""}>Nghỉ ngơi</option></select></span></label>
+    </div>
+    ${pickField("title", "Tiêu đề <span class=\"req\">*</span>", TRIP.slotSuggest || SLOT_TITLE_SUGGEST, sl.title)}
+    <label><span class="lbl">Chi phí phát sinh</span>${moneyField('name="cost" placeholder="vd 50.000"', sl.cost ? (/^[\d.\s]+đ?$/.test(sl.cost) ? Number(sl.cost.replace(/\D/g, "")).toLocaleString("vi-VN") : sl.cost) : "", "slot")}</label>
+    <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
+    <div class="map-row drop-wrap">
+      <label class="map-field"><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Gõ tên để xem gợi ý" autocomplete="off"></label>
+      <button type="button" class="slot-geo" aria-label="Tìm toạ độ theo tên" title="Tìm toạ độ theo tên">🔎</button>
+      <ul class="place-sug" id="place-sug" hidden></ul>
+    </div>
+    <p class="geo-msg" id="geo-msg"></p>
+    <label class="chk"><input type="checkbox" name="approx"${sl.approx ? " checked" : ""}> Toạ độ gần đúng</label>
+    <div class="slot-est">${slotEstimateHtml(di, si)}</div>
+    <div class="choice-edit" id="choice-edit"></div>
+    <div class="img-edit" id="img-edit"></div>
+    <p class="ed-msg" id="slot-msg"></p>
+    <div class="cost-dlg-btns">${si == null ? "" : `<button type="button" class="slot-del">Xoá</button>`}<span class="grow"></span>
+      <button type="button" class="slot-cancel">Huỷ</button><button type="button" class="slot-save" disabled>Lưu</button></div>
+  </form>`;
+  addCloseX(dlg); dlg.showModal();
+  renderImgEdit();
+  renderChoiceEdit();
+  refreshSlotForm();
+}
+
+// lựa chọn A/B/C của khung giờ: sửa tên, ghi chú, địa điểm, giá, chi phí; thêm mới; xoá (bấm ✕ để đánh dấu, lưu mới xoá thật)
+const chRowHtml = (c, id) => `<div class="ch-row${id === "" ? " new" : ""}" data-id="${esc(id)}">
+    <div class="ch-head"><input name="chname" value="${esc(c.name || "")}" placeholder="Tên lựa chọn *" autocomplete="off">
+      <button type="button" class="ch-del" aria-label="Xoá lựa chọn">✕</button></div>
+    <input name="chnote" value="${esc(c.note || "")}" placeholder="Ghi chú" autocomplete="off">
+    <input name="chmap" value="${esc(c.map || "")}" placeholder="Tìm trên Google Maps (tên + địa chỉ)" autocomplete="off">
+    <div class="ch-line"><input name="chprice" value="${esc(c.price || "")}" placeholder="Giá tham khảo" autocomplete="off">
+      <input name="chcost" value="${esc(c.cost || "")}" placeholder="Chi phí phát sinh" autocomplete="off"></div>
+    ${c.stops ? `<p class="ed-msg">Tuyến nhiều điểm: sửa các điểm dừng ở bước sau.</p>` : ""}
+  </div>`;
+
+function renderChoiceEdit() {
+  const box = $("choice-edit"); if (!box) return;
+  const { di, si } = slotEditing, sl = si == null ? {} : ITINERARY[di].slots[si];
+  const have = sl.choices || [];
+  box.innerHTML = `<details class="ch-fold"><summary>Lựa chọn A/B/C <small>(${have.length})</small></summary>
+    <div class="ch-list">${have.map(c => chRowHtml(c, c._id)).join("")}</div>
+    <button type="button" class="ch-add">＋ Thêm lựa chọn</button></details>`;
+}
+
+function addChoiceRow() {
+  const list = document.querySelector("#choice-edit .ch-list"); if (!list) return;
+  list.insertAdjacentHTML("beforeend", chRowHtml({}, ""));
+  list.lastElementChild.querySelector("input").focus();
+  refreshSlotForm();
+}
+
+// ảnh của khung giờ: ảnh hiện có (bấm ✕ để đánh dấu xoá, lưu mới xoá thật) và ảnh mới thêm bằng link
+let imgRemoved = [], imgAdded = [];
+
+function renderImgEdit() {
+  const box = $("img-edit"); if (!box) return;
+  const { di, si } = slotEditing, sl = si == null ? {} : ITINERARY[di].slots[si];
+  const have = sl.images || [];
+  const wasOpen = box.querySelector("details")?.open;   // giữ trạng thái mở/đóng khi vẽ lại sau khi thêm hoặc xoá
+  box.innerHTML = `<details class="img-fold"${wasOpen ? " open" : ""}><summary>Ảnh <small>(${have.length + imgAdded.length})</small></summary>
+    <div class="img-grid">
+      ${have.map(im => `<div class="img-thumb${imgRemoved.includes(im._id) ? " off" : ""}"><img src="${esc(im.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <button type="button" class="img-del" data-id="${esc(im._id)}" aria-label="${imgRemoved.includes(im._id) ? "Giữ lại ảnh" : "Xoá ảnh"}">${imgRemoved.includes(im._id) ? "↺" : "✕"}</button></div>`).join("")}
+      ${imgAdded.map((a, i) => `<div class="img-thumb new"><img src="${esc(a.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <button type="button" class="img-del" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join("")}
+    </div>
+    <div class="img-add">
+      <input name="imgurl" type="url" placeholder="Dán link ảnh (https://…)" autocomplete="off">
+      <input name="imgcredit" placeholder="Nguồn ảnh, vd Ảnh: Mia.vn" autocomplete="off">
+      <input name="imgpage" placeholder="Trang gốc của ảnh" autocomplete="off">
+      <button type="button" class="img-add-btn">＋ Thêm ảnh</button>
+      <small class="img-msg" id="img-msg"></small>
+    </div></details>`;
+}
+
+function addImgFromForm() {
+  const box = $("img-edit"), msg = $("img-msg");
+  const url = box.querySelector('[name=imgurl]').value.trim();
+  if (!/^https:\/\//.test(url)) { msg.textContent = "Link ảnh phải bắt đầu bằng https://"; return; }
+  const credit = box.querySelector('[name=imgcredit]').value.trim(), page = box.querySelector('[name=imgpage]').value.trim();
+  imgAdded.push({ src: url, credit: credit || null, page: page || null });
+  renderImgEdit();
+}
+
+// khoản ước tính gắn với khung giờ này (cùng ngày và giờ trong tab Chi phí)
+const linkedEstimates = (di, sl) => (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1 && r.time_label && sl?.time && r.time_label.padStart(5, "0") === sl.time.trim().padStart(5, "0"));
+
+function slotEstimateHtml(di, si) {
+  if (si == null) return "";
+  const links = linkedEstimates(di, ITINERARY[di].slots[si]);
+  if (!links.length) return "";
+  const sum = links.reduce((a, r) => a + (Number(r.amount_vnd) || 0), 0);
+  return `<p class="ed-msg">Ước tính: <b>${fmtVnd(sum)}</b>${links.length > 1 ? ` (${links.length} khoản)` : ""}</p>
+    <button type="button" class="slot-cost" data-id="${esc(links[0].id)}">Mở khoản ở tab Chi phí</button>`;
+}
+
+// tìm địa điểm qua Photon (dựa trên OpenStreetMap, miễn phí, gọi trực tiếp từ trình duyệt). Chỉ lấy địa điểm ở Việt Nam.
+const photonLabel = p => [...new Set([p.name, p.street, p.district || p.county, p.city, p.state].filter(Boolean))].join(", ");
+
+async function searchPlaces(q, limit = 6) {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${Math.min(limit * 3, 15)}&lang=default&lat=10.93&lon=108.1`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const items = (await res.json()).features
+    .filter(f => f.properties?.countrycode === "VN")
+    .map(f => ({ label: photonLabel(f.properties), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+  // địa điểm trong khu vực Phan Thiết – Mũi Né – Hàm Tiến xếp lên đầu; nơi khác vẫn hiện sau
+  const near = it => it.lat >= 10.7 && it.lat <= 11.3 && it.lng >= 107.8 && it.lng <= 108.6;
+  return [...items.filter(near), ...items.filter(it => !near(it))].slice(0, limit);
+}
+
+// tìm toạ độ theo tên (kết quả đầu tiên). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
+async function findCoords() {
+  const f = $("slot-dlg").querySelector("form"), msg = $("geo-msg");
+  const q = (f.elements.map.value || f.elements.title.value || "").trim();
+  if (!q) { msg.textContent = "Nhập tên địa điểm trước (ô Tìm trên Google Maps)."; return; }
+  msg.textContent = "Đang tìm toạ độ…";
+  try {
+    const hit = (await searchPlaces(q, 1))[0];
+    if (!hit?.lat) { msg.textContent = "Không tìm thấy. Chọn một gợi ý hoặc dán link Google Maps."; return; }
+    pickPlace(hit);
+  } catch (e) { msg.textContent = "Không tìm được toạ độ: " + e.message; }
+}
+
+// điền địa điểm đã chọn (từ gợi ý hoặc kết quả tìm) vào form
+function pickPlace(hit) {
+  const f = $("slot-dlg").querySelector("form"), msg = $("geo-msg");
+  f.elements.map.value = hit.label;
+  f.dataset.lat = hit.lat; f.dataset.lng = hit.lng;
+  f.elements.approx.checked = true;
+  $("place-sug").hidden = true;
+  msg.innerHTML = `Đã chọn toạ độ: ${esc(hit.label)}. ${extLink(gmapsSearch(`${hit.lat},${hit.lng}`), "Kiểm tra trên Google Maps")}`;
+}
+
+// gợi ý khi gõ: chờ 350 ms sau lần gõ cuối; bỏ kết quả cũ nếu đã gõ tiếp
+let sugTimer = null, sugSeq = 0;
+
+function suggestPlaces(q) {
+  clearTimeout(sugTimer);
+  const list = $("place-sug");
+  if (!list) return;
+  if (q.trim().length < 2) { list.hidden = true; list.innerHTML = ""; return; }
+  sugTimer = setTimeout(async () => {
+    const seq = ++sugSeq;
+    try {
+      const items = await searchPlaces(q.trim());
+      if (seq !== sugSeq) return;
+      list.innerHTML = items.length
+        ? items.map((it, i) => `<li><button type="button" class="place-pick" data-i="${i}">${esc(it.label)}</button></li>`).join("")
+        : `<li class="place-none">Không có gợi ý</li>`;
+      list._items = items;
+      list.hidden = false; fitDrop(list);
+    } catch (e) { list.innerHTML = `<li class="place-none">Không lấy được gợi ý</li>`; list.hidden = false; fitDrop(list); }
+  }, 350);
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.(".place-pick"); if (!b) return;
+  const it = $("place-sug")._items?.[+b.dataset.i]; if (it) pickPlace(it);
+});
+
+// chi phí phát sinh: số nhập dạng 50.000 thì lưu thành "50.000đ"; chữ tự do giữ nguyên
+const costText = raw => !raw ? null : /^[\d.\s]+$/.test(raw) ? Number(raw.replace(/\D/g, "")).toLocaleString("vi-VN") + "đ" : raw;
+
+// mẫu tiêu đề khung giờ (gợi ý khi bấm vào ô Tiêu đề, giống Tên khoản bên tab Chi phí). Chuyến có thể ghi riêng: TRIP.slotSuggest
+const SLOT_TITLE_SUGGEST = ["Ăn sáng", "Ăn trưa", "Ăn tối", "Cà phê", "Ăn vặt", "Tắm biển", "Ngắm hoàng hôn", "Di chuyển", "Nhận phòng", "Trả phòng", "Nghỉ ngơi", "Tham quan", "Mua sắm", "Chợ", "Đi chơi buổi tối"];
+
+// danh sách giờ mỗi 15 phút; giữ nguyên giờ cũ nếu nó không nằm trong danh sách (vd "13:00 chiều")
+function timeOptions(current) {
+  const cur = String(current || "").trim();
+  const list = ["", ...Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`)];
+  if (cur && !list.includes(cur)) list.splice(1, 0, cur);
+  return list.map(t => `<option value="${esc(t)}"${t === cur ? " selected" : ""}>${t || "— chưa có giờ —"}</option>`).join("");
+}
+
+// tiêu đề bắt buộc: thiếu thì nút Lưu khoá và báo đỏ
+function refreshSlotForm() {
+  const dlg = $("slot-dlg"), f = dlg?.querySelector("form"); if (!f) return;
+  const miss = !f.elements.title.value.trim();
+  const noName = [...f.querySelectorAll(".ch-row:not(.off) [name=chname]")].some(i => !i.value.trim());
+  f.querySelector(".slot-save").disabled = miss || noName;
+  $("slot-msg").textContent = miss ? "Còn thiếu: Tiêu đề" : noName ? "Còn thiếu: tên lựa chọn" : "";
+}
+
+async function saveSlot() {
+  const f = $("slot-dlg").querySelector("form"), msg = $("slot-msg");
+  const v = n => (f.elements[n].value || "").trim();
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
+  const { di, si } = slotEditing, day = ITINERARY[di];
+  const body = { time_label: v("time") || null, title: v("title"), kind: v("kind") === "opt" ? "optional" : (v("kind") || null),
+    note: v("note") || null, map_query: v("map") || null, cost_text: costText(v("cost")),
+    is_approximate: f.elements.approx.checked };
+  // toạ độ: chỉ đổi khi đã chọn gợi ý hoặc bấm "Tìm toạ độ theo tên"; không thì giữ toạ độ cũ
+  if (f.dataset.lat) { body.lat = +f.dataset.lat; body.lng = +f.dataset.lng; }
+  try {
+    let slotId;
+    if (si == null) {
+      const pos = Math.max(0, ...day.slots.map(x => x._pos || 0)) + 1;
+      slotId = (await sbFetch(`/rest/v1/slots?select=id`, { method: "POST", body: JSON.stringify({ ...body, day_id: day._id, position: pos }), headers: { Prefer: "return=representation" } }))[0].id;
+    } else {
+      slotId = day.slots[si]._id;
+      await sbFetch(`/rest/v1/slots?id=eq.${slotId}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+    }
+    // ảnh: xoá những ảnh đã đánh dấu, rồi thêm ảnh mới nối sau ảnh hiện có
+    for (const id of imgRemoved) await sbFetch(`/rest/v1/images?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    if (imgAdded.length) {
+      const have = si == null ? [] : (day.slots[si].images || []);
+      const start = Math.max(-1, ...have.filter(im => !imgRemoved.includes(im._id)).map(im => im._pos ?? 0)) + 1;
+      await sbFetch(`/rest/v1/images`, { method: "POST", body: JSON.stringify(imgAdded.map((a, k) => ({ slot_id: slotId, src: a.src, credit: a.credit, source_page: a.page, position: start + k }))), headers: { Prefer: "return=minimal" } });
+    }
+    // lựa chọn A/B/C: cập nhật từng dòng, xoá dòng đã đánh dấu, thêm dòng mới nối sau
+    const have = si == null ? [] : (day.slots[si].choices || []);
+    let nextPos = Math.max(0, ...have.map(c => c._pos || 0)) + 1;
+    const fresh = [];
+    for (const row of document.querySelectorAll("#choice-edit .ch-row")) {
+      const id = row.dataset.id, removed = row.classList.contains("off");
+      const v2 = n => (row.querySelector(`[name=${n}]`)?.value || "").trim();
+      const vals = { name: v2("chname"), note: v2("chnote") || null, map_query: v2("chmap") || null, price_text: v2("chprice") || null, cost_text: v2("chcost") || null };
+      if (id) {
+        if (removed) await sbFetch(`/rest/v1/choices?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        else await sbFetch(`/rest/v1/choices?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(vals), headers: { Prefer: "return=minimal" } });
+      } else if (!removed && vals.name) fresh.push({ ...vals, slot_id: slotId, position: nextPos++ });
+    }
+    if (fresh.length) await sbFetch(`/rest/v1/choices`, { method: "POST", body: JSON.stringify(fresh), headers: { Prefer: "return=minimal" } });
+    imgRemoved = []; imgAdded = [];
+    $("slot-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+
+// xoá khung giờ: bấm hai lần để xác nhận (xoá cả lựa chọn A/B/C của khung đó)
+async function deleteSlot() {
+  const btn = $("slot-dlg").querySelector(".slot-del"), msg = $("slot-msg");
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = "1"; btn.textContent = "Bấm lần nữa để xoá";
+    msg.textContent = "Xoá khung giờ sẽ xoá luôn các lựa chọn A/B/C và ảnh của khung đó. Không khôi phục được.";
+    return;
+  }
+  const { di, si } = slotEditing;
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa."; return; }
+  try {
+    await sbFetch(`/rest/v1/slots?id=eq.${ITINERARY[di].slots[si]._id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    $("slot-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không xoá được: " + e.message; }
+}
+
+// đổi thứ tự khung giờ: đánh lại vị trí 1, 2, 3… theo thứ tự mới (chỉ cập nhật những khung bị đổi)
+async function moveSlot(di, si, dir) {
+  const slots = ITINERARY[di].slots, j = si + dir;
+  if (j < 0 || j >= slots.length) return;
+  await checkEditor();
+  if (!canEdit()) return;
+  const order = slots.slice();
+  [order[si], order[j]] = [order[j], order[si]];
+  try {
+    for (const [k, x] of order.entries()) {
+      if (x._pos !== k + 1) await sbFetch(`/rest/v1/slots?id=eq.${x._id}`, { method: "PATCH", body: JSON.stringify({ position: k + 1 }), headers: { Prefer: "return=minimal" } });
+    }
+    await reloadAfterEdit();
+  } catch (e) { $("itinerary").insertAdjacentHTML("afterbegin", `<p class="ed-msg">Không đổi được thứ tự: ${esc(e.message)}</p>`); }
+}
+
+function openDayDialog(di) {
+  const day = ITINERARY[di];
+  slotEditing = null;
+  const dlg = itinDialog("day-dlg");
+  dlg.innerHTML = `<form method="dialog" class="cost-form">
+    <h3>Sửa ${esc(day.day)}</h3>
+    <label><span class="lbl">Ngày</span><input name="date" value="${esc(day.date || "")}" placeholder="vd Thứ Sáu 18/12"></label>
+    <label><span class="lbl">Chủ đề</span><input name="theme" value="${esc(day.theme || "")}"></label>
+    <p class="ed-msg" id="day-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="day-cancel">Huỷ</button><button type="button" class="day-save">Lưu</button></div>
+  </form>`;
+  dlg.dataset.di = di;
+  addCloseX(dlg); dlg.showModal();
+}
+
+async function saveDay() {
+  const dlg = $("day-dlg"), f = dlg.querySelector("form"), msg = $("day-msg");
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa."; return; }
+  const day = ITINERARY[+dlg.dataset.di];
+  try {
+    await sbFetch(`/rest/v1/days?id=eq.${day._id}`, { method: "PATCH", body: JSON.stringify({ date_label: (f.elements.date.value || "").trim() || null, theme: (f.elements.theme.value || "").trim() || null }), headers: { Prefer: "return=minimal" } });
+    dlg.close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.closest && el.closest("#slot-dlg")) {
+    if (el.name === "map") { delete el.form.dataset.lat; delete el.form.dataset.lng; suggestPlaces(el.value); }   // gõ lại thì bỏ toạ độ cũ
+    refreshSlotForm();
+  }
+});
+
+/* ---------- Sửa chỗ ở: gợi ý, nhập giá thật, chọn, xoá ---------- */
+const stayCostRow = p => (p?.costId ? (TRIP.costRows || []).find(r => r.id === p.costId) || null : null);
+
+async function saveStays(list) {
+  await checkEditor();
+  if (!canEditStays()) throw new Error("chưa có quyền sửa — đăng nhập lại bằng tài khoản được phép");
+  try {
+    await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ stays: list }), headers: { Prefer: "return=minimal" } });
+  } catch (e) { throw /stays/.test(e.message) ? new Error("database chưa có cột chỗ ở — chạy db/015_trip_stays.sql") : e; }
+}
+
+const patchCost = (id, body) => sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
+
+// hộp thoại dùng chung cho Nhập giá thật / Chọn / Xoá
+function stayDialog(id, html) {
+  const dlg = itinDialog("stay-dlg");
+  dlg.innerHTML = `<form method="dialog" class="cost-form">${html}<p class="ed-msg" id="stay-msg"></p></form>`;
+  dlg.dataset.id = id; addCloseX(dlg); dlg.showModal(); refreshStayForm();
+}
+
+function refreshStayForm() {
+  const f = $("stay-dlg")?.querySelector("form"); if (!f) return;
+  const miss = [...f.querySelectorAll("[data-req]")].filter(i => !i.value.trim()).map(i => i.dataset.req);
+  const btn = f.querySelector(".st-main"); if (btn) btn.disabled = miss.length > 0;
+  $("stay-msg").textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}` : "";
+  const cost = f.querySelector("[name=cost]"), label = f.querySelector("[name=costlabel]");
+  if (cost && label) label.disabled = !cost.checked;
+}
+
+document.addEventListener("input", e => { if (e.target.closest?.("#stay-dlg")) refreshStayForm(); });
+
+document.addEventListener("change", e => { if (e.target.closest?.("#stay-dlg")) refreshStayForm(); });
+
+const stayBtns = (main, text) => `<div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="st-cancel">Huỷ</button><button type="button" class="${main} st-main">${text}</button></div>`;
+
+const stayById = id => PLACES.find(p => p.id === id);
+
+const fmtMoneyInput = n => (n ? Number(n).toLocaleString("vi-VN") : "");
+
+function openStayPrice(id) {
+  const p = stayById(id); if (!p) return;
+  // khoản tiền phòng đang khác giá chỗ ở (vd đã tính thêm phòng): mặc định không tick, tránh sửa nhầm
+  const cost = p.id === TRIP.chosen ? stayCostRow(p) : null;
+  stayDialog(id, `<h3>Giá thật · ${esc(p.name)}</h3>
+    <label><span class="lbl">Tổng tiền cả chuyến (đ) <span class="req">*</span></span>${moneyField('name="total" data-req="Tổng tiền" placeholder="vd 3.800.000"', p.estimate ? "" : fmtMoneyInput(p.priceMin), "stay")}</label>
+    <label><span class="lbl">Phòng</span><input name="rooms" value="${esc(p.rooms || "")}" placeholder="vd 2 phòng × 4 người"></label>
+    <label><span class="lbl">Ghi chú giá</span><input name="note" value="${esc(p.estimate ? "" : p.priceNote || "")}" placeholder="vd Booking 16/12, gồm ăn sáng"></label>
+    ${cost ? `<label class="st-check"><input type="checkbox" name="cost"${p.estimate || p.priceMin === cost.amount_vnd ? " checked" : ""}> Sửa khoản “${esc(cost.label)}” ở tab Chi phí thành số tiền này (đang là ${fmtVnd(cost.amount_vnd)})</label>` : ""}
+    ${stayBtns("st-price-save", "Lưu")}`);
+}
+
+async function saveStayPrice() {
+  const dlg = $("stay-dlg"), f = dlg.querySelector("form"), msg = $("stay-msg"), id = dlg.dataset.id, p = stayById(id);
+  const total = moneyValue(f.elements.total.value) || 0;
+  if (!p || !total) return;
+  const next = { ...p, priceMin: total, priceMax: total, priceNote: f.elements.note.value.trim() || "Giá nhập tay.", rooms: f.elements.rooms.value.trim() || p.rooms, breakdown: [] };
+  delete next.estimate;
+  next.cons = (p.cons || []).filter(c => !/^Giá là ước tính/.test(c));
+  try {
+    await saveStays(PLACES.map(x => (x.id === id ? next : x)));
+    const cost = stayCostRow(p);
+    if (cost && f.elements.cost?.checked) await patchCost(cost.id, { amount_vnd: total });
+    dlg.close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+
+function openStayChoose(id) {
+  const p = stayById(id), cur = stayById(TRIP.chosen); if (!p) return;
+  const holder = PLACES.find(x => x.costId), cost = stayCostRow(holder);
+  const label = cost ? (cur && cost.label.includes(cur.name) ? cost.label.replace(cur.name, p.name) : `Phòng ${p.name}`) : "";
+  const noPrice = p.priceMin == null;
+  stayDialog(id, `<h3>Chọn chỗ ở này?</h3>
+    <p><b>${esc(p.name)}</b> thành chỗ ở đã chọn${cur ? ` thay cho ${esc(cur.name)}` : ""}. Ghim 🏨 trên bản đồ và điểm xuất phát khi chỉ đường đổi sang chỗ này${p.ll ? "" : " (chỗ này chưa có toạ độ nên bản đồ sẽ không có ghim chỗ ở)"}.</p>
+    <p class="hint">Lịch trình không tự đổi: khung giờ có tên chỗ ở cũ cần sửa tay.</p>
+    ${cost ? `<label class="st-check"><input type="checkbox" name="cost"${noPrice ? " disabled" : " checked"}> Sửa khoản tiền phòng ở tab Chi phí:
+        ${fmtVnd(cost.amount_vnd)} → ${noPrice ? "chỗ này chưa có giá" : `${fmtVnd(p.priceMin)}${p.estimate ? " (giá ước tính)" : ""}`}</label>
+      <label><span class="lbl">Tên khoản</span><input name="costlabel" value="${esc(label)}"${noPrice ? " disabled" : ""}></label>` : ""}
+    ${stayBtns("st-choose-yes", "Chọn")}`);
+}
+
+async function saveStayChoose() {
+  const dlg = $("stay-dlg"), f = dlg.querySelector("form"), msg = $("stay-msg"), id = dlg.dataset.id, p = stayById(id);
+  if (!p) return;
+  const holder = PLACES.find(x => x.costId), cost = stayCostRow(holder);
+  // costId (khoản tiền phòng) đi theo chỗ đang chọn
+  const list = PLACES.map(x => { const y = { ...x, chosen: x.id === id }; delete y.costId; return y; });
+  if (holder?.costId) list.find(x => x.id === id).costId = holder.costId;
+  try {
+    await saveStays(list);
+    const label = f.elements.costlabel?.value.trim();
+    if (cost && f.elements.cost?.checked && p.priceMin != null) await patchCost(cost.id, { amount_vnd: p.priceMin, ...(label ? { label } : {}) });
+    dlg.close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+}
+
+function openStayDelete(id) {
+  const p = stayById(id); if (!p || id === TRIP.chosen) return;
+  stayDialog(id, `<h3>Xoá chỗ ở này?</h3><p>“${esc(p.name)}” sẽ bị xoá khỏi danh sách chỗ ở. Không khôi phục được.</p>${stayBtns("st-del-yes", "Xoá")}`);
+}
+
+async function saveStayDelete() {
+  const dlg = $("stay-dlg"), id = dlg.dataset.id;
+  if (id === TRIP.chosen) return;
+  try { await saveStays(PLACES.filter(x => x.id !== id)); dlg.close(); await reloadAfterEdit(); }
+  catch (e) { $("stay-msg").textContent = "Không xoá được: " + e.message; }
+}
+
+// Gợi ý chỗ ở: tìm trên bản đồ (Geoapify, planner.js) quanh lịch trình / chỗ ở hiện tại / trung tâm, lọc theo giá ước tính mỗi phòng mỗi đêm
+let stayHits = [];
+
+function openStaySuggest() {
+  const d = tripDates(), dlg = itinDialog("sug-dlg"), people = TRIP.people || 2;
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>✨ Gợi ý chỗ ở</h3>
+    <p class="sug-head">Giá mỗi phòng / đêm (đ)</p>
+    <div class="sug-row"><label><span class="lbl">Từ</span>${moneyField('name="pmin" placeholder="300.000"', "", "pmin")}</label>
+      <label><span class="lbl">Đến</span>${moneyField('name="pmax" placeholder="1.000.000"', "", "pmax")}</label></div>
+    <div class="sug-row"><label><span class="lbl">Nhận phòng <span class="req">*</span></span><input type="date" name="ci" value="${d?.ci || ""}"></label>
+      <label><span class="lbl">Trả phòng <span class="req">*</span></span><input type="date" name="co" value="${d?.co || ""}"></label></div>
+    <div class="sug-row"><label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
+      <label><span class="lbl">Số phòng <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="rooms" value="${Math.ceil(people / 2)}"></label></div>
+    <label><span class="lbl">Tìm quanh</span><span class="sel"><select name="near">
+      <option value="itin">Các điểm trong lịch trình</option>${baseLL() ? `<option value="base">Chỗ ở đang chọn</option>` : ""}<option value="city">Trung tâm ${esc(TRIP.title)}</option></select></span></label>
+    <p class="ed-msg" id="sug-msg"></p>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="st-cancel">Đóng</button><button type="button" class="st-find">Tìm</button></div>
+    <div class="sug-list" id="sug-list"></div>
+  </form>`;
+  addCloseX(dlg); dlg.showModal(); refreshSuggest();
+}
+
+function sugValues() {
+  const f = $("sug-dlg").querySelector("form"), v = n => f.elements[n].value, num = n => Number(String(v(n)).replace(/\D/g, "")) || 0, cash = n => moneyValue(v(n)) || 0;
+  const nights = v("ci") && v("co") ? Math.round((new Date(v("co")) - new Date(v("ci"))) / 86400000) : 0;
+  return { pmin: cash("pmin"), pmax: cash("pmax"), ci: v("ci"), co: v("co"), people: num("people"), rooms: num("rooms"), near: v("near"), nights };
+}
+
+function refreshSuggest() {
+  const v = sugValues(), miss = [];
+  if (!v.ci) miss.push("Nhận phòng"); if (!v.co) miss.push("Trả phòng");
+  if (!v.people) miss.push("Số người"); if (!v.rooms) miss.push("Số phòng");
+  const err = miss.length ? `Còn thiếu: ${miss.join(", ")}` : v.nights < 1 ? "Ngày trả phòng phải sau ngày nhận phòng." : v.pmax && v.pmin > v.pmax ? "Giá từ phải nhỏ hơn giá đến." : "";
+  $("sug-dlg").querySelector(".st-find").disabled = !!err;
+  $("sug-msg").textContent = err;
+}
+
+document.addEventListener("input", e => { if (e.target.closest?.("#sug-dlg") && e.target.name) refreshSuggest(); });
+
+async function findStaySuggest() {
+  const v = sugValues(), msg = $("sug-msg"), box = $("sug-list"), btn = $("sug-dlg").querySelector(".st-find");
+  btn.disabled = true; msg.textContent = "Đang tìm…"; box.innerHTML = "";
+  let info = "";
+  try {
+    await loadPlanner();
+    const cfg = PLANNER_CONFIG, P = TripPlanner;
+    // các điểm có toạ độ trong lịch trình (bỏ chỗ ở), bỏ điểm xa khu chính > 30 km (vd nơi xuất phát)
+    const all = ITINERARY.flatMap((_, di) => dayPoints(di).main).filter(p => p.ll && !p.base);
+    const mid = P.sightsCenter(all, null, 40), refs = mid ? all.filter(p => P.km(p.ll, mid) <= 30) : [];
+    let center = v.near === "base" ? baseLL() : v.near === "itin" ? mid : null;
+    if (!center) { msg.textContent = "Tìm trung tâm…"; center = (await P.geocode(TRIP.title, cfg)).ll; }
+    msg.textContent = "Tìm chỗ ở…";
+    const have = new Set(PLACES.map(p => fold(p.name)));
+    stayHits = (await P.findStays(center, refs, cfg))
+      .filter(h => !have.has(fold(h.name)))
+      .map(h => ({ ...h, price: cfg.stayTiers[h.tier].price }))
+      .filter(h => (!v.pmin || h.price >= v.pmin) && (!v.pmax || h.price <= v.pmax))
+      .sort((a, b) => a.avgKm - b.avgKm).slice(0, 10);
+    const kmT = k => (k < 1 ? Math.round(k * 1000) + " m" : k.toFixed(1).replace(".", ",") + " km");
+    box.innerHTML = stayHits.length ? stayHits.map((h, i) => `<div class="sug-item">
+        <div class="sug-main"><b>${esc(h.name)}</b>
+          <small>${esc([P.STAY_TYPE[h.type] || "Chỗ ở", h.stars ? `${h.stars} sao` : "", h.addr].filter(Boolean).join(" · "))}</small>
+          <small>${refs.length ? `Cách các điểm trong lịch trình trung bình ${kmT(h.avgKm)}` : `Cách trung tâm ${kmT(h.dist)}`}</small></div>
+        <div class="sug-price"><b>${fmtVnd(v.rooms * v.nights * h.price)}</b><small>ước tính</small></div>
+        <div class="sug-acts">${extLink(bookingUrl(h.name, v.ci, v.co, v.people, v.rooms), "🔎 Xem giá thật", "btn-link")}
+          ${extLink(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(h.name + ", " + TRIP.title)}`, "📷 Ảnh", "btn-link")}
+          <button type="button" class="st-add" data-i="${i}">＋ Thêm vào danh sách</button></div></div>`).join("")
+      : `<p class="hint">Không có chỗ ở nào hợp tầm giá quanh đây. Thử nới khoảng giá hoặc đổi "Tìm quanh".</p>`;
+    info = stayHits.length ? `${stayHits.length} chỗ gợi ý, giá cho ${v.rooms} phòng × ${v.nights} đêm. Giá ước tính theo loại chỗ ở (nhà nghỉ, khách sạn mấy sao), không phải giá thật.` : "";
+  } catch (e) { info = "Không tìm được: " + e.message; }
+  refreshSuggest();                                     // mở lại nút Tìm; báo lỗi nhập nếu có
+  if (!$("sug-msg").textContent) $("sug-msg").textContent = info;
+}
+
+async function addSuggestedStay(i, btn) {
+  const h = stayHits[i], v = sugValues(); if (!h) return;
+  btn.disabled = true; btn.textContent = "Đang thêm…";
+  try {
+    const [place] = await TripPlanner.stayPlaces([h], { place: TRIP.title, rooms: v.rooms, nights: v.nights, firstChosen: false,
+      idPrefix: "s" + Date.now().toString(36) + "-" }, PLANNER_CONFIG);
+    place.rooms = `${v.rooms} phòng · ${v.people} người`;
+    if (!h.website) place.link = bookingUrl(h.name, v.ci, v.co, v.people, v.rooms);
+    if (h.avgKm != null) place.locationNote = `Cách các điểm trong lịch trình trung bình ${h.avgKm.toFixed(1).replace(".", ",")} km`;
+    await saveStays([...PLACES, place]);
+    await reloadAfterEdit();
+    btn.textContent = "✓ Đã thêm";
+  } catch (e) { btn.disabled = false; btn.textContent = "＋ Thêm vào danh sách"; $("sug-msg").textContent = "Không thêm được: " + e.message; }
+}
+
+/* ---------- Xử lý bấm của phần sửa (app.js CLICKS gọi qua EDIT_CLICK, giữ đúng thứ tự selector) ---------- */
+const EDIT_CLICK = {
+  ".ed-fold-btn": el => { const open = el.dataset.open === "1", kind = costMode === "act" ? "actual" : "estimate";
+    const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
+    for (const k of foldKeys(rows)) foldOpen.set(k, open); renderCosts(); },
+  ".mem-skip": async el => {
+    const msg = $("mem-msg"), name = el.dataset.name;
+    if (name === TRIP.fundHolder) { msg.textContent = "Người giữ tiền cọc không thể bỏ cọc; đổi người giữ tiền trước."; return; }
+    if (el.dataset.sure !== "1") {                 // bấm lần đầu: xin xác nhận ngay trên nút
+      el.dataset.sure = "1"; el.textContent = "Xoá thật?"; el.classList.add("sure");
+      msg.textContent = `${name} bỏ cọc nghĩa là không đi: sẽ xoá ${name} khỏi chuyến, số tiền cọc của ${name} chia đều cho những người còn lại. Các khoản ${name} đã chi thành "chưa có người chi".`;
+      return;
+    }
+    const dep = TRIP.deposits || {}, amt = dep[name] || 0;
+    const payers = (TRIP.members || []).filter(x => x !== name && (dep[x] || 0) > 0);
+    if (!amt || !payers.length) { msg.textContent = "Không còn ai đóng cọc để chia."; return; }
+    const parts = splitEven(amt, payers.length);   // phần lẻ (đồng) cộng cho vài người đầu, tổng vẫn đúng
+    try {
+      for (const [i, x] of payers.entries()) {
+        await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[x]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: dep[x] + parts[i] }), headers: { Prefer: "return=minimal" } });
+      }
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length - 1 }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã xoá ${name} (bỏ cọc); ${fmtVnd(amt)} được chia cho ${payers.length} người còn lại.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-total-save": async () => {
+    // tổng mới chia đều cho mọi thành viên; phần lẻ (đồng) cộng cho vài người đầu để tổng đúng
+    const names = TRIP.members || [], raw = $("mem-dep-total").value, t = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: tổng tiền cọc (nhập 0 nếu không cọc)."; return; }
+    if (t === null || !Number.isInteger(t) || t < 0) { msg.textContent = "Tổng tiền cọc phải là số nguyên từ 0 trở lên."; return; }
+    if (!names.length) { msg.textContent = "Chưa có thành viên để chia tiền cọc."; return; }
+    const parts = splitEven(t, names.length), share = parts[parts.length - 1];   // đặt cả nhóm = phần nhỏ nhất, rồi cộng 1đ cho vài người đầu
+    try {
+      await sbFetch(`/rest/v1/members?trip_id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: share }), headers: { Prefer: "return=minimal" } });
+      for (const [i, n] of names.entries()) if (parts[i] !== share) await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[n]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: share + 1 }), headers: { Prefer: "return=minimal" } });
+      totalEditing = false;
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đặt tổng tiền cọc ${fmtVnd(t)}; mỗi người ${fmtVnd(Math.round(t / names.length))}.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-dep-save": async el => {
+    const name = el.dataset.name, raw = $("mem-dep-one").value, v = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: số tiền cọc (nhập 0 nếu chưa đóng)."; return; }
+    if (v === null || !Number.isInteger(v) || v < 0) { msg.textContent = "Tiền cọc phải là số nguyên từ 0 trở lên."; return; }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: v }), headers: { Prefer: "return=minimal" } });
+      depEditing = null;
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đặt tiền cọc của ${name} thành ${fmtVnd(v)}.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-unpaid": async el => {
+    const name = el.dataset.name;
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: 0 }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`${name} chưa đóng cọc.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-paid-save": async el => {
+    // người đóng sau: tổng cọc hiện có + số tiền họ đóng, chia đều cho mọi người đang cọc (kể cả người này);
+    // phần chênh so với tiền đóng là phần đã được chia từ cọc của người đã bỏ, không cần đóng thêm
+    const name = el.dataset.name, raw = $("mem-paid-amt").value, x = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: số tiền vừa đóng."; return; }
+    if (x === null || !Number.isInteger(x) || x <= 0) { msg.textContent = "Số tiền đóng phải là số nguyên lớn hơn 0."; return; }
+    const dep = TRIP.deposits || {}, others = (TRIP.members || []).filter(p => p !== name && (dep[p] || 0) > 0);
+    const pool = others.reduce((a, p) => a + dep[p], 0) + x, P = others.length + 1;
+    const parts = splitEven(pool, P);   // phần lẻ (đồng) cộng cho vài người đầu, tổng vẫn đúng
+    const people = [...others, name];
+    try {
+      for (const [i, p] of people.entries()) {
+        await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[p]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: parts[i] }), headers: { Prefer: "return=minimal" } });
+      }
+      paidEditing = null;
+      await reloadAfterEdit();
+      renderMembersTab(`${name} đóng ${fmtVnd(x)}; mỗi người trong ${P} người đang cọc được ghi ${fmtVnd(Math.round(pool / P))}.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-dep-all": async () => {
+    const raw = $("mem-dep-all").value, v = moneyValue(raw), n = (TRIP.members || []).length, msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: tiền cọc (nhập 0 nếu không cọc)."; return; }
+    if (v === null || !Number.isInteger(v) || v < 0) { msg.textContent = "Tiền cọc phải là số nguyên từ 0 trở lên."; return; }
+    try {
+      await sbFetch(`/rest/v1/members?trip_id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: v }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đặt tiền cọc ${fmtVnd(v)} cho ${n} người.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-bulk-add": async () => {
+    // tách theo dòng (hoặc dấu phẩy / chấm phẩy), làm sạch tên, bỏ dòng trống và tên trùng (không phân biệt hoa thường)
+    const msg = $("mem-msg"), list = $("mem-bulk").value.split(/[\n,;]+/)
+      .map(x => x.normalize("NFC").replace(/[\u0000-\u001f\u200b-\u200d\ufeff]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+    const have = new Set((TRIP.members || []).map(x => x.toLowerCase())), fresh = [], seen = new Set();
+    let dup = 0;
+    for (const n of list) { const k = n.toLowerCase(); if (have.has(k) || seen.has(k)) { dup++; continue; } seen.add(k); fresh.push(n); }
+    if (!fresh.length) { msg.textContent = list.length ? "Các tên này đã có trong chuyến." : "Còn thiếu: danh sách tên."; return; }
+    if (fresh.length > 50) { msg.textContent = `Thêm tối đa 50 người mỗi lần (đang có ${fresh.length}).`; return; }
+    if (fresh.some(n => n.length > 60 || !/[\p{L}\p{N}]/u.test(n))) { msg.textContent = "Có tên quá dài (trên 60 ký tự) hoặc không có chữ / số."; return; }
+    try {
+      await sbFetch(`/rest/v1/members`, { method: "POST", body: JSON.stringify(fresh.map(name => ({ trip_id: TRIP.tripId, name, deposit_amount: 0 }))), headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length + fresh.length }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã thêm ${fresh.length} người${dup ? `; bỏ qua ${dup} tên trùng` : ""}.`);
+    } catch (e) { $("mem-msg").textContent = "Không thêm được: " + e.message; }
+  },
+  ".mem-add": async () => {
+    const name = $("mem-name").value.trim(), msg = $("mem-msg");
+    if (!name) { msg.textContent = "Nhập tên thành viên."; return; }
+    if ((TRIP.members || []).some(n => n.trim().toLowerCase() === name.toLowerCase())) { msg.textContent = "Tên này đã có trong chuyến."; return; }
+    try {
+      await sbFetch(`/rest/v1/members`, { method: "POST", body: JSON.stringify({ trip_id: TRIP.tripId, name, deposit_amount: 0 }), headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length + 1 }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã thêm ${name}.`);
+    } catch (e) { $("mem-msg").textContent = "Không thêm được: " + e.message; }
+  },
+  ".mem-del": async el => {
+    const msg = $("mem-msg");
+    if (el.dataset.sure !== "1") {                 // bấm lần đầu: xin xác nhận ngay trên nút
+      el.dataset.sure = "1"; el.textContent = "Xoá thật?"; el.classList.add("sure");
+      msg.textContent = `Xoá ${el.dataset.name}? Các khoản họ chi sẽ thành "chưa có người chi".`;
+      return;
+    }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length - 1 }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab(`Đã xoá ${el.dataset.name}.`);
+    } catch (e) { $("mem-msg").textContent = "Không xoá được: " + e.message; }
+  },
+  ".mem-save": async el => {
+    const name = el.closest("li").querySelector(".mt-edit-input").value.trim(), msg = $("mem-msg");
+    if (!name) { msg.textContent = "Tên không được để trống."; return; }
+    const others = (TRIP.members || []).filter(n => TRIP.memberIds[n] !== el.dataset.id);
+    if (others.some(n => n.trim().toLowerCase() === name.toLowerCase())) { msg.textContent = "Tên này đã có trong chuyến."; return; }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ name }), headers: { Prefer: "return=minimal" } });
+      editingMember = null;
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đổi tên thành ${name}.`);
+    } catch (e) { msg.textContent = "Không đổi được tên: " + e.message; }
+  },
+  ".cost-primary-save": async () => {
+    const id = $("primary-sel").value;
+    try {
+      await sbFetch(`/rest/v1/members?trip_id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ is_primary: false }), headers: { Prefer: "return=minimal" } });
+      await sbFetch(`/rest/v1/members?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ is_primary: true }), headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+      renderMembersTab("Đã lưu người chi chính.");
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".ed-grp-cost": el => {
+    openCostDialog();
+    const inp = document.querySelector('#cost-dlg input[name="group"]');
+    inp.value = el.dataset.g; syncLabelOptions();
+  },
+  ".img-del": el => {
+    if (el.dataset.id) { imgRemoved = imgRemoved.includes(el.dataset.id) ? imgRemoved.filter(x => x !== el.dataset.id) : [...imgRemoved, el.dataset.id]; }
+    else imgAdded.splice(+el.dataset.i, 1);
+    renderImgEdit();
+  },
+};

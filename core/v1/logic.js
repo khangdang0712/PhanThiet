@@ -1,0 +1,59 @@
+// logic.js — các hàm tính toán THUẦN (không đụng giao diện, không gọi mạng) dùng chung cho trang web và app React Native sau này.
+// Trình duyệt: nạp trước app.js, dùng qua window.TripLogic (app.js lấy ra thành biến). Node / React Native: require("core/v1/logic.js").
+// Quy tắc: chỉ nhận dữ liệu vào, trả kết quả ra; không đọc DOM, localStorage, TRIP; thêm hàm mới thì viết kèm ví dụ trong chú thích.
+(function (root) {
+  /* ---------- Số tiền: đọc chữ người dùng gõ, viết gọn ----------
+     Ô có chữ "đ" ở cuối, nút ✕ xoá nhanh, hàng nút số có sẵn (bấm là điền số đó) và vẫn gõ được số lẻ.
+     Gõ số: tự thêm dấu chấm hàng nghìn (1000000 → 1.000.000). Gõ tắt: "150k", "1,5tr", "2tr5", "1.5 triệu" → đổi thành số khi rời ô,
+     trong lúc gõ có dòng "= 1.500.000đ". Đọc số tiền luôn qua moneyValue() (không tự bỏ chữ: "1,5tr" không thành 15). */
+  const MONEY_PRESETS = {
+    cost:    [50000, 100000, 200000, 500000, 1000000],       // Thành tiền (khoản chi)
+    slot:    [20000, 50000, 100000, 200000, 500000],         // Chi phí phát sinh (khung giờ)
+    deposit: [200000, 500000, 1000000, 2000000],             // Tiền cọc (thành viên mới)
+    stay:    [1000000, 2000000, 3000000, 5000000, 10000000], // Tổng tiền chỗ ở cả chuyến
+    pmin:    [200000, 300000, 500000],                       // Giá/phòng/đêm từ
+    pmax:    [500000, 1000000, 2000000],                     // Giá/phòng/đêm đến
+    budget:  [3000000, 5000000, 10000000, 20000000, 50000000], // Tổng ngân sách (Tự lên kế hoạch)
+  };
+  // số tiền (VND, số nguyên) từ chữ người dùng gõ; null nếu không hiểu. Có đơn vị (k, nghìn, ngàn, tr, triệu) thì "," hoặc "." với 1–2 chữ số sau là phần lẻ;
+  // không có đơn vị thì "." là dấu hàng nghìn và không nhận dấu phẩy.
+  function moneyValue(v) {
+    const t = String(v ?? "").toLowerCase().replace(/\s+/g, "").replace(/(đồng|đ|vnd)$/, "");
+    if (!t) return null;
+    const m = /^(\d[\d.,]*)(k|nghìn|ngàn|tr|triệu)?(\d*)$/.exec(t);
+    if (!m || (m[3] && !m[2])) return null;
+    const [, num, unit, tail] = m;
+    let x;
+    if (unit) {
+      const d = /^(\d+)[.,](\d{1,2})$/.exec(num);
+      x = d ? Number(`${d[1]}.${d[2]}`) : Number(num.replace(/[.,]/g, ""));
+      if (tail) x += Number("0." + tail);                    // "2tr5" = 2,5 triệu
+      x *= /^(k|nghìn|ngàn)$/.test(unit) ? 1e3 : 1e6;
+    } else {
+      if (num.includes(",")) return null;                    // "1,5" không có đơn vị: không đoán (1,5 nghìn hay 1,5 triệu?) — báo để gõ rõ
+      x = Number(num.replace(/\./g, ""));                    // "." là dấu hàng nghìn
+    }
+    return Number.isFinite(x) ? Math.round(x) : null;
+  }
+  const moneyShort = n => n >= 1e6 ? (n / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "tr" : (n / 1e3).toLocaleString("vi-VN") + "k";
+
+  // khoảng cách đường chim bay (km) giữa hai toạ độ [lat, lng]
+  const kmBetween = (a, b) => {
+    const R = 6371, rad = x => x * Math.PI / 180;
+    const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+
+  // chia đều một số tiền nguyên (VND) cho n người: phần lẻ (đồng) cộng 1 cho vài người đầu để tổng luôn đúng.
+  // vd splitEven(500000, 9) → [55556 ×5, 55555 ×4]; n = 0 → []
+  function splitEven(total, n) {
+    if (!(n > 0)) return [];
+    const share = Math.floor(total / n), extra = total - share * n;
+    return Array.from({ length: n }, (_, i) => share + (i < extra ? 1 : 0));
+  }
+
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.TripLogic = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

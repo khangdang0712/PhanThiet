@@ -80,7 +80,9 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 
 ```
 index.html, trips.js          trang chủ: danh sách chuyến (+ DEFAULT_TRIP)
-core/v1/app.js                toàn bộ logic giao diện, JS thuần, dùng chung cho mọi chuyến
+core/v1/app.js                phần XEM: dựng giao diện, tải dữ liệu, bản đồ, Hôm nay, Chi phí, đăng nhập; dùng chung cho mọi chuyến
+core/v1/edit.js               phần SỬA (hộp sửa chi phí / lịch trình / chỗ ở, tab Thành viên…): chỉ tải cho editor sau checkEditor() (loadEdit())
+core/v1/logic.js              hàm tính THUẦN (tiền, khoảng cách, chia đều…): không DOM, không mạng; dùng lại cho app React Native
 core/v1/css/                  CSS chia theo chức năng (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home)
                               mỗi file có comment đầu file; thứ tự nạp trong thẻ <link> của trang là quan trọng
 core/v1/types.d.ts            kiểu dữ liệu của data.js (Trip, Place, Day, Slot, Choice, Stop, Costs...)
@@ -101,6 +103,14 @@ template/                     khung để tạo chuyến mới
 ```
 
 ## Quy tắc code
+
+- **Tách XEM / SỬA / LOGIC (chuẩn bị chuyển sang app React Native):**
+  - Code chỉ editor dùng (hộp sửa, lưu, xoá, thao tác thành viên…) đặt trong `core/v1/edit.js`, không thêm vào `app.js`.
+    Hành vi bấm mới vẫn thêm một dòng vào `CLICKS` (app.js) để giữ thứ tự; thân xử lý dài đặt trong `EDIT_CLICK` (edit.js).
+    Hàm vẽ trong app.js chỉ gọi hàm của edit.js trong nhánh `canEdit()` (canEdit() chỉ đúng khi edit.js đã tải).
+  - Tính toán thuần (không đọc DOM, localStorage, TRIP; không gọi mạng) đặt trong `core/v1/logic.js`, xuất qua `TripLogic`
+    và `module.exports` — để app React Native dùng lại y nguyên. Tương tự: `db.js` (đọc Supabase → cấu trúc dữ liệu), `planner.js`.
+  - Không viết logic nghiệp vụ mới lẫn trong chuỗi HTML: tính ra số liệu bằng hàm thuần trước, rồi mới dựng giao diện.
 
 - **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài duy nhất: Leaflet 1.9.4 từ cdnjs.
   Font chữ cả trang (kể cả bản đồ): **Arial** — không nạp web font. Không thêm thư viện nếu không thật cần.
