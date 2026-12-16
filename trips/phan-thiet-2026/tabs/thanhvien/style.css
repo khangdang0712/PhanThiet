@@ -102,3 +102,8 @@
 .mt-sum { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .mt-sum p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .mt-sum b { color: var(--text); font-weight: var(--fw-bold); white-space: nowrap; }
+/* sửa tổng tiền cọc: nút ✏️ nhỏ cạnh số, ô nhập và nút cùng một hàng */
+.mt-sum .mem-total-edit { width: 26px; height: 26px; margin-left: 6px; vertical-align: middle; font-size: var(--fs-xs); }
+.mt-sum-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.mt-sum-edit .mt-field.mt-money { flex: 1 1 0; min-width: 0; width: auto; }
+.mt-sum-edit .mt-acts button { height: 42px; padding: 0 14px; }

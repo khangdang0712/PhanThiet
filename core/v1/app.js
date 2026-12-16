@@ -1351,9 +1351,15 @@ const memberAvatar = n => {
 };
 const memberTag = n => n === TRIP.fundHolder ? `<span class="mt-tag">Giữ tiền cọc</span>` : "";
 // tổng tiền cọc hiện tại và tiền đã cọc mỗi người (tổng cọc ÷ số thành viên), hiện ngay trên đầu tab
-function depSummaryHtml(names) {
+let totalEditing = false;   // đang sửa "Tổng tiền cọc hiện tại"
+function depSummaryHtml(names, editable = false) {
   const tot = names.reduce((a, n) => a + (TRIP.deposits?.[n] || 0), 0), each = names.length ? Math.round(tot / names.length) : 0;
-  return `<div class="mt-sum"><p><span>Tổng tiền cọc hiện tại</span><b>${fmtVnd(tot)}</b></p>
+  // chế độ sửa: bấm ✏️ để nhập tổng mới; Lưu chia đều tổng đó cho mọi thành viên
+  const totRow = editable && totalEditing
+    ? `<div class="mt-sum-edit"><label class="mt-field mt-money">Tổng tiền cọc hiện tại${moneyField('id="mem-dep-total" placeholder="vd 5.000.000"', Math.round(tot).toLocaleString("vi-VN"), [])}</label>
+        <span class="mt-acts"><button type="button" class="mem-total-cancel mt-btn-ghost">Huỷ</button><button type="button" class="mem-total-save mt-btn">Lưu</button></span></div>`
+    : `<p><span>Tổng tiền cọc hiện tại</span><b>${fmtVnd(tot)}${editable ? ` <button type="button" class="mem-total-edit mt-icon" title="Sửa tổng tiền cọc" aria-label="Sửa tổng tiền cọc">✏️</button>` : ""}</b></p>`;
+  return `<div class="mt-sum">${totRow}
     <p><span>Tiền đã cọc (tổng ÷ ${names.length} thành viên)</span><b>${fmtVnd(each)}</b></p></div>`;
 }
 function renderMembersTab(msg = "") {
@@ -1371,7 +1377,7 @@ function renderMembersTab(msg = "") {
   // bấm ⋯ / sửa khác thì vẽ lại: giữ những gì đang gõ dở ở ô cọc chung, ô tên mới, ô dán danh sách
   const keep = { dep: $("mem-dep-all")?.value, name: $("mem-name")?.value, bulk: $("mem-bulk")?.value };
   $("members-tab").innerHTML = `
-    ${depSummaryHtml(names)}
+    ${depSummaryHtml(names, true)}
     <section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
       <form class="mt-add mt-dep-all" onsubmit="return false">
@@ -2814,7 +2820,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=112` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=113` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2930,6 +2936,23 @@ const CLICKS = [
       await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length - 1 }), headers: { Prefer: "return=minimal" } });
       await reloadAfterEdit();
       renderMembersTab(`Đã xoá ${name} (bỏ cọc); ${fmtVnd(amt)} được chia cho ${payers.length} người còn lại.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  }],
+  [".mem-total-edit", () => { totalEditing = true; renderMembersTab(); }],
+  [".mem-total-cancel", () => { totalEditing = false; renderMembersTab(); }],
+  [".mem-total-save", async () => {
+    // tổng mới chia đều cho mọi thành viên; phần lẻ (đồng) cộng cho vài người đầu để tổng đúng
+    const names = TRIP.members || [], raw = $("mem-dep-total").value, t = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: tổng tiền cọc (nhập 0 nếu không cọc)."; return; }
+    if (t === null || !Number.isInteger(t) || t < 0) { msg.textContent = "Tổng tiền cọc phải là số nguyên từ 0 trở lên."; return; }
+    if (!names.length) { msg.textContent = "Chưa có thành viên để chia tiền cọc."; return; }
+    const share = Math.floor(t / names.length), extra = t - share * names.length;
+    try {
+      await sbFetch(`/rest/v1/members?trip_id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: share }), headers: { Prefer: "return=minimal" } });
+      for (const n of names.slice(0, extra)) await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[n]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: share + 1 }), headers: { Prefer: "return=minimal" } });
+      totalEditing = false;
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đặt tổng tiền cọc ${fmtVnd(t)}; mỗi người ${fmtVnd(Math.round(t / names.length))}.`);
     } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
   }],
   [".mem-dep-edit", el => { openMore = null; depEditing = el.dataset.name; renderMembersTab(); }],
