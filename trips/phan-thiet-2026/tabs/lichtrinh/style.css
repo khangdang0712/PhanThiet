@@ -25,7 +25,7 @@
 .day-view .day-theme { padding: 0; margin: 0 0 12px; }
 /* Dòng thời gian */
 .tl-list { list-style: none; margin: 0; padding: 0; position: relative; }
-.tl { position: relative; padding: 0 0 14px 24px; }
+.tl { position: relative; padding: 0 0 22px 24px; }   /* khoảng cách giữa các mốc (người dùng yêu cầu 16/12) */
 .tl::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line); }
 .tl:last-child::before { display: none; }
 .tl-dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--hero-a); box-shadow: 0 0 0 3px var(--bg); }

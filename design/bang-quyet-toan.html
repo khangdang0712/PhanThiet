@@ -1,0 +1,1460 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bảng quyết toán — xem trước màu</title>
+<style>
+/* Bản xem trước để chỉnh màu. Sửa màu trong khối :root (sáng) và các khối dark bên dưới (tối). */
+/* tokens.css — Biến dùng chung: màu, cỡ chữ, bo góc. Đổi ở đây là đổi cho cả trang.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/*
+ * =====================================================================
+ * MỤC LỤC styles.css  (tìm nhanh bằng cách gõ tên mục trong ngoặc vuông)
+ * [Biến]            màu, cỡ chữ, bo góc dùng chung — đầu file
+ * [Nền & chữ]       thân trang, đầu trang, tiêu đề, thẻ chung
+ * [Tab]             thanh tab điện thoại
+ * [Lịch trình]      ngày, khung giờ, lựa chọn A/B/C, ảnh, nút chỉ đường
+ * [Bản đồ]          bản đồ lộ trình, ghim, tên địa điểm
+ * [Chi phí]         bộ lọc, thẻ tóm tắt, quyết toán dạng thẻ, bảng, khung gập
+ * [Phòng]           thẻ phòng, ảnh khuôn viên/phòng
+ * [Ảnh]             tab Ảnh, xem ảnh toàn màn hình, hoá đơn
+ * [Thành viên]      tab 👥 Thành viên, nút sửa/xoá/thêm
+ * [Popup]           hộp thoại, nút ✕, form thêm/sửa khoản
+ * [Đăng nhập]       nút đăng nhập, ô chọn tên, mật khẩu
+ * [Trang chủ]       danh sách chuyến đi
+ * [Chung]           thanh cuộn, trạng thái nút, chừa chỗ cho nút tên
+ * Ghi chú: các rule sau thường ghi đè rule trước cùng loại; khi sửa một kiểu,
+ * tìm đủ mọi chỗ cùng selector (Ctrl+F) để tránh bị đè.
+ * =====================================================================
+ */
+/* Quy ước chung: cỡ chữ 5 bậc, bo góc 3 bậc, màu hành động/lỗi/chữ trên nền đậm.
+   Đổi một biến ở đây là đổi cho cả trang. */
+:root {
+  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-lg: 17px; --fs-xl: 24px;
+  --r-sm: 8px; --r-md: 12px; --r-pill: 999px;
+  --act: #4f7fb8;          /* hành động: nút chính, đang chọn, liên kết */
+  --on-accent: #ffffff;    /* chữ trên nền hành động / đậm */
+  --bad: #c46b6b;          /* lỗi, thông báo đỏ */
+}
+:root {
+    --bg: #f6f2ea;
+    --surface: #ffffff;
+    --surface-2: #f0ebe1;
+    --text: #1d2a33;
+    --muted: #5f6d76;
+    --line: #cfc6b5;
+    --sea: #0e7c8c;
+    --sea-soft: #d9eef0;
+    --sand: #e9c98f;
+    --ok: #1f8a4c;
+    --ok-soft: #dcf2e4;
+    --warn: #a86a00;
+    --warn-soft: #fbeccc;
+    --bad: #b8322a;
+    --bad-soft: #f8dcd9;
+    --shadow: 0 1px 2px rgba(29,42,51,.06), 0 4px 16px rgba(29,42,51,.06);
+    --hero-a: #0e7c8c;
+    --hero-b: #0b5f6b;
+    --on-hero: #ffffff;
+  }
+:root[data-theme="dark"] {
+    --bg: #0f1a20;
+    --surface: #16242c;
+    --surface-2: #1c2d36;
+    --text: #e6edf0;
+    --muted: #94a5ae;
+    --line: #3a5561;
+    --sea: #4cc3d1;
+    --sea-soft: #173a42;
+    --sand: #c9a467;
+    --ok: #5fd08f;
+    --ok-soft: #173826;
+    --warn: #f0b54a;
+    --warn-soft: #3a2e15;
+    --bad: #f07a70;
+    --bad-soft: #3d1f1d;
+    --shadow: none;
+    --hero-a: #13505b;
+    --hero-b: #0b3540;
+    --on-hero: #eaf6f8;
+    color-scheme: dark;
+  }
+/* thanh cuộn mỏng, mờ, mềm: Firefox và Chrome/Safari */
+:root { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+/* base.css — Nền, chữ, thẻ chung, thanh cuộn, trạng thái nút dùng chung.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1a20;
+      --surface: #16242c;
+      --surface-2: #1c2d36;
+      --text: #e6edf0;
+      --muted: #94a5ae;
+      --line: #3a5561;
+      --sea: #4cc3d1;
+      --sea-soft: #173a42;
+      --sand: #c9a467;
+      --ok: #5fd08f;
+      --ok-soft: #173826;
+      --warn: #f0b54a;
+      --warn-soft: #3a2e15;
+      --bad: #f07a70;
+      --bad-soft: #3d1f1d;
+      --shadow: none;
+      --hero-a: #13505b;
+      --hero-b: #0b3540;
+      --on-hero: #eaf6f8;
+      color-scheme: dark;
+    }
+  }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 Arial, Helvetica, "Liberation Sans", Roboto, sans-serif;   /* cả trang dùng Arial (Android không có Arial → Roboto) */
+  }
+.hint { color: var(--muted); font-size: var(--fs-sm); margin: -4px 0 12px; }
+/* Badges */
+.badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: var(--fs-xs); font-weight: 600;
+    padding: 2px 8px; border-radius: var(--r-pill); white-space: nowrap;
+  }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); min-width: 470px; }
+th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+th {
+    font-size: var(--fs-xs); font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em;
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.num .badge { display: flex; width: max-content; margin-top: 3px; }
+td.c { text-align: center; }
+td a { color: var(--text); font-weight: 600; text-decoration: none; }
+td a:hover { color: var(--sea); }
+/* ③ Cards */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    scroll-margin-top: 12px;
+  }
+.area { color: var(--muted); font-size: var(--fs-sm); margin: 0; }
+.price-note { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 10px; }
+.meta { font-size: var(--fs-sm); margin: 0; padding: 0; list-style: none; }
+.meta li { padding: 6px 0; border-top: 1px dashed var(--line); display: flex; gap: 8px; }
+.meta li span:first-child { flex: 0 0 22px; }
+.meta a { color: var(--sea); word-break: break-word; }
+footer { color: var(--muted); font-size: var(--fs-sm); text-align: center; margin-top: 28px; }
+/* Itinerary */
+.day {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+.t-note { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.badge.chosen { background: var(--hero-a); color: var(--on-hero); }
+/* Ghi chú có "Xem thêm" */
+.note { margin-top: 8px; font-size: var(--fs-sm); color: var(--muted); }
+.note p { margin: 0; }
+.note.clamp p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.note.clamp.open p { display: block; }
+.more { margin-top: 2px; padding: 4px 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.info { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--warn); }
+.zoom-hint {
+  position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: var(--r-sm);
+  display: grid; place-items: center; font-size: var(--fs-base); color: var(--on-accent); background: rgba(0,0,0,.5); pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.cc-label { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.cc-pp { margin-top: 6px !important; color: var(--sea); line-height: 1.15; }
+.cc-pp b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.cc-pp span { font-size: var(--fs-sm); color: var(--muted); margin-left: 2px; }
+.cc-total { margin-top: 6px !important; font-size: var(--fs-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+.cc-break { margin-top: 2px !important; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.how-note { margin: 0 0 18px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); color: var(--muted); }
+.how-note p { margin: 0; }
+.how-note b.ok { color: var(--ok); }
+.how-note p + p { margin-top: 4px; }
+.how-note .how-list { margin: 4px 0 0; padding-left: 18px; }
+/* select tự vẽ: cùng kiểu ô nhập, mũi tên theo màu giao diện */
+.sel { position: relative; display: inline-flex; flex: 0 0 auto; }
+.sel select { appearance: none; -webkit-appearance: none; width: 100%; padding: 8px 34px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.sel::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -5px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); pointer-events: none; }
+.sel select:focus-visible { outline: 2px solid var(--sea); outline-offset: 1px; }
+.req { color: var(--bad); font-weight: 700; }
+.table-wrap { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.how-note b.owe { color: var(--warn); }
+.cc-pp { white-space: nowrap; }
+.cc-pp b { font-size: 26px; }
+/* Nội dung thẻ */
+.rb { padding: 12px 14px 14px; }
+.btn-link { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: var(--r-sm); text-decoration: none; border: 1px solid var(--line); color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
+/* Các lựa chọn khác */
+.alts { margin-top: 6px; }
+.alts > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); font-size: var(--fs-base); font-weight: 700; }
+.alts > summary::-webkit-details-marker { display: none; }
+.alts > summary::before { content: "›"; display: inline-block; width: 12px; font-size: var(--fs-xl); line-height: 1; color: var(--muted); transition: transform .15s; }
+.alts[open] > summary::before { transform: rotate(90deg); }
+.alts > summary small { margin-left: auto; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
+.alts .hint { margin: 10px 0; }
+#alt-list { display: grid; gap: 10px; }
+#chosen-wrap[hidden] { display: none; }
+.trip-status { display: inline-block; margin-top: 8px; font-size: var(--fs-xs); font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); }
+/* Điểm dừng của một tuyến */
+.stops { margin: 10px 0 0; padding: 0 0 0 22px; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.stops li { padding-left: 2px; }
+.stops li span { margin-right: 6px; }
+.stops li a { text-decoration: none; }
+/* Ghi chú nguồn lịch trình (chỉ hiện khi đang tải hoặc khi Google Sheets có vấn đề) */
+.data-src { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--muted); }
+.data-src.warn { padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); }
+/* nút ✕ đóng popup. Hộp đang mở kiểu modal phải cố định giữa màn hình (không để trôi theo trang, nếu không khi lấy tiêu điểm trang sẽ cuộn về đầu) */
+dialog { position: relative; }
+dialog:modal { position: fixed; inset: 0; margin: auto; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text) 40%, transparent); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* nút ✕ xoá nhanh trong ô nhập: hiện khi ô có chữ */
+.clr-wrap { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+.clr-wrap > .clr-has { flex: 1 1 auto; width: 100%; min-width: 0; padding-right: 34px !important; }
+.clr-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font: inherit; font-size: var(--fs-xs); line-height: 1; cursor: pointer; }
+.clr-wrap.has > .clr-x { display: flex; }
+.clr-wrap > textarea.clr-has + .clr-x { top: 10px; transform: none; }
+
+/* nội dung tab đang tải */
+.tab-loading { padding: 24px 0; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+/* popups.css — Hộp thoại: form thêm/sửa khoản, xác nhận, nút ✕, xem ngang.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+.spent-more, .exempt-more { display: block; margin: 2px 0 0 auto; padding: 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.spent-total { font-weight: 700; }
+.rot-view { position: fixed; inset: 0; z-index: 200; background: var(--bg); overflow: hidden; isolation: isolate; }
+.rot-view[hidden] { display: none; }
+.rot-inner { position: absolute; top: 0; left: 0; width: calc(100vh - 56px); height: 100vw; box-sizing: border-box; padding: 0;
+  transform-origin: 0 0; transform: translate(0, calc(100vh - 56px)) rotate(-90deg); overflow: auto; }
+/* vùng cuộn dài 100vh - 56px: cả hai chiều xoay đều chừa dải 56px ở đáy màn hình cho nút ✕ và Xoay */
+.rot-inner .split-table { min-width: 100%; }
+.rot-close { position: fixed; top: 8px; left: 8px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: var(--fs-base); cursor: pointer; }
+.cost-confirm-yes { background: var(--warn) !important; color: var(--surface) !important; border-color: var(--warn) !important; }
+.cost-add, .cost-dlg-btns button { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 7px 14px; border-radius: var(--r-sm); cursor: pointer; }
+.cost-form .sel { display: flex; }
+.cost-form .sel select { font-weight: 400; padding-right: 34px; }
+.cost-dlg { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); width: min(440px, calc(100% - 32px)); padding: 18px; }
+.cost-dlg::backdrop { background: rgba(0, 0, 0, 0.35); }
+.cost-form { display: grid; gap: 12px; margin: 0; }
+.cost-form h3 { margin: 0; }
+.cost-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.cost-form label.chk { display: flex; align-items: center; gap: 8px; }
+.cost-form .cost-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }   /* Ngày và Người chi cùng một hàng */
+.cost-form input:not([type=checkbox]), .cost-form select { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+.pick { position: relative; }
+.pick-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; max-height: 220px; overflow: auto; list-style: none; margin: 4px 0 0; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); }
+.pick-list[hidden] { display: none; }
+.pick-opt { padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); }
+.pick-opt:hover { background: var(--surface-2); }
+.pick-opt.new { color: var(--sea); font-weight: 600; }
+.pick-empty { padding: 8px 10px; color: var(--muted); font-size: var(--fs-sm); }
+.cost-form fieldset { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.cost-form fieldset > legend { grid-column: 1 / -1; }
+/* Không đóng: gập lại, chỉ mở khi cần (hoặc khi khoản đã có người được miễn) */
+.cost-form details.cost-ex { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; }
+.cost-form details.cost-ex > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--sea); font-weight: 600; }
+.cost-form .cost-ex-list { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.cost-form .cost-ex-list label.chk { min-width: 0; font-size: var(--fs-sm); }
+.cost-form fieldset label.chk { min-width: 0; font-size: var(--fs-sm); }
+.cost-form legend { font-size: var(--fs-sm); color: var(--muted); padding: 0 4px; }
+.cost-dlg-btns { display: flex; align-items: center; gap: 8px; }
+.cost-dlg-btns .grow { flex: 1; }
+.cost-dlg-save { background: var(--sea) !important; color: var(--surface) !important; border-color: var(--sea) !important; }
+.cost-dlg-del { color: var(--warn) !important; }
+#cost-dlg-msg.err { color: var(--bad); font-weight: 600; font-size: var(--fs-sm); }
+.cost-dlg-save:disabled { opacity: .45; cursor: not-allowed; }
+.cost-cfm { display: grid; gap: 12px; }
+.cost-form .slot-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.place-sug { list-style: none; margin: -6px 18px 12px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow); }   /* không đặt overflow: nếu không, lưới của form co danh sách còn vài px */
+.place-sug[hidden] { display: none; }
+.place-sug li + li { border-top: 1px solid var(--line); }
+.place-pick { width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.place-pick:hover, .place-pick:focus-visible { background: var(--surface-2); outline: none; }
+.place-none { padding: 8px 10px; color: var(--muted); font-size: var(--fs-sm); }
+/* khối trống trong form (không có ước tính, chưa có thông báo) không chiếm khoảng cách của lưới */
+.cost-form > .slot-est:empty, .cost-form > .ed-msg:empty { display: none; }
+/* ô Tìm trên Google Maps và nút 🔎 cùng một hàng */
+.cost-form .map-row { display: flex; align-items: flex-end; gap: 8px; }
+.cost-form .map-field { flex: 1 1 auto; min-width: 0; }
+.cost-form .slot-geo { flex: 0 0 auto; width: 42px; height: 42px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid color-mix(in srgb, var(--act) 55%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--act) 10%, var(--surface)); color: var(--sea); font-size: 18px; line-height: 1; cursor: pointer; }
+.cost-form .slot-geo:hover { background: color-mix(in srgb, var(--act) 18%, var(--surface)); }
+.cost-form .slot-geo:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+.geo-msg { margin: 6px 18px 12px; color: var(--text); font-size: var(--fs-sm); line-height: 1.5; }
+.geo-msg:empty { display: none; }
+/* lựa chọn A/B/C trong form sửa khung giờ */
+.cost-form .choice-edit { margin: 0 18px; }
+.ch-fold > summary { cursor: pointer; padding: 6px 0; color: var(--sea); font-size: var(--fs-sm); font-weight: 700; }
+.ch-fold > summary small { color: var(--muted); font-weight: 400; }
+.ch-list { display: grid; gap: 8px; margin: 6px 0 8px; }
+.ch-row { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.ch-row.off { opacity: .45; border-style: dashed; }
+.ch-row.off input { text-decoration: line-through; }
+.ch-head, .ch-line { display: flex; gap: 6px; align-items: center; }
+.ch-head input, .ch-line input { flex: 1 1 0; min-width: 0; }
+.ch-row input { padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ch-del { flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); font: inherit; cursor: pointer; }
+.ch-add { margin: 0 0 8px; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+/* ảnh của khung giờ trong form sửa */
+.cost-form .img-edit { margin: 0 18px; display: grid; gap: 8px; }
+.img-fold > summary { cursor: pointer; padding: 6px 0; color: var(--sea); font-size: var(--fs-sm); font-weight: 700; }
+.img-fold > summary small { color: var(--muted); font-weight: 400; }
+.img-fold[open] > summary { margin-bottom: 8px; }
+.img-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.img-thumb { position: relative; width: 84px; height: 84px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.img-thumb.off img { opacity: .3; }
+.img-thumb.new { border-style: dashed; }
+.img-del { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); line-height: 1; cursor: pointer; }
+.img-add { display: grid; gap: 6px; }
+.img-add input { padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.img-add-btn { justify-self: start; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.img-msg { color: var(--bad); font-size: var(--fs-xs); }
+.img-msg:empty { display: none; }
+.slot-est { margin: 0 18px; }
+.slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
+.slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.cost-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.cost-form label.rc-add { display: inline-flex; width: max-content; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-weight: 600; cursor: pointer; }
+.cost-cfm h3 { margin: 0; }
+.cost-cfm p { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
+.dlg-x { position: absolute; top: 10px; right: 10px; z-index: 5; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-base); line-height: 32px; text-align: center; cursor: pointer; }
+.dlg-x:hover { filter: brightness(.96); }
+
+/* xem ngang: 2 chiều xoay (mặc định ngược kim đồng hồ; .cw = thuận kim đồng hồ) */
+.rot-view.cw .rot-inner { transform: translate(100vw, 0) rotate(90deg); }
+.rot-flip { position: fixed; top: 8px; left: 52px; z-index: 2; height: 36px; padding: 0 14px; border: 2px solid var(--act); border-radius: var(--r-pill); background: var(--surface); color: var(--act); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+
+/* xem ngang: nút ✕ và Xoay nằm trong dải trống 56px ở đáy màn hình (xem .rot-inner) */
+.rot-close, .rot-flip { top: auto; left: auto; bottom: 10px; z-index: 20; }   /* cao hơn các ô ghim của bảng (z-index 6) */
+.rot-close { right: 10px; }
+.rot-flip { right: 60px; }
+
+
+/* xem ngang: không dùng position: sticky — Safari iPhone tính sai vị trí ghim trong khung đã xoay
+   (cột Cần phải đóng bị kẹt giữa bảng). app.js pinRotated() dịch các ô ghim (lớp .pin) theo vị trí cuộn. */
+.rot-view .rot-inner .split-table tr > :is(th, td) { position: relative; top: auto; right: auto; bottom: auto; left: auto; }
+.rot-view .rot-inner .split-table thead th { background: color-mix(in srgb, var(--act) 14%, var(--surface)); color: var(--text); }
+.rot-view .rot-inner .split-table tr.sum td { background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
+.rot-view .rot-inner .split-table .pin { z-index: 5; }
+.rot-view .rot-inner .split-table .pin-corner { z-index: 6; }   /* ô góc ghim theo cả hai chiều, nằm trên cùng */
+
+/* hộp Thêm/Sửa khoản: tiêu đề và nút Lưu/Huỷ luôn hiện khi cuộn nội dung ở giữa */
+dialog.cost-dlg[open]:has(> form.cost-form) { display: flex; flex-direction: column; max-height: 88vh; padding: 0; overflow: hidden; }
+form.cost-form { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 0 4px; }
+form.cost-form > h3 { position: sticky; top: 0; z-index: 2; margin: 0; padding: 18px 48px 10px 18px; background: var(--surface); }
+form.cost-form > :not(h3):not(.cost-dlg-btns) { margin-left: 18px; margin-right: 18px; }
+form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); }
+
+/* xem ngang: vùng cuộn đã chừa dải 56px cho nút (xem .rot-inner); bảng chỉ cần lề đều */
+.rot-inner > .split-table.members { margin: 14px; }
+/* costs.css — Tab Chi phí: bộ lọc, thẻ tóm tắt, quyết toán (thẻ và bảng), khung gập, chuyển tiền.
+   Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
+/* ======================================================================
+   [CHI PHÍ] tab Chi phí: bộ lọc, thẻ tóm tắt, quyết toán (thẻ + bảng), khung gập, chuyển tiền
+   ====================================================================== */
+table.cost {
+  min-width: 0;
+  font-size: var(--fs-sm);
+  margin: 0 0 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+table.cost td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+table.cost td:first-child {
+  min-width: 0;
+  width: 55%;
+  color: var(--muted);
+}
+
+table.cost td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+table.cost .amt {
+  white-space: nowrap;
+}
+
+table.cost tr.sum td {
+  font-weight: 700;
+  color: var(--text);
+}
+
+table.cost tr.deposit td {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+table.cost small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Chi phí */
+.costtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.costtable td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.costtable td.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.costtable tr.opt td:first-child {
+  color: var(--muted);
+}
+
+.costtable .payer {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.costtable tr.sum td {
+  font-weight: 700;
+}
+
+/* Chi phí: thẻ phương án thay cho bảng rộng */
+.cost-caption {
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.cost-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.cost-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.cost-card p {
+  margin: 0;
+}
+
+.cost-h {
+  font-size: var(--fs-base);
+  margin: 0 0 8px;
+}
+
+/* Bảng phân bổ + số tiền mỗi người (khi có danh sách thành viên) */
+.cost-mode {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.cost-mode button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: 6px 16px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+/* tiêu đề và nút Thực tế | Ước tính cùng một hàng */
+.cost-mode button:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 2px;
+}
+
+.settle-check {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+}
+
+.settle-check.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.settle-check.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.settle-box {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.settle-box h4 {
+  margin: 0 0 8px;
+  font-size: var(--fs-base);
+}
+
+.settle-box p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.settle-groups {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .settle-groups {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.settle-group {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.settle-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.settle-head b {
+  font-variant-numeric: tabular-nums;
+}
+
+.settle-group.pay .settle-head {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.settle-group.back .settle-head {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.settle-group .settle-list {
+  padding: 4px 12px;
+}
+
+.settle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.settle-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settle-list li:last-child {
+  border-bottom: 0;
+}
+
+.settle-list .amt {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cost-tools.ed-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.ed-toggle {
+  display: block;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--sea);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+/* danh sách khoản để sửa: nhóm theo ngày, mỗi ngày gập lại được */
+.ed-body[hidden] { display: none; }
+.ed-count { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-sm); }
+.ed-bad { color: var(--bad); font-style: normal; font-weight: 600; }
+.ed-day { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.ed-day > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.ed-day-meta { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); text-align: right; }
+.ed-day-meta b { color: var(--text); font-weight: 700; }
+.ed-list { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; gap: 6px; }
+.ed-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.ed-main { display: grid; gap: 2px; min-width: 0; }
+.ed-title { overflow-wrap: anywhere; font-weight: 600; }
+.ed-sub { color: var(--muted); font-size: var(--fs-xs); }
+.ed-list small { color: var(--muted); }
+.ed-list b { white-space: nowrap; }
+.ed-empty { color: var(--muted); font-size: var(--fs-sm); }
+
+.mode-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+/* tab Chi phí: thẻ tóm tắt + các bảng gập lại */
+.sum-pick {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.sum-pick label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sum-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.sum-card {
+  padding: 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sum-card small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  font-weight: 700;
+}
+
+.sum-card b {
+  font-size: var(--fs-base);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sum-card.owe {
+  border-color: var(--warn);
+}
+
+.sum-card.owe b {
+  color: var(--warn);
+}
+
+.sum-card.refund {
+  border-color: var(--ok);
+}
+
+.sum-card.refund b {
+  color: var(--ok);
+}
+
+.cost-fold {
+  margin: 0 0 14px;
+}
+
+/* quyết toán dạng thẻ theo người: điện thoại; máy tính giữ bảng */
+.settle-cards {
+  display: none;
+}
+
+.view-bar {
+  display: none;
+}
+
+.view-bar .mode-seg {
+  background: var(--surface-2);
+  padding: 4px;
+}
+
+.view-bar .vw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+
+.view-bar .vw-btn.on {
+  background: var(--act);
+  color: var(--on-accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--act) 55%, transparent);
+}
+
+.view-bar .vw-btn:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 2px;
+}
+
+.view-bar .rot-open {
+  border: 1px solid color-mix(in srgb, var(--act) 55%, transparent);
+  background: var(--surface);
+  color: var(--act);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+.settle-card {
+  border: 1px solid color-mix(in srgb, var(--act) 55%, transparent);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.settle-card>summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--act) 14%, var(--surface));
+  color: var(--text);
+}
+
+.settle-card>summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-name {
+  font-weight: 700;
+  font-size: var(--fs-base);
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sc-name small {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.sc-amt {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-amt b {
+  font-size: var(--fs-lg);
+}
+
+.sc-amt small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.settle-card.owe .sc-amt b {
+  color: var(--warn);
+}
+
+.settle-card.refund .sc-amt b {
+  color: var(--ok);
+}
+
+.settle-card.zero .sc-amt b {
+  color: var(--muted);
+}
+
+/* công thức cần đóng: dòng ghi chú trên bảng và phần dưới mỗi thẻ (căn lề theo .sc-body) */
+.settle-formula { margin: 0 0 10px; color: var(--text); font-size: var(--fs-base); line-height: 1.6; }
+.settle-card > .sc-formula { margin: 0; padding: 10px 14px 12px; border-top: 1px dashed var(--line); color: var(--text); font-size: var(--fs-base); line-height: 1.6; }
+.settle-formula b, .sc-formula b { color: var(--sea); font-weight: 700; }
+/* ô Cần phải đóng bấm được: mở popup cách tính */
+.split-table.members td.left-cell { cursor: pointer; }
+.formula-big { margin: 4px 0 10px; color: var(--text); font-size: var(--fs-lg); font-weight: 700; line-height: 1.5; }
+.formula-steps { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-lg); font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.formula-steps b { color: var(--sea); font-weight: 800; }
+.formula-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.formula-parts li { display: flex; justify-content: space-between; gap: 12px; color: var(--text); font-size: var(--fs-base); }
+.formula-parts b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.settle-box ul.settle-how { margin: 0 0 18px; padding: 0 0 0 20px; text-align: left; color: var(--text); font-size: var(--fs-base); line-height: 1.6; }   /* danh sách ngắn giải thích cách tính */
+.settle-box ul.settle-how li + li { margin-top: 6px; }
+.qr-open { margin-left: 8px; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; vertical-align: middle; }
+.qr-body { text-align: center; }
+.qr-img { display: block; width: min(260px, 100%); height: auto; margin: 0 auto 12px; border-radius: var(--r-sm); background: var(--on-accent); }
+.qr-empty { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-sm); }
+.qr-up { display: inline-flex; margin: 0 0 8px; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.settle-how b { color: var(--sea); font-weight: 800; }
+.formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+.sc-formula small { display: block; margin-top: 4px; color: var(--muted); font-size: var(--fs-sm); }
+
+.sc-body {
+  margin: 0;
+  padding: 8px 14px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--act) 55%, transparent);
+  display: grid;
+  gap: 6px;
+}
+
+.sc-body>div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: var(--fs-base);
+}
+
+.sc-body dt {
+  color: #3c934b;
+  font-weight: 700;
+}
+
+.sc-body dd {
+  color: var(--text);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+}
+
+.sc-body dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* khoản đã ứng trước của một người: gập lại, chữ màu cam để khác với các dòng số chính */
+.sc-spent { padding: 0 14px 10px; }
+.sc-spent > summary { cursor: pointer; padding: 4px 0; color: var(--warn); font-size: var(--fs-sm); font-weight: 600; }
+.sc-spent-list { margin: 4px 0 0; display: grid; gap: 4px; }
+.sc-spent-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-left: 12px; }
+.sc-spent-list dt { color: var(--warn); font-size: var(--fs-sm); font-weight: 500; }
+.sc-spent-list dd { margin: 0; color: var(--warn); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cost-fold>summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: var(--fs-base);
+}
+
+.cost-fold>summary::-webkit-details-marker {
+  display: none;
+}
+
+.cost-fold>summary::before {
+  content: "▸ ";
+  color: var(--sea);
+}
+
+.cost-fold[open]>summary::before {
+  content: "▾ ";
+}
+
+.cost-fold[open]>summary {
+  margin-bottom: 12px;
+}
+
+/* xem ngang: bảng quyết toán xoay 90° toàn màn hình */
+.rot-open {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--sea);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+.split-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.split-table th {
+  padding: 9px 10px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: bottom;
+}
+
+.split-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.split-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.split-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.split-table td.num {
+  white-space: nowrap;
+}
+
+.split-table td.num small {
+  white-space: normal;
+  max-width: 9em;
+  margin-left: auto;
+}
+
+/* chữ nhỏ "cần đóng" / "hoàn lại": màu chữ thường, khác với số tiền đang tô cam / xanh */
+.split-table td.owe small,
+.split-table td.refund small {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* ghi chú khoản chi hộ: xuống dòng, không kéo rộng cột */
+.split-table small {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.split-table tr.sum td {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+
+.split-table td.zero {
+  color: var(--muted);
+}
+
+/* cột tên vừa đủ chữ */
+.split-table th {
+  white-space: normal;
+}
+
+.split-table .note-cell {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.split-table td.refund {
+  color: var(--ok) !important;
+}
+
+.split-table td.owe {
+  color: var(--warn) !important;
+}
+
+/* Khung quỹ chung (tiền cọc) */
+#tab-chiphi table.costtable {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+#tab-chiphi .costtable td:first-child {
+  overflow-wrap: anywhere;
+}
+
+#tab-chiphi .costtable td.num {
+  width: 112px;
+}
+
+/* Chi phí: nhóm thu gọn / mở rộng */
+.cost-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 8px;
+}
+
+.cg-toggle-all {
+  border: 0;
+  background: none;
+  color: var(--sea);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.cost-groups {
+  display: grid;
+  gap: 8px;
+}
+
+.cost-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.cost-group summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.cost-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.cost-group summary::before {
+  content: "›";
+  display: inline-block;
+  width: 12px;
+  color: var(--muted);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  transition: transform .15s;
+}
+
+.cost-group[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.cg-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.cg-sum {
+  color: var(--sea);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cost-group .costtable {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.cost-group .costtable td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.cost-group .costtable td.num {
+  width: 112px;
+}
+
+.cost-total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+}
+
+.cost-total-row b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Chi phí: một hàng bộ lọc, một kiểu điều khiển cho tất cả */
+.cost-filter .cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+/* hàng 1: chế độ + Sửa/Xem; hàng 2: Xem cho */
+.cost-filter .cf-pick {
+  flex-basis: 100%;
+}
+
+.cost-filter .cost-mode {
+  margin: 0;
+}
+
+.cost-filter .sum-pick {
+  margin: 0;
+}
+
+.sum-lbl {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.mode-chip {
+  border: 2px solid var(--act);
+  background: var(--surface);
+  color: var(--act);
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode-chip.view {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+
+.mode-chip[hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .view-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px;
+  }
+
+  .table-wrap.desk {
+    display: none;
+  }
+
+  .settle-cards {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+  }
+
+  .settle-view[data-view="table"] .table-wrap.desk {
+    display: block;
+  }
+
+  .settle-view[data-view="table"] .settle-cards {
+    display: none;
+  }
+
+  .settle-view[data-view="cards"] .rot-open {
+    display: none;
+  }
+}
+
+.split-table.members td:last-child {
+  color: var(--sea);
+}
+
+.split-table.members th:first-child,
+.split-table.members td:first-child {
+  white-space: nowrap;
+  width: 1%;
+}
+
+/* bảng thành viên: lề trái/phải luôn rộng; trên điện thoại khi có cột cọc thì ô giữa hẹp lại cho vừa */
+.split-table.members th,
+.split-table.members td {
+  padding: 8px 8px;
+  font-size: var(--fs-sm);
+}
+
+@media (max-width: 560px) {
+
+  .split-table.members.wide th,
+  .split-table.members.wide td {
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: var(--fs-sm);
+  }
+}
+
+.split-table.members th:first-child,
+.split-table.members td:first-child {
+  padding-left: 14px;
+}
+
+.split-table.members th:last-child,
+.split-table.members td:last-child {
+  padding-right: 14px;
+}
+
+@media (max-width: 560px) {
+
+  .split-table.members th:first-child,
+  .split-table.members td:first-child {
+    padding-left: 10px;
+  }
+
+  .split-table.members th:last-child,
+  .split-table.members td:last-child {
+    padding-right: 10px;
+  }
+}
+
+/* bảng quyết toán: đủ cột, cuộn ngang khi hẹp; cột Thành viên ghim trái, cột Còn lại ghim phải */
+/* Safari (iPhone) lệch cột ghim khi bảng dùng border-collapse: đổi sang viền tách rời cho bảng này */
+.split-table.members.wide {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.split-table.members.wide th,
+.split-table.members.wide td {
+  border-bottom: 1px solid var(--line);
+}
+
+.split-table.members th+th,
+.split-table.members td+td {
+  border-left: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+/* vạch nhạt giữa các cột */
+/* các cột số đều nhau; tiêu đề cao hơn và được xuống dòng */
+.split-table.members.wide {
+  table-layout: fixed;
+}
+
+.split-table.members.wide th:first-child,
+.split-table.members.wide td:first-child {
+  width: 76px;
+}
+
+.split-table.members.wide th:not(:first-child),
+.split-table.members.wide td:not(:first-child) {
+  width: 80px;
+}
+
+.split-table.members th {
+  text-align: center;
+  white-space: normal;
+  height: 40px;
+  line-height: 1.25;
+  vertical-align: middle;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.split-table.members th:first-child,
+.split-table.members td:first-child,
+.split-table.members th:last-child,
+.split-table.members td:last-child {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.split-table.members th:last-child,
+.split-table.members td:last-child {
+  right: 0;
+}
+
+.split-table.members th:first-child,
+.split-table.members td:first-child {
+  left: 0;
+  box-shadow: inset -1px 0 0 var(--line);
+}
+
+/* cột Thành viên và Còn lại được tô nổi: nền xanh nhạt, tiêu đề đậm */
+.split-table.members th:first-child,
+.split-table.members th:last-child,
+.split-table.members td:first-child,
+.split-table.members td:last-child {
+  background: var(--sea-soft);
+}
+
+.split-table.members td:first-child {
+  font-weight: 600;
+}
+
+.split-table.members th:first-child,
+.split-table.members th:last-child {
+  color: var(--text);
+}
+
+.split-table.members tr.sum td:first-child,
+.split-table.members tr.sum td:last-child {
+  background: var(--sea-soft);
+  font-weight: 700;
+}
+
+/* màn hình rất hẹp (≈320px): nút chế độ và Sửa/Xem vẫn nằm cùng một hàng */
+@media (max-width: 380px) {
+  .cost-filter .cf-row>.cost-mode {
+    min-width: 0;
+  }
+
+  .cost-filter .cost-mode button {
+    padding: 6px 10px;
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+  }
+
+  .cost-filter .mode-chip {
+    padding: 5px 10px;
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+  }
+}
+/* bộ lọc chip: ngày và nhóm */
+.flt-bar { display: grid; gap: 8px; margin: 0 0 12px; }
+.flt-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.flt-chip { border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 5px 12px; border-radius: var(--r-pill); cursor: pointer; }
+.flt-chip.on { background: var(--act); border-color: var(--act); color: var(--on-accent); }
+
+/* màu tiêu đề và dòng Tổng của bảng quyết toán (ngoài chế độ xem ngang): khớp với chế độ xem ngang */
+.split-table.members thead th,
+.split-table.members thead th:first-child,
+.split-table.members thead th:last-child { background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
+.split-table.members tr.sum td,
+.split-table.members tr.sum td:first-child,
+.split-table.members tr.sum td:last-child { background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
+
+/* chữ tiêu đề đồng màu và đậm như nhau ở mọi cột (bảng thường và chế độ xem ngang) */
+.split-table.members thead th,
+.split-table.members thead th:first-child,
+.split-table.members thead th:last-child,
+.rot-view .rot-inner .split-table.members thead th { color: var(--text); font-weight: 700; }
+
+/* Xem cho: ô chọn gọn, cùng hàng với nhãn */
+.cost-filter .cf-pick { flex: 0 1 auto; }
+.cost-filter .sum-pick label { display: inline-flex; align-items: center; gap: 8px; }
+
+</style>
+</head>
+<body style="padding:16px">
+<p style="font-size:13px;color:var(--muted);margin:0 0 12px">Xem trước giao diện bảng quyết toán (chỉ để chỉnh màu). Màu lấy từ biến trong <code>tokens.css</code> và các quy tắc owe/refund trong <code>base.css</code> và <code>style.css</code> của tab Chi phí.</p>
+<div class="cost-fold-preview">
+<h3 class="cost-h">Bảng quyết toán 9 thành viên</h3>
+<div class="how-note">
+  <p><b class="ok">Tổng/người</b>: chi phí tổng chuyến đi của mỗi người.</p>
+  <p><b class="ok">Trước cọc</b>: Tổng/người − Ứng trước.</p>
+  <p><b class="owe">Cần phải đóng</b>: Trước cọc − Đã cọc.</p>
+  <ul class="how-list">
+    <li><b class="owe">Cần đóng</b>: còn phải đóng thêm.</li>
+    <li><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</li>
+  </ul>
+  <p><b class="ok">Tiền đã cọc</b>: mỗi người 500.000đ, sẽ được trả lại khi quyết toán.</p>
+</div>
+<div class="settle-view" data-view="table">
+<div class="table-wrap desk"><table class="split-table members wide"><thead><tr><th>Thành viên</th><th class="num">Tổng/người</th><th class="num">Đã cọc</th><th class="num">Ứng trước</th><th class="num">Trước cọc</th><th class="num">Cần phải đóng</th></tr></thead><tbody>
+<tr><td>Đạt</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num zero">0</td><td class="num owe"><b>1.749.000</b><small>cần đóng</small></td><td class="num owe"><b>1.249.000</b><small>cần đóng</small></td></tr>
+<tr><td>Hạnh Trinh</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num zero">0</td><td class="num owe"><b>1.749.000</b><small>cần đóng</small></td><td class="num owe"><b>1.249.000</b><small>cần đóng</small></td></tr>
+<tr><td>Hoàng Anh<button type="button" class="exempt-more">miễn 2 khoản ›</button></td><td class="num">1.529.000</td><td class="num">500.000</td><td class="num">5.540.000<button type="button" class="spent-more">1 khoản ›</button></td><td class="num refund"><b>4.011.000</b><small>hoàn lại</small></td><td class="num refund"><b>4.511.000</b><small>hoàn lại</small></td></tr>
+<tr><td>Kim Như</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num zero">0</td><td class="num owe"><b>1.749.000</b><small>cần đóng</small></td><td class="num owe"><b>1.249.000</b><small>cần đóng</small></td></tr>
+<tr><td>Ngọc Hồ</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num">340.000<button type="button" class="spent-more">1 khoản ›</button></td><td class="num owe"><b>1.409.000</b><small>cần đóng</small></td><td class="num owe"><b>909.000</b><small>cần đóng</small></td></tr>
+<tr><td>Thanh Trúc</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num zero">0</td><td class="num owe"><b>1.749.000</b><small>cần đóng</small></td><td class="num owe"><b>1.249.000</b><small>cần đóng</small></td></tr>
+<tr><td>Thọ Lê</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num zero">0</td><td class="num owe"><b>1.749.000</b><small>cần đóng</small></td><td class="num owe"><b>1.249.000</b><small>cần đóng</small></td></tr>
+<tr><td>Phương Quỳnh</td><td class="num">1.748.000</td><td class="num">500.000</td><td class="num">760.000<button type="button" class="spent-more">2 khoản ›</button></td><td class="num owe"><b>988.000</b><small>cần đóng</small></td><td class="num owe"><b>488.000</b><small>cần đóng</small></td></tr>
+<tr><td>Bảo Khang</td><td class="num">1.749.000</td><td class="num">500.000</td><td class="num">8.880.000<button type="button" class="spent-more">13 khoản ›</button></td><td class="num refund"><b>7.131.000</b><small>hoàn lại</small></td><td class="num refund"><b>7.631.000</b><small>hoàn lại</small></td></tr>
+<tr class="sum"><td>Tổng</td><td class="num">15.520.000</td><td class="num">4.500.000</td><td class="num">15.520.000</td><td class="num">0</td><td class="num">-4.500.000</td></tr>
+</tbody></table></div>
+</div>
+</div>
+
+</body>
+</html>
