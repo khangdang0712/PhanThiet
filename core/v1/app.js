@@ -1369,21 +1369,23 @@ function renderMembersTab(msg = "") {
   if (!canEdit()) {   // chế độ Xem (hoặc khách): chỉ đọc danh sách, không có nút thêm / sửa / xoá
     $("members-tab").innerHTML = `${depSummaryHtml(names)}<section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
-      <ul class="mt-list">${names.map(n => `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}</span></li>`).join("")}</ul></section>`;
+      <ul class="mt-list">${names.map(n => `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-nm"><span class="mt-name">${esc(n)}</span>${memberTag(n)}</span></span></li>`).join("")}</ul></section>`;
     return;
   }
   const payingCount = names.filter(n => (TRIP.deposits?.[n] || 0) > 0).length;   // số người có tiền cọc (để hiện Bỏ cọc / Không cọc)
   const baseName = names.find(n => (TRIP.deposits?.[n] || 0) > 0), baseDep = baseName ? Math.round(TRIP.deposits[baseName]).toLocaleString("vi-VN") : "";   // mức cọc chung đang có, điền sẵn
   // bấm ⋯ / sửa khác thì vẽ lại: giữ những gì đang gõ dở ở ô cọc chung, ô tên mới, ô dán danh sách
-  const keep = { dep: $("mem-dep-all")?.value, name: $("mem-name")?.value, bulk: $("mem-bulk")?.value };
+  const keep = { fold: !!$("mem-dep-fold")?.open, dep: $("mem-dep-all")?.value, name: $("mem-name")?.value, bulk: $("mem-bulk")?.value };
   $("members-tab").innerHTML = `
     ${depSummaryHtml(names, true)}
     <section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
+      <details class="mt-fold" id="mem-dep-fold"><summary>Tiền cọc mỗi người (Áp dụng cả nhóm)</summary>
       <form class="mt-add mt-dep-all" onsubmit="return false">
-        <label class="mt-field mt-money">Tiền cọc mỗi người (Áp dụng cả nhóm)${moneyField('id="mem-dep-all" placeholder="0 nếu không cọc"', baseDep, [])}</label>
+        <label class="mt-field mt-money">${moneyField('id="mem-dep-all" placeholder="0 nếu không cọc"', baseDep, [])}</label>
         <button type="button" class="mem-dep-all mt-btn">Lưu</button>
       </form>
+      </details>
       <form class="mt-add" onsubmit="return false">
         <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
         <button type="button" class="mem-add mt-btn mt-btn-add">Thêm</button>
@@ -1402,7 +1404,7 @@ function renderMembersTab(msg = "") {
             <label class="mt-field mt-money">${moneyField('id="mem-dep-one" placeholder="0 nếu chưa đóng"', Math.round(TRIP.deposits?.[n] || 0).toLocaleString("vi-VN"), [])}</label>
             <span class="mt-acts"><button type="button" class="mem-dep-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-dep-save mt-btn" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Lưu</button></span></li>`
-        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? ` <span class="mt-tag">Không cọc</span>` : ""}</span>
+        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-nm"><span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? `<span class="mt-tag">Không cọc</span>` : ""}</span></span>
         <span class="mt-acts"><span class="mem-wrap"><button type="button" class="mem-more mt-icon" data-name="${esc(n)}" aria-expanded="${openMore === n}" title="Thao tác khác" aria-label="Thao tác khác với ${esc(n)}">⋯</button>${openMore === n ? `<span class="mem-pop" role="menu"><button type="button" class="mem-dep-edit" data-name="${esc(n)}">Sửa tiền cọc</button>${payingCount >= 2 && TRIP.deposits?.[n] && n !== TRIP.fundHolder ? `<button type="button" class="mem-skip" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${TRIP.deposits?.[n] ? `<button type="button" class="mem-unpaid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Chưa đóng</button>` : `<button type="button" class="mem-paid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Đã đóng</button>`}<button type="button" class="mem-del mt-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span>` : ""}</span>
         <button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button></span></li>`).join("")}</ul>
       <details class="mt-bulk">
@@ -1420,6 +1422,7 @@ function renderMembersTab(msg = "") {
       </div>
     </section>
     <p id="mem-msg" class="mt-msg">${esc(msg)}</p>`;
+  if (keep.fold && $("mem-dep-fold")) $("mem-dep-fold").open = true;   // khung cọc chung gập sẵn; đang mở thì giữ mở khi vẽ lại
   if (!msg) { if (keep.dep) $("mem-dep-all").value = keep.dep; if (keep.name) $("mem-name").value = keep.name; if (keep.bulk) $("mem-bulk").value = keep.bulk; }
 }
 // Ẩn / hiện tab cho người xem: editor cài trong thanh "Tab hiển thị" (chỉ ở chế độ Sửa).
@@ -2820,7 +2823,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=113` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=119` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

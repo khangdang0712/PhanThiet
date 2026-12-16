@@ -107,3 +107,25 @@
 .mt-sum-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .mt-sum-edit .mt-field.mt-money { flex: 1 1 0; min-width: 0; width: auto; }
 .mt-sum-edit .mt-acts button { height: 42px; padding: 0 14px; }
+
+/* khung nhập gọn (người dùng yêu cầu 16/12): ô thấp hơn, chữ nhỏ hơn, khoảng cách hẹp hơn; nút cao bằng ô */
+#members-tab .mt-field { gap: 2px; font-size: var(--fs-xs); }
+#members-tab .mt-field input, #members-tab .mt-field select { height: 34px; box-sizing: border-box; padding: 0 9px; font-size: var(--fs-sm); }
+#members-tab .money-box > input.money-input { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; font-size: var(--fs-sm); }
+#members-tab .mt-add { gap: 8px; }
+#members-tab .mt-add .mt-btn, #members-tab .mt-add .mt-btn-add, #members-tab .mt-sum-edit .mt-acts button, #members-tab .mt-editing .mt-acts button { height: 34px; padding: 0 12px; font-size: var(--fs-sm); }
+#members-tab .mt-bulk { margin-top: 8px; }
+#members-tab .mt-bulk .mt-field { margin: 6px 0; }
+#members-tab .mt-bulk textarea { min-height: 80px; padding: 8px; }
+/* tên và nhãn (Giữ tiền cọc / Không cọc) xếp dọc: nhãn nằm dưới tên */
+#members-tab .mt-nm { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+/* khung "Tiền cọc mỗi người" gập sẵn */
+#members-tab .mt-fold { margin: 0; }   /* card dạng lưới gap 12px: không thêm margin, khỏi hở khi gập */
+#members-tab .mt-fold > summary { cursor: pointer; color: var(--act); font-weight: var(--fw-bold); font-size: var(--fs-sm); padding: 4px 0; }
+#members-tab .mt-fold[open] > summary { margin-bottom: 6px; }
+/* danh sách gọn (người dùng yêu cầu 16/12): hàng thấp hơn, avatar và nút ⋯ / ✏️ nhỏ hơn; nút ✏️ ở tổng tiền cọc cũng nhỏ */
+#members-tab .mt-list li { padding: 6px 0; }
+#members-tab .mt-av { width: 28px; height: 28px; font-size: var(--fs-xs); }
+#members-tab .mt-list .mt-icon { width: 28px; height: 28px; font-size: var(--fs-xs); }
+#members-tab .mt-acts { gap: 4px; }
+#members-tab .mt-sum .mem-total-edit { width: 22px; height: 22px; font-size: 11px; margin-left: 4px; }
