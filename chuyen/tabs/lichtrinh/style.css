@@ -12,11 +12,12 @@
 .itin-intro { color: var(--muted); font-size: var(--fs-sm); margin: 4px 0 16px; }
 /* ===== Lịch trình: thiết kế cho điện thoại ===== */
 /* Chọn ngày */
-.day-nav { display: flex; gap: 8px; margin: 4px 0 14px; }
+/* thanh chọn ngày dính ngay dưới thanh tab khi cuộn (--tabs-h do app.js đo) */
+.day-nav { display: flex; gap: 6px; margin: 0 0 8px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--tabs-h, 64px)); z-index: 4; padding: 4px 0; background: var(--bg); }
 .day-btn {
   flex: 1 1 0; min-width: 0;
   display: flex; flex-direction: column; align-items: center; gap: 1px;
-  padding: 8px 6px; border-radius: var(--r-md); cursor: pointer;
+  padding: 4px 6px; border-radius: var(--r-md); cursor: pointer; line-height: 1.25;
   border: 1px solid var(--line); background: var(--surface); color: var(--muted);
   font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold);
 }
@@ -24,7 +25,7 @@
 .day-view .day-theme { padding: 0; margin: 0 0 12px; }
 /* Dòng thời gian */
 .tl-list { list-style: none; margin: 0; padding: 0; position: relative; }
-.tl { position: relative; padding: 0 0 22px 24px; }
+.tl { position: relative; padding: 0 0 14px 24px; }
 .tl::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line); }
 .tl:last-child::before { display: none; }
 .tl-dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--hero-a); box-shadow: 0 0 0 3px var(--bg); }
@@ -50,7 +51,7 @@
   font: inherit; font-size: var(--fs-base); font-weight: var(--fw-bold);
 }
 .badge.opt { background: var(--sea-soft); color: var(--text); }
-.itin-gal .gallery { aspect-ratio: 4 / 3; }
+.itin-gal .gallery { aspect-ratio: 16 / 10; }
 .itin-gal .gallery img { object-fit: contain; background: var(--surface-2); }
 .itin-gal.with-info .gallery { aspect-ratio: auto; align-items: flex-start; }
 .itin-gal.with-info figure { display: flex; flex-direction: column; }
@@ -62,7 +63,7 @@
 .itin-gal .gal-count { top: 8px; bottom: auto; right: 8px; }
 /* Ảnh rộng hết chiều ngang, chạm để phóng to */
 .tl-body .itin-gal { margin-top: 10px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
-.tl-body .itin-gal .gallery { aspect-ratio: 4 / 3; }
+.tl-body .itin-gal .gallery { aspect-ratio: 16 / 10; }
 .tl-body .itin-gal.with-info .gallery { aspect-ratio: auto; }
 .tl-body .itin-gal img { cursor: zoom-in; }
 .tl-body .itin-gal .credit { right: 42px; }
@@ -71,26 +72,64 @@
 .tab:focus-visible, .day-btn:focus-visible, .opt-chip:focus-visible, .next-day:focus-visible,
 .map-btn:focus-visible, .jump-map:focus-visible, .mp-chip:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
-/* sửa lịch trình (chế độ Sửa): nút nhỏ, không làm rối khung giờ */
-.day-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
-.day-tools button { padding: 6px 12px; border: 1px dashed var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.sl-tools { display: inline-flex; gap: 4px; margin-left: auto; flex: 0 0 auto; }
-.sl-tools button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+/* thanh công cụ của ngày: Bản đồ, Mở hết; editor thêm Sửa ngày, Khung giờ, Gợi ý chỉnh lịch — một hàng nút nhỏ */
+.day-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.day-bar button { width: auto; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
+.day-bar .day-edit, .day-bar .sl-add, .day-bar .gsug-open { border-style: dashed; color: var(--sea); }
+.day-bar button:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+
+/* khung giờ dạng thẻ gọn: bấm tiêu đề để mở / gập */
+.tl-head { cursor: pointer; align-items: flex-start; }   /* tiêu đề là nút (inline-block): canh trên, không canh theo dòng cuối */
+.tl-head .tl-time, .tl-head .tl-chev { line-height: 20px; }
+.tl-toggle { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tl-toggle:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; border-radius: 4px; }
+.tl-chev { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: var(--fs-lg); line-height: 1; transition: transform .15s; }
+.tl.open .tl-chev { transform: rotate(90deg); }
+/* nút "Xem ảnh": khung có ảnh (thấy được khi thẻ đang gập); đặt trước mũi tên, đẩy sang phải */
+.tl-pics { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
+.tl-pics:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+/* nút "Bản đồ" cùng kiểu với "Xem ảnh"; nút đầu tiên đẩy sang phải */
+.tl-map { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
+.tl-map:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.tl-map + .tl-pics, .tl-pics + .tl-chev, .tl-map + .tl-chev { margin-left: 0; }
+.tl-sum { margin: 3px 0 0; color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl.open .tl-sum, .tl.open .tl-opts { display: none; }
+/* lựa chọn A/B/C khi thẻ gập: mỗi lựa chọn một ô nhỏ có chữ cái; tên dài thì cắt "…", không đủ chỗ thì xuống dòng */
+.tl-opts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
+.tl-opt { font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 8px 2px 3px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); font-size: var(--fs-xs); color: var(--muted); }
+.tl-opt b { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sea-soft); color: var(--sea); font-size: 11px; }
+.tl-opt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-opt:hover { border-color: var(--sea); color: var(--text); }
+.tl-opt:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.tl-more { margin-top: 4px; }
+/* hôm nay: khung đã qua mờ đi, khung đang diễn ra nổi bật */
+.tl.past { opacity: .55; }
+.tl.now .tl-dot { background: var(--sea); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--sea-soft); }
+.badge.now { background: var(--sea); color: var(--on-accent); }
+
+/* menu ⋯ của khung giờ (chế độ Sửa): Sửa, Lên trên, Xuống dưới */
+.sl-wrap { position: relative; flex: 0 0 auto; }
+.sl-more { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.sl-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 2px; min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); box-shadow: var(--shadow); }
+.sl-pop[hidden] { display: none; }
+.sl-pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.sl-pop button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 /* map.css — Bản đồ lộ trình, ghim, nhãn địa điểm, chỉ đường, chọn điểm.
    Thứ tự nạp file xem trong thẻ <link> của trang (quan trọng với cascade). */
 /* Bản đồ lộ trình */
 .trip-map-box { margin: 18px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .map-h { margin: 0 0 10px; font-size: var(--fs-lg); }
-.map-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .map-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer;
   border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold);
 }
 .map-btn i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .map-variants { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; font-size: var(--fs-sm); color: var(--muted); }
+/* bản đồ cao hơn (khoảng 60% màn hình); nút ⤢ mở toàn màn hình */
+.trip-map-wrap { position: relative; }
 .trip-map {
-  aspect-ratio: 4 / 3; max-height: 70vh; width: 100%; border-radius: var(--r-md); overflow: hidden;
+  height: 60vh; min-height: 300px; max-height: 560px; width: 100%; border-radius: var(--r-md); overflow: hidden;
   border: 1px solid var(--line); background: var(--surface-2); z-index: 0;
 }
 .map-hint { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--muted); }
@@ -119,10 +158,6 @@
 .leaflet-tooltip.mk-label::before { display: none; }
 .leaflet-tooltip.mk-label.alt { background: var(--map-label-alt); font-weight: var(--fw-bold); }
 .leaflet-tooltip.mk-label.base { background: var(--map-base-label); }
-.jump-map {
-  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 8px 14px; border-radius: var(--r-pill); cursor: pointer;
-  border: 1px solid var(--hero-a); background: var(--sea-soft); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold);
-}
 /* Tổng km mỗi ngày */
 .map-total { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; font-size: var(--fs-sm); color: var(--muted); }
 .map-total:empty { display: none; }
@@ -204,3 +239,34 @@
 
 /* nút ✨ Gợi ý chỉnh lịch: đúng kiểu nút Gợi ý chỗ ở (tab Phòng, .st-suggest) */
 .gsug-open { width: 100%; padding: 7px 12px; border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
+
+/* tuyến A/B/C của bản đồ: không đủ chỗ thì xuống dòng (cả nút lẫn chữ trong nút) */
+.map-variants .opt-chip { max-width: 100%; white-space: normal; text-align: left; }
+
+/* nút toàn màn hình (góc trên phải của bản đồ) và chế độ toàn màn hình */
+.map-fs { position: absolute; top: 10px; right: 10px; z-index: 500; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-lg); line-height: 1; cursor: pointer; box-shadow: var(--shadow-pop); }
+.map-fs:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+.trip-map-wrap.full { position: fixed; inset: 0; z-index: 2000; background: var(--bg); }
+.trip-map-wrap.full .trip-map { height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.trip-map-wrap.full .map-fs { top: calc(env(safe-area-inset-top, 0px) + 10px); }
+body.map-full-open { overflow: hidden; }
+/* nhắc khi vuốt 1 ngón trên bản đồ (điện thoại): trang cuộn, bản đồ cần 2 ngón */
+.map-touch-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 600; margin: 0; padding: 8px 14px; border-radius: var(--r-pill); background: var(--overlay); color: var(--lb-text); font-size: var(--fs-sm); font-weight: var(--fw-bold); white-space: nowrap; pointer-events: none; }
+.map-touch-hint[hidden] { display: none; }
+
+/* "Chọn vài điểm" và "Cách đọc bản đồ": gập sẵn, bấm để mở */
+.map-more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.map-more > summary { cursor: pointer; color: var(--sea); font-weight: var(--fw-bold); font-size: var(--fs-sm); padding: 4px 0; }
+.map-more[open] > summary { margin-bottom: 6px; }
+.map-more .map-pick { margin-top: 0; }
+.map-more .mp-h { font-weight: var(--fw-regular); color: var(--muted); }
+/* "Bản đồ" / "Xem ảnh" dạng chữ nhỏ, không viền (bớt rối khi lặp lại ở mọi khung); hai chữ cách nhau bằng dấu "·" */
+#itinerary .tl-map, #itinerary .tl-pics { padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--sea); font-weight: var(--fw-bold); font-size: var(--fs-sm); line-height: 20px; }   /* to, đậm (người dùng yêu cầu 16/12) */
+#itinerary .tl-map:hover, #itinerary .tl-pics:hover { text-decoration: underline; }
+#itinerary .tl-map + .tl-pics::before { content: "·"; margin: 0 5px 0 1px; color: var(--muted); text-decoration: none; display: inline-block; }
+/* dòng tóm tắt + "Bản đồ · Xem ảnh" bên phải; khung có A/B/C thì dòng này nằm dưới các ô lựa chọn, canh phải */
+.tl-foot { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; }
+.tl-foot .tl-sum { flex: 1 1 auto; min-width: 0; margin: 0; }
+.tl-links { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: baseline; }
+.tl.open .tl-foot .tl-sum { display: none; }
+#itinerary .tl-links .tl-map, #itinerary .tl-links .tl-pics { margin-left: 0; }

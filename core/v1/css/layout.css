@@ -34,7 +34,7 @@ h2 { font-size: var(--fs-lg); margin: 28px 0 10px; }
     position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
     background: var(--bg);
     display: flex; gap: 8px;
-    padding-block: 12px;
+    padding-block: 8px;
     margin-bottom: 4px;
     border-bottom: 1px solid var(--line);
     overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;   /* tràn màn hình thì vuốt ngang */
@@ -48,8 +48,8 @@ h2 { font-size: var(--fs-lg); margin: 28px 0 10px; }
     font: inherit; font-size: var(--fs-base); font-weight: var(--fw-bold);
     padding: 10px 12px; border-radius: var(--r-pill); cursor: pointer;
   }
-.tab { white-space: nowrap; padding: 10px 8px; font-size: var(--fs-sm); }
-@media (max-width: 380px) { .tab { font-size: var(--fs-sm); padding: 9px 6px; } }
+.tab { white-space: nowrap; padding: 6px 10px; font-size: var(--fs-sm); }   /* gọn (người dùng yêu cầu 16/12) */
+@media (max-width: 380px) { .tab { padding: 6px 8px; } }
 header { position: relative; }
 .tab[hidden] { display: none; }
 

@@ -172,9 +172,23 @@ function panelBody(o, title, at) {
     ${infoBlock(o)}
     ${o.map ? `<p class="panel-dirs">${btnDir({ ...o, name: o.name || title }, at)}${extLink(gmapsSearch(o.map), "📍 Mở Google Maps", "btn-map")}</p>` : ""}`;
 }
-function slotHtml(it, si) {
+// khung giờ dạng thẻ gọn: mặc định chỉ giờ, tiêu đề, một dòng tóm tắt; bấm vào thẻ mới mở ảnh, lựa chọn A/B/C, nút chỉ đường.
+// openSlots: khung đang mở ("ngày:khung"), giữ khi đổi ngày / vẽ lại. now = { cur, past }: khung đang diễn ra / đã qua (chỉ ngày hôm nay).
+const openSlots = new Set();
+// tóm tắt khi thẻ gập: khung có lựa chọn → các ô nhỏ "A tên", "B tên" (bỏ tiền tố "Tuyến A · "); không có → câu đầu của ghi chú
+const choiceShort = c => String(c.name || "").replace(/^Tuyến [A-Z]\s*·\s*/, "");
+// bấm một ô: xem ảnh của lựa chọn đó toàn màn hình, lướt tiếp sang ảnh của lựa chọn sau (tlOptPhotos)
+const slotSummary = (it, si) => it.choices?.length
+  ? `<div class="tl-opts">${it.choices.map((c, i) => `<button type="button" class="tl-opt" data-s="${si}" data-opt="${i}" aria-label="Xem ảnh lựa chọn ${letter(i)}: ${esc(choiceShort(c))}"><b>${letter(i)}</b><span>${esc(choiceShort(c))}</span></button>`).join("")}</div>`
+  : it.note ? `<p class="tl-sum">${esc(String(it.note).split(/(?<=[.!?])\s/)[0])}</p>` : "";
+function slotHtml(it, si, now = {}) {
   const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : "";
-  const sel = variantOf(currentDay, si);
+  const isNow = now.cur === si, isPast = now.past?.has(si);
+  const open = openSlots.has(currentDay + ":" + si);
+  const sel = variantOf(currentDay, si), sum = slotSummary(it, si);
+  // số ảnh của khung (kể cả ảnh trong các lựa chọn A/B/C): hiện nút "Xem ảnh" trên thẻ (bấm là xem toàn màn hình, không cần mở thẻ);
+  // khung có lựa chọn A/B/C thì không cần nút này: bấm ô lựa chọn là xem ảnh
+  const pics = (it.images?.length || 0) + (it.choices || []).reduce((a, c) => a + (c.images?.length || 0), 0);
   const body = it.choices ? `
       ${it.note ? noteBlock(it.note) : ""}
       ${infoBlock({ amount: it.amount })}
@@ -183,29 +197,101 @@ function slotHtml(it, si) {
       </div>
       ${it.choices.map((c, i) => `<div class="opt-panel" data-slot="${si}" data-opt="${i}"${i !== sel ? " hidden" : ""}>${panelBody(c, c.name, { d: currentDay, s: si })}</div>`).join("")}`
     : panelBody(it, it.title, { d: currentDay, s: si });
-  return `<li class="tl">
+  const tools = canEditItin() && it._id ? `<span class="sl-wrap"><button type="button" class="sl-more" aria-label="Sửa, đổi thứ tự khung ${esc(it.time)}" aria-expanded="false">⋯</button>
+      <span class="sl-pop" role="menu" hidden><button type="button" class="sl-edit" data-d="${currentDay}" data-s="${si}">✏️ Sửa khung giờ</button><button type="button" class="sl-up" data-d="${currentDay}" data-s="${si}">↑ Lên trên</button><button type="button" class="sl-down" data-d="${currentDay}" data-s="${si}">↓ Xuống dưới</button></span></span>` : "";
+  return `<li class="tl${open ? " open" : ""}${isNow ? " now" : ""}${isPast ? " past" : ""}" data-s="${si}">
     <span class="tl-dot" aria-hidden="true"></span>
     <div class="tl-body">
-      <div class="tl-head"><span class="tl-time">${esc(it.time)}</span><h4 class="tl-title">${esc(it.title)}</h4>
-        ${canEditItin() && it._id ? `<span class="sl-tools"><button type="button" class="sl-edit" data-d="${currentDay}" data-s="${si}" aria-label="Sửa khung giờ">✏️</button><button type="button" class="sl-up" data-d="${currentDay}" data-s="${si}" aria-label="Lên">↑</button><button type="button" class="sl-down" data-d="${currentDay}" data-s="${si}" aria-label="Xuống">↓</button></span>` : ""}</div>
-      ${tag ? `<div class="tl-tags">${tag}</div>` : ""}
-      ${body}
+      <div class="tl-head"><span class="tl-time">${esc(it.time)}</span>
+        <h4 class="tl-title"><button type="button" class="tl-toggle" aria-expanded="${open}">${esc(it.title)}</button></h4>
+        <span class="tl-chev" aria-hidden="true">›</span>${tools}</div>
+      ${isNow || tag ? `<div class="tl-tags">${isNow ? `<span class="badge now">Đang diễn ra</span>` : ""}${tag}</div>` : ""}
+      ${(() => {   // "Bản đồ · Xem ảnh" nằm cùng dòng tóm tắt (bên phải), để tiêu đề có đủ chiều ngang
+        const links = `${hasPlace(it) ? `<button type="button" class="tl-map" data-s="${si}" aria-label="Xem khung ${esc(it.time)} trên bản đồ">Bản đồ</button>` : ""}${pics && !it.choices?.length ? `<button type="button" class="tl-pics" data-s="${si}" aria-label="Xem ${pics} ảnh của khung ${esc(it.time)}">Xem ảnh</button>` : ""}`;
+        if (!links.trim()) return sum;
+        return it.choices?.length ? `${sum}<div class="tl-foot"><span class="tl-links">${links}</span></div>` : `<div class="tl-foot">${sum}<span class="tl-links">${links}</span></div>`;
+      })()}
+      <div class="tl-more"${open ? "" : " hidden"}>${body}</div>
     </div>
   </li>`;
 }
+// ảnh các lựa chọn A/B/C của một khung, nối liền theo thứ tự; mở ở ảnh đầu của lựa chọn được bấm. Tiêu đề đổi theo lựa chọn khi lướt.
+// Lựa chọn được bấm cũng thành lựa chọn đang chọn (đồng bộ với bản đồ). Cả khung không có ảnh thì mở thẻ ra.
+function tlOptPhotos(si, k) {
+  const sl = ITINERARY[currentDay].slots[si], list = [], starts = [];
+  selectOption(si, k, false);
+  sl.choices.forEach((c, i) => {
+    starts[i] = list.length;
+    const n = (c.images || []).length;
+    (c.images || []).forEach((im, j) => list.push({ src: im.src, alt: im.caption || im.label || c.name, title: `${letter(i)} · ${choiceShort(c)}`, group: letter(i), gi: j + 1, gn: n }));
+  });
+  if (!list.length) { toggleSlot(document.querySelector(`#itinerary .tl[data-s="${si}"]`), true); return; }
+  openLightbox(list, Math.min(starts[k], list.length - 1), `${letter(k)} · ${choiceShort(sl.choices[k])}`);
+}
+// khung có địa điểm thật (có ghim trên bản đồ VÀ có địa chỉ để chỉ đường — như nút "Chỉ đường" trong thẻ):
+// khung chỉ gắn toạ độ chỗ ở cho đủ đường đi (vd "Về resort nghỉ trưa", "Trả phòng") thì không có chữ "Bản đồ"
+const hasPlace = sl => !!((sl.ll && sl.map) || sl.choices?.some(c => (c.ll && c.map) || c.stops?.some(st => st.ll)));
+// nút "Bản đồ" của một khung: cuộn tới bản đồ (dựng nếu chưa có), phóng tới điểm của khung (lựa chọn đang chọn) và mở thông tin ghim
+async function focusSlotOnMap(si) {
+  const di = currentDay, box = $("trip-map-box"), sl = ITINERARY[di].slots[si];
+  if (!box) return;
+  scrollToEl(box, $("day-nav").getBoundingClientRect().bottom + 8);
+  if (!tripMap) { mapObserver?.disconnect(); mapObserver = null; await loadLeaflet(); buildMap(); }
+  if (!tripMap) return;
+  if (mapDay !== di) setMapDay(di);
+  scrollToEl($("trip-map-wrap"), $("day-nav").getBoundingClientRect().bottom + 8);   // đưa cả khung bản đồ vào màn hình
+  const { main, alts } = dayPoints(di), sel = variantOf(di, si), id = `${di}-${si}`;
+  const mine = main.concat(alts).filter(p => p.id === id || String(p.id || "").startsWith(id + "-"));
+  let pts = mine.filter(p => p.id === `${id}-c${sel}`);
+  if (!pts.length) pts = mine;
+  if (!pts.length && sl.ll === "base" && baseLL()) pts = [basePoint()];
+  if (!pts.length) return;
+  if (pts.length === 1) tripMap.setView(pts[0].ll, 16); else tripMap.fitBounds(pts.map(p => p.ll), { padding: [40, 40], maxZoom: 16 });
+  setTimeout(() => mapLayer.eachLayer(l => { if (l.getPopup?.() && sameLL([l.getLatLng().lat, l.getLatLng().lng], pts[0].ll)) l.openPopup(); }), 450);
+}
+// mở / gập một thẻ khung giờ (chỉ đổi thẻ đó, không vẽ lại cả ngày)
+function toggleSlot(li, open = !li.classList.contains("open")) {
+  li.classList.toggle("open", open);
+  li.querySelector(".tl-more").hidden = !open;
+  li.querySelector(".tl-toggle")?.setAttribute("aria-expanded", open);
+  const k = currentDay + ":" + li.dataset.s;
+  if (open) openSlots.add(k); else openSlots.delete(k);
+  syncOpenAll();
+}
+function syncOpenAll() {
+  const b = document.querySelector("#itinerary .tl-all"); if (!b) return;
+  const all = [...document.querySelectorAll("#itinerary .tl")], allOpen = all.length && all.every(li => li.classList.contains("open"));
+  b.textContent = allOpen ? "▴ Thu gọn" : "▾ Mở hết"; b.dataset.open = allOpen ? "1" : "";
+}
+// bản đồ có điểm nào để vẽ không (dùng cho nút "Bản đồ" và khung bản đồ)
+const mapHasPoints = () => ITINERARY.some((_, i) => { const { main, alts } = dayPoints(i); return main.some(p => !p.base) || alts.length; });
 function renderDay(i) {
   if (!tabLoaded.lichtrinh) return;   // HTML của tab Lịch trình chưa tải: vẽ khi tải xong
   currentDay = i;
   store(() => localStorage.setItem(DAY_KEY, String(i)));
   document.querySelectorAll(".day-btn").forEach((b, k) => b.setAttribute("aria-selected", k === i));
   const d = ITINERARY[i], next = ITINERARY[i + 1], box = $("itinerary");
+  // hôm nay (trong chuyến): khung đang diễn ra = khung cuối cùng đã tới giờ; các khung trước nó là đã qua; khung đang diễn ra mở sẵn
+  const now = {};
+  if (todayDayIndex() === i) {
+    const t = nowDate(), nowMin = t.getHours() * 60 + t.getMinutes();
+    d.slots.forEach((sl, si) => { const m = minOf(sl.time); if (m != null && m <= nowMin) now.cur = si; });
+    if (now.cur != null) { now.past = new Set(d.slots.map((_, si) => si).filter(si => si < now.cur)); openSlots.add(i + ":" + now.cur); }
+  }
+  const edit = canEditItin() && d._id, planned = canEditItin() && ITINERARY.some(x => x.slots?.length);
+  // một hàng công cụ nhỏ: bản đồ, mở / gập tất cả; editor thêm sửa ngày, thêm khung giờ, gợi ý chỉnh lịch
+  const bar = [mapHasPoints() ? `<button type="button" class="jump-map">🗺 Bản đồ</button>` : "",
+    d.slots.length ? `<button type="button" class="tl-all">▾ Mở hết</button>` : "",
+    edit ? `<button type="button" class="day-edit" data-d="${i}">✏️ Sửa ngày</button><button type="button" class="sl-add" data-d="${i}">＋ Khung giờ</button>` : "",
+    planned ? `<button type="button" class="gsug-open">✨ Gợi ý chỉnh lịch</button>` : ""].join("");
   box.innerHTML = `<article class="day-view">
-      ${canEditItin() && d._id ? `<div class="day-tools"><button type="button" class="day-edit" data-d="${i}">✏️ Sửa ngày</button><button type="button" class="sl-add" data-d="${i}">＋ Khung giờ</button></div>` : ""}
+      ${bar ? `<div class="day-bar">${bar}</div>` : ""}
       ${d.theme ? `<p class="day-theme">${esc(d.theme)}</p>` : ""}
-      <ol class="tl-list">${d.slots.map(slotHtml).join("")}</ol>
+      <ol class="tl-list">${d.slots.map((sl, si) => slotHtml(sl, si, now)).join("")}</ol>
       ${next ? `<button type="button" class="next-day" data-day="${i + 1}">Xem ${esc(next.day)} · ${esc(shortDate(next.date))} →</button>` : ""}
     </article>`;
   initGalleries(box);
+  syncOpenAll();
   if (tripMap) setMapDay(i);
 }
 /* ---------- Hôm nay: dành cho người đang đi chơi (chỉ xem, không sửa) ---------- */
@@ -302,10 +388,9 @@ let autoTabDone = false;
 function renderPlanCta() {
   const box = $("plan-cta"); if (!box) return;
   const empty = canEditItin() && !!TRIP.tripId && ITINERARY.length > 0 && ITINERARY.every(d => d._id && !d.slots?.length);
-  const planned = canEditItin() && ITINERARY.some(d => d.slots?.length);
   box.innerHTML = empty ? `<button type="button" class="plan-open">✨ Tự lên kế hoạch</button>
     <p class="hint">Nhập nơi xuất phát và ngân sách: tự tìm chỗ ở, điểm tham quan, quán ăn và xếp lịch cho ${ITINERARY.length} ngày, kèm chi phí ước tính.</p>`
-    : planned ? `<button type="button" class="gsug-open">✨ Gợi ý chỉnh lịch</button>` : "";
+    : "";
 }
 let planUiReady = null;
 // core/v1/plan-ui.js (+ planner-config.js, planner.js, provinces.js, datepick.js): chỉ tải khi bấm "✨ Tự lên kế hoạch"
@@ -320,7 +405,11 @@ async function openPlanUi() {
     $("plan-cta")?.insertAdjacentHTML("beforeend", `<p class="ed-msg err">Không tải được: ${esc(e.message)}</p>`);
   }
 }
-function goDay(i) { renderDay(i); scrollToEl($("day-nav"), 76); }
+function goDay(i) {
+  renderDay(i);
+  const nav = $("day-nav"), it = $("itinerary"), navBottom = nav.getBoundingClientRect().bottom;
+  if (it.getBoundingClientRect().top < navBottom) scrollToEl(it, navBottom + 8);
+}
 
 // Chọn lựa chọn k của khung giờ si — từ chip trong lịch trình hoặc nút A/B/C dưới bản đồ; hai nơi luôn đồng bộ
 function selectOption(si, k, fromMap) {
@@ -619,15 +708,17 @@ function fitMap() { if (tripMap && mapBounds) tripMap.fitBounds(mapBounds, { pad
 
 /* Nhãn nào đè lên nhãn đã hiện thì tạm ẩn — phóng to bản đồ là hiện ra.
    Ưu tiên: chỗ ở → ghim chính → lựa chọn phụ; mỗi nhãn thử phải / trái / trên / dưới. */
+const LABEL_MIN_ZOOM = 11;   // nhỏ hơn mức này: chỉ hiện số trên ghim, chưa hiện tên
 const labelRank = el => (el.classList.contains("base") ? 0 : el.classList.contains("alt") ? 2 : 1);
 function declutterLabels() {
   const box = $("trip-map");
   if (!box) return;
-  const area = box.getBoundingClientRect(), placed = [];
+  const area = box.getBoundingClientRect(), placed = [], far = tripMap && tripMap.getZoom() < LABEL_MIN_ZOOM;
   const hit = (r, k) => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom + 1 && r.bottom > k.top - 1;
   const icons = [...box.querySelectorAll(".leaflet-marker-icon .mk")];
   [...box.querySelectorAll(".mk-label")].sort((x, y) => labelRank(x) - labelRank(y)).forEach(el => {
     el.style.visibility = ""; el.style.margin = "0";
+    if (far && labelRank(el) !== 0) { el.style.visibility = "hidden"; return; }   // đang thu nhỏ: chỉ số trên ghim (nhãn chỗ ở vẫn hiện)
     const r0 = el.getBoundingClientRect(), w = r0.width, h = r0.height;
     const own = icons.find(i => { const r = i.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 + 12 - r0.left) < 6 && Math.abs((r.top + r.bottom) / 2 - (r0.top + r0.bottom) / 2) < 6; });   // ghim của chính nhãn này
     const others = icons.filter(i => i !== own).map(i => i.getBoundingClientRect());
@@ -637,8 +728,8 @@ function declutterLabels() {
       return r.left >= area.left && r.right <= area.right && r.top >= area.top && r.bottom <= area.bottom
         && (labelRank(el) === 0 || !placed.some(k => hit(r, k))) && !(avoidIcons && others.some(k => hit(r, k)));
     };
-    // lần 1 tránh cả nhãn lẫn ghim khác; không được thì chỉ cần tránh nhãn (nhãn chỗ ở luôn hiện)
-    const ok = tries.find(fits(true)) || tries.find(fits(false));
+    // phải tránh cả nhãn lẫn ghim khác (không chồng chữ); nhãn chỗ ở luôn hiện
+    const ok = tries.find(fits(true)) || (labelRank(el) === 0 ? tries.find(fits(false)) : null);
     if (!ok) { el.style.visibility = "hidden"; return; }
     el.style.margin = `${ok[1]}px 0 0 ${ok[0]}px`;
     placed.push({ left: r0.left + ok[0], right: r0.right + ok[0], top: r0.top + ok[1], bottom: r0.bottom + ok[1] });
@@ -646,7 +737,6 @@ function declutterLabels() {
 }
 
 function renderMapControls() {
-  $("map-filter").innerHTML = ITINERARY.map((d, i) => `<button type="button" class="map-btn" data-mapday="${i}" aria-selected="${mapDay === i}"><i style="--c:${dayColor(i)}"></i>${esc(d.day)}</button>`).join("");
   const box = $("map-variants"), si = ITINERARY[mapDay].slots.findIndex(hasRoutes);
   box.hidden = si < 0;
   if (si < 0) { box.innerHTML = ""; return; }
@@ -670,7 +760,7 @@ function renderPicker() {
   const { main, alts } = dayPoints(mapDay), seen = new Set(["base"]);
   const list = main.concat(alts).filter(p => p.id && !seen.has(p.id) && seen.add(p.id)).sort((a, b) => a.seq - b.seq);
   const sel = pickedList(), limit = GMAPS_MAX_STOPS + (pickFromHere ? 1 : 2), need = pickFromHere ? 1 : 2;
-  $("map-pick").innerHTML = `<p class="mp-h">Chỉ xem vài điểm? Chạm để chọn rồi mở trên Google Maps</p>
+  $("map-pick").innerHTML = `<p class="mp-h">Chạm để chọn điểm (theo thứ tự lịch trình), rồi mở trên Google Maps.</p>
     ${list.length ? `<div class="mp-list">${list.map(p => chip(p, dayColor(mapDay))).join("")}</div>` : ""}${baseLL() ? `<div class="mp-list">${chip(basePoint(), cssVar("--map-base-label"))}</div>` : ""}
     <div class="mp-from" role="radiogroup">
       <button type="button" class="map-btn" data-from="here" aria-checked="${pickFromHere}" role="radio">📍 Từ vị trí của tôi</button>
@@ -751,10 +841,7 @@ function initMap() {
   if (!tabLoaded.lichtrinh) return;
   const box = $("trip-map-box");
   if (!box) return;
-  const hasPoints = ITINERARY.some((_, i) => { const { main, alts } = dayPoints(i); return main.some(p => !p.base) || alts.length; });
-  if (!hasPoints) { box.hidden = true; return; }
-  // nút nhảy xuống bản đồ có ngay (bấm là cuộn tới, bản đồ tự dựng khi tới gần)
-  if (!document.querySelector(".jump-map")) $("day-nav")?.insertAdjacentHTML("afterend", `<button type="button" class="jump-map">🗺 Xem bản đồ lộ trình ↓</button>`);
+  if (!mapHasPoints()) { box.hidden = true; return; }
   if (typeof L !== "undefined") { buildMap(); return; }
   mapObserver?.disconnect();
   mapObserver = new IntersectionObserver(es => {
@@ -764,24 +851,46 @@ function initMap() {
   }, { rootMargin: "400px 0px" });
   mapObserver.observe(box);
 }
+// bản đồ toàn màn hình: khung bản đồ phủ cả màn hình, kéo 1 ngón được (không có trang để cuộn); bấm ✕ hoặc Esc để thoát
+function setMapFull(on) {
+  const wrap = $("trip-map-wrap"); if (!wrap || !tripMap) return;
+  wrap.classList.toggle("full", on);
+  document.body.classList.toggle("map-full-open", on);
+  const b = wrap.querySelector(".map-fs"); b.textContent = on ? "✕" : "⤢"; b.setAttribute("aria-label", on ? "Thoát toàn màn hình" : "Xem bản đồ toàn màn hình");
+  if (L.Browser.mobile) { if (on) tripMap.dragging.enable(); else tripMap.dragging.disable(); }
+  setTimeout(() => { tripMap.invalidateSize(); fitMap(); declutterLabels(); }, 0);
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("trip-map-wrap")?.classList.contains("full")) setMapFull(false); });
 function buildMap() {
   if (!tabLoaded.lichtrinh) return;   // bản đồ nằm trong tab Lịch trình: tạo khi tab đã tải
   const box = $("trip-map-box");
   if (!box) return;
   const hasPoints = ITINERARY.some((_, i) => { const { main, alts } = dayPoints(i); return main.some(p => !p.base) || alts.length; });
   if (typeof L === "undefined" || !hasPoints) { box.hidden = true; return; }
+  const touch = L.Browser.mobile;
   box.innerHTML = `<h3 class="map-h">🗺 Bản đồ lộ trình</h3>
-    <div class="map-filter" id="map-filter" role="tablist" aria-label="Lọc theo ngày"></div>
-    <div class="map-variants" id="map-variants" hidden></div>
     <p class="map-total" id="map-total"></p>
-    <div class="trip-map" id="trip-map"></div>
+    <div class="map-variants" id="map-variants" hidden></div>
+    <div class="trip-map-wrap" id="trip-map-wrap">
+      <div class="trip-map" id="trip-map"></div>
+      <button type="button" class="map-fs" aria-label="Xem bản đồ toàn màn hình">⤢</button>
+      <p class="map-touch-hint" id="map-touch-hint" hidden>Dùng 2 ngón để di chuyển, phóng to bản đồ</p>
+    </div>
     <div class="map-gmaps" id="map-gmaps"></div>
-    <div class="map-pick" id="map-pick"></div>
-    <p class="map-hint">Nút Google Maps mở chỉ đường cả ngày theo đúng thứ tự trên (Ngày 2 theo tuyến đang chọn), nên mở bằng app Google Maps — trình duyệt điện thoại chỉ nhận tối đa 3 điểm dừng.</p>
-    <p class="map-hint">Số trên ghim là thứ tự đi trong ngày. Mỗi chặng một màu, mũi tên chỉ hướng đi. Chấm rỗng là lựa chọn khác cùng khung giờ hoặc mục tuỳ chọn. Đường vẽ theo đường xe chạy thật; số km cạnh tên là quãng đường từ điểm trước tới điểm đó, bấm vào ghim để xem thời gian lái xe (ước tính lúc đường vắng). Kéo để di chuyển, ${L.Browser.mobile ? "chụm/mở 2 ngón" : "cuộn chuột"} để phóng to, thu nhỏ.</p>`;
-  // nút nhảy thẳng xuống bản đồ, đặt ngay dưới thanh chọn ngày
-  if (!document.querySelector(".jump-map")) $("day-nav")?.insertAdjacentHTML("afterend", `<button type="button" class="jump-map">🗺 Xem bản đồ lộ trình ↓</button>`);
-  tripMap = L.map("trip-map", { zoomSnap: 0.5, wheelPxPerZoomLevel: 90 });   // kéo, cuộn chuột, chụm 2 ngón như Google Maps
+    <details class="map-more"><summary>📍 Chọn vài điểm mở trên Google Maps</summary><div class="map-pick" id="map-pick"></div></details>
+    <details class="map-more"><summary>ⓘ Cách đọc bản đồ</summary>
+    <p class="map-hint">Nút Google Maps mở chỉ đường cả ngày theo đúng thứ tự trên (ngày có nhiều tuyến thì theo tuyến đang chọn), nên mở bằng app Google Maps — trình duyệt điện thoại chỉ nhận tối đa 3 điểm dừng.</p>
+    <p class="map-hint">Số trên ghim là thứ tự đi trong ngày. Mỗi chặng một màu, mũi tên chỉ hướng đi. Chấm rỗng là lựa chọn khác cùng khung giờ hoặc mục tuỳ chọn. Đường vẽ theo đường xe chạy thật; số km cạnh tên là quãng đường từ điểm trước tới điểm đó, bấm vào ghim để xem thời gian lái xe (ước tính lúc đường vắng). Thu nhỏ thì chỉ hiện số trên ghim, phóng to để xem tên. ${touch ? "Vuốt 1 ngón để cuộn trang, dùng 2 ngón để di chuyển, phóng to bản đồ; bấm ⤢ để xem toàn màn hình (khi đó kéo 1 ngón được)." : "Kéo để di chuyển, bấm + / − hoặc ⤢ để phóng to."}</p></details>`;
+  // không kẹt cuộn: điện thoại vuốt 1 ngón là cuộn trang (bản đồ chỉ theo 2 ngón); máy tính lăn chuột là cuộn trang
+  tripMap = L.map("trip-map", { zoomSnap: 0.5, wheelPxPerZoomLevel: 90, dragging: !touch, scrollWheelZoom: false });
+  if (touch) {
+    let hintTimer = null;
+    $("trip-map").addEventListener("touchmove", e => {
+      if (e.touches.length !== 1 || $("trip-map-wrap").classList.contains("full")) return;
+      const h = $("map-touch-hint"); h.hidden = false;
+      clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.hidden = true; }, 1500);
+    }, { passive: true });
+  }
   mapTileLayer().addTo(tripMap);
   mapLayer = L.layerGroup().addTo(tripMap);
   tripMap.on("zoomend moveend", declutterLabels);
@@ -1731,7 +1840,9 @@ const resetZoom = (() => {
 let lbList = [], lbCur = 0;   // ảnh đang mở trong khung xem (để xoá ảnh đang xem)
 function openLightbox(list, start, title) {
   const lb = $("lightbox");
-  lbList = list; lbCur = start;
+  lbList = list; lbCur = start; lb.dataset.grp = "";
+  // xoá nhãn "Lựa chọn …" của lần xem trước: lớp phủ ẩn rồi hiện lại thì hiệu ứng chạy lại, nhãn cũ sẽ hiện nhầm
+  lb.querySelector(".lb-grp")?.classList.remove("show");
   lb.querySelector(".lb-title").textContent = title || "";
   if (!lb.querySelector(".lb-del")) {
     lb.querySelector(".lb-close").insertAdjacentHTML("beforebegin", `<button type="button" class="lb-del" hidden>🗑 Xoá ảnh</button>`);
@@ -1739,11 +1850,20 @@ function openLightbox(list, start, title) {
   const track = lb.querySelector(".lb-track"), thumbs = lb.querySelector(".lb-thumbs"), count = lb.querySelector(".lb-count");
   resetZoom();
   track.innerHTML = list.map(p => `<div class="lb-slide"><img src="${esc(p.src)}" alt="${esc(p.alt || "")}" referrerpolicy="no-referrer" draggable="false"></div>`).join("");
-  thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"><img src="${esc(p.thumb || p.src)}" alt="" referrerpolicy="no-referrer"></button>`).join("") : "";
+  thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"${p.group && p.group !== list[i - 1]?.group ? ` class="grp-start" data-g="${esc(p.group)}"` : ""}><img src="${esc(p.thumb || p.src)}" alt="" referrerpolicy="no-referrer"></button>`).join("") : "";
   const sync = () => {
     const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
     lbCur = i;
-    count.textContent = `${i + 1} / ${list.length}`;
+    const it = list[i];
+    // ảnh nhiều nhóm (vd lựa chọn A/B/C): tiêu đề, số đếm theo nhóm; sang nhóm khác thì hiện nhãn lớn "Lựa chọn B" một lúc
+    count.textContent = it?.group ? `${it.group} · ${it.gi}/${it.gn}` : `${i + 1} / ${list.length}`;
+    if (it?.title) lb.querySelector(".lb-title").textContent = it.title;
+    if (it?.group && lb.dataset.grp && lb.dataset.grp !== it.group) {
+      let t = lb.querySelector(".lb-grp");
+      if (!t) { lb.insertAdjacentHTML("beforeend", `<div class="lb-grp" aria-live="polite"></div>`); t = lb.querySelector(".lb-grp"); }
+      t.textContent = `Lựa chọn ${it.title}`; t.classList.remove("show"); void t.offsetWidth; t.classList.add("show");
+    }
+    lb.dataset.grp = it?.group || "";   // ảnh nhiều nhóm (vd lựa chọn A/B/C): tiêu đề theo nhóm của ảnh
     lb.querySelector(".lb-del").hidden = !(list[i]?.del && canEdit());
     thumbs.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
   };
@@ -1829,7 +1949,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=119` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=132` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -1871,11 +1991,11 @@ const CLICKS = [
   [".st-del", el => openStayDelete(el.dataset.id)],
   [".st-cancel", el => el.closest("dialog").close()],
   [".day-btn, .next-day", el => goDay(+el.dataset.day)],
-  [".jump-map", () => scrollToEl($("trip-map-box"), 64)],
+  [".jump-map", () => scrollToEl($("trip-map-box"), $("day-nav").getBoundingClientRect().bottom + 8)],   // dưới thanh chọn ngày đang dính
+  [".map-fs", () => setMapFull(!$("trip-map-wrap").classList.contains("full"))],
   [".mp-chip", el => togglePick(el.dataset.pick)],
   ["[data-from]", el => { pickFromHere = el.dataset.from === "here"; renderPicker(); }],      // trước .map-btn
   [".mp-clear", () => { picked.clear(); renderPicker(); }],
-  [".map-btn", el => setMapDay(+el.dataset.mapday)],
   [".map-var", el => selectOption(+el.dataset.slot, +el.dataset.opt, true)],                  // trước .opt-chip
   [".opt-chip", el => selectOption(+el.dataset.slot, +el.dataset.opt, false)],
   [".gs-btn", el => {
@@ -2010,7 +2130,28 @@ const CLICKS = [
     const wrap = el.closest(".gallery-wrap");
     openLightbox([...wrap.querySelectorAll("img[data-zoom]")].map(x => ({ src: x.currentSrc || x.src, alt: x.alt })), +el.dataset.zoom, wrap.dataset.title);
   }],
+  [".sl-more", el => {
+    const pop = el.nextElementSibling, show = pop.hidden;
+    document.querySelectorAll(".sl-pop").forEach(p => { p.hidden = true; p.previousElementSibling.setAttribute("aria-expanded", "false"); });
+    pop.hidden = !show; el.setAttribute("aria-expanded", show);
+  }],
+  [".tl-all", el => { const open = !el.dataset.open; document.querySelectorAll("#itinerary .tl").forEach(li => toggleSlot(li, open)); }],
+  [".tl-opt", el => tlOptPhotos(+el.dataset.s, +el.dataset.opt)],
+  [".tl-map", el => focusSlotOnMap(+el.dataset.s)],
+  [".tl-pics", el => {
+    const si = +el.dataset.s, sl = ITINERARY[currentDay].slots[si];
+    openLightbox((sl.images || []).map(im => ({ src: im.src, alt: im.caption || im.label || sl.title })), 0, `${sl.time} · ${sl.title}`);
+  }],
+  [".tl-head", el => toggleSlot(el.closest(".tl"))],
 ];
+// bấm chỗ khác thì đóng menu ⋯ của khung giờ
+document.addEventListener("click", e => {
+  if (e.target.closest?.(".sl-wrap")) return;
+  document.querySelectorAll(".sl-pop:not([hidden])").forEach(p => { p.hidden = true; p.previousElementSibling.setAttribute("aria-expanded", "false"); });
+});
+// chiều cao thanh tab (dính trên đầu) → biến CSS --tabs-h, để thanh chọn ngày dính ngay bên dưới
+const tabsBar = document.querySelector(".tabs");
+if (tabsBar && "ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--tabs-h", tabsBar.offsetHeight + "px")).observe(tabsBar);
 document.addEventListener("click", e => {
   if (e.target.closest?.("summary .qr-open")) e.preventDefault();   // mã QR nằm trong tiêu đề gập: bấm không làm gập / mở nhóm
   for (const [sel, fn] of CLICKS) { const el = e.target.closest(sel); if (el) { fn(el); return; } }
