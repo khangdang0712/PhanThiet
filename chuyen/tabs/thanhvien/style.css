@@ -97,3 +97,8 @@
 .mt-bulk summary { cursor: pointer; color: var(--act); font-weight: var(--fw-bold); font-size: var(--fs-sm); }
 .mt-bulk .mt-field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; width: 100%; }
 .mt-bulk textarea { width: 100%; min-height: 110px; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); resize: none; }
+
+/* tổng tiền cọc và tiền đã cọc mỗi người, ngay trên đầu tab */
+.mt-sum { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.mt-sum p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.mt-sum b { color: var(--text); font-weight: var(--fw-bold); white-space: nowrap; }

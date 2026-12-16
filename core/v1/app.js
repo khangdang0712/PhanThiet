@@ -1339,6 +1339,7 @@ function acctName() {
 }
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
+let paidEditing = null;      // tên người đóng sau đang nhập số tiền vừa đóng (null = không)
 let depEditing = null;       // tên người đang sửa tiền cọc riêng (null = không)
 let openMore = null;        // tên người đang mở menu ⋯ (Chưa đóng / Đã đóng / Xoá)
 // bấm chỗ khác thì đóng menu ⋯ (bấm trong menu hoặc nút ⋯ thì không đóng)
@@ -1349,19 +1350,28 @@ const memberAvatar = n => {
   return `<span class="mt-av mt-av-${h}" aria-hidden="true">${esc((words[words.length - 1] || "?")[0].toUpperCase())}</span>`;
 };
 const memberTag = n => n === TRIP.fundHolder ? `<span class="mt-tag">Giữ tiền cọc</span>` : "";
+// tổng tiền cọc hiện tại và tiền đã cọc mỗi người (tổng cọc ÷ số thành viên), hiện ngay trên đầu tab
+function depSummaryHtml(names) {
+  const tot = names.reduce((a, n) => a + (TRIP.deposits?.[n] || 0), 0), each = names.length ? Math.round(tot / names.length) : 0;
+  return `<div class="mt-sum"><p><span>Tổng tiền cọc hiện tại</span><b>${fmtVnd(tot)}</b></p>
+    <p><span>Tiền đã cọc (tổng ÷ ${names.length} thành viên)</span><b>${fmtVnd(each)}</b></p></div>`;
+}
 function renderMembersTab(msg = "") {
   if (msg) openMore = null;   // thao tác xong thì đóng menu ⋯
   if (!tabLoaded.thanhvien) return;   // HTML của tab Thành viên chưa tải
   const names = TRIP.members || [];
   if (!canEdit()) {   // chế độ Xem (hoặc khách): chỉ đọc danh sách, không có nút thêm / sửa / xoá
-    $("members-tab").innerHTML = `<section class="mt-card">
+    $("members-tab").innerHTML = `${depSummaryHtml(names)}<section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
       <ul class="mt-list">${names.map(n => `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}</span></li>`).join("")}</ul></section>`;
     return;
   }
   const payingCount = names.filter(n => (TRIP.deposits?.[n] || 0) > 0).length;   // số người có tiền cọc (để hiện Bỏ cọc / Không cọc)
   const baseName = names.find(n => (TRIP.deposits?.[n] || 0) > 0), baseDep = baseName ? Math.round(TRIP.deposits[baseName]).toLocaleString("vi-VN") : "";   // mức cọc chung đang có, điền sẵn
+  // bấm ⋯ / sửa khác thì vẽ lại: giữ những gì đang gõ dở ở ô cọc chung, ô tên mới, ô dán danh sách
+  const keep = { dep: $("mem-dep-all")?.value, name: $("mem-name")?.value, bulk: $("mem-bulk")?.value };
   $("members-tab").innerHTML = `
+    ${depSummaryHtml(names)}
     <section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
       <form class="mt-add mt-dep-all" onsubmit="return false">
@@ -1376,6 +1386,11 @@ function renderMembersTab(msg = "") {
         ? `<li class="mt-editing"><input class="mt-edit-input" value="${esc(n)}" aria-label="Tên mới" autocomplete="off">
             <span class="mt-acts"><button type="button" class="mem-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-save mt-btn" data-id="${esc(TRIP.memberIds[n])}">Lưu</button></span></li>`
+        : paidEditing === n
+        ? `<li class="mt-editing"><span class="mt-name">${esc(n)} vừa đóng</span>
+            <label class="mt-field mt-money">${moneyField('id="mem-paid-amt" placeholder="vd 500.000"', "", "deposit")}</label>
+            <span class="mt-acts"><button type="button" class="mem-paid-cancel mt-btn-ghost">Huỷ</button>
+            <button type="button" class="mem-paid-save mt-btn" data-name="${esc(n)}">Lưu</button></span></li>`
         : depEditing === n
         ? `<li class="mt-editing"><span class="mt-name">${esc(n)} · tiền cọc</span>
             <label class="mt-field mt-money">${moneyField('id="mem-dep-one" placeholder="0 nếu chưa đóng"', Math.round(TRIP.deposits?.[n] || 0).toLocaleString("vi-VN"), [])}</label>
@@ -1399,6 +1414,7 @@ function renderMembersTab(msg = "") {
       </div>
     </section>
     <p id="mem-msg" class="mt-msg">${esc(msg)}</p>`;
+  if (!msg) { if (keep.dep) $("mem-dep-all").value = keep.dep; if (keep.name) $("mem-name").value = keep.name; if (keep.bulk) $("mem-bulk").value = keep.bulk; }
 }
 // Ẩn / hiện tab cho người xem: editor cài trong thanh "Tab hiển thị" (chỉ ở chế độ Sửa).
 // Chưa cài thì dùng mặc định. Editor ở chế độ Sửa luôn thấy mọi tab.
@@ -2798,7 +2814,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=111` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=112` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2937,13 +2953,25 @@ const CLICKS = [
       renderMembersTab(`${name} chưa đóng cọc.`);
     } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
   }],
-  [".mem-paid", async el => {
-    const name = el.dataset.name, raw = $("mem-dep-all").value, v = moneyValue(raw), msg = $("mem-msg");
-    if (!raw.trim() || v === null || !Number.isInteger(v) || v <= 0) { msg.textContent = "Nhập mức cọc ở ô \"Tiền cọc mỗi người\" trước."; return; }
+  [".mem-paid", el => { openMore = null; paidEditing = el.dataset.name; renderMembersTab(); }],
+  [".mem-paid-cancel", () => { paidEditing = null; renderMembersTab(); }],
+  [".mem-paid-save", async el => {
+    // người đóng sau: tổng cọc hiện có + số tiền họ đóng, chia đều cho mọi người đang cọc (kể cả người này);
+    // phần chênh so với tiền đóng là phần đã được chia từ cọc của người đã bỏ, không cần đóng thêm
+    const name = el.dataset.name, raw = $("mem-paid-amt").value, x = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: số tiền vừa đóng."; return; }
+    if (x === null || !Number.isInteger(x) || x <= 0) { msg.textContent = "Số tiền đóng phải là số nguyên lớn hơn 0."; return; }
+    const dep = TRIP.deposits || {}, others = (TRIP.members || []).filter(p => p !== name && (dep[p] || 0) > 0);
+    const pool = others.reduce((a, p) => a + dep[p], 0) + x, P = others.length + 1;
+    const share = Math.floor(pool / P), extra = pool - share * P;   // phần lẻ (đồng) cộng cho vài người đầu, tổng vẫn đúng
+    const people = [...others, name];
     try {
-      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: v }), headers: { Prefer: "return=minimal" } });
+      for (const [i, p] of people.entries()) {
+        await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[p]}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: share + (i < extra ? 1 : 0) }), headers: { Prefer: "return=minimal" } });
+      }
+      paidEditing = null;
       await reloadAfterEdit();
-      renderMembersTab(`${name} đã đóng ${fmtVnd(v)}.`);
+      renderMembersTab(`${name} đóng ${fmtVnd(x)}; mỗi người trong ${P} người đang cọc được ghi ${fmtVnd(share)}.`);
     } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
   }],
   [".mem-dep-all", async () => {
