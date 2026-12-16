@@ -68,3 +68,16 @@
   .mt-edit-input { flex-basis: 100%; }
   .mt-field:not(.mt-grow) { width: 100px; }
 }
+
+/* danh sách thành viên: vòng tròn chữ cái, nhãn vai trò, nút biểu tượng (sửa / xoá) */
+.mt-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.mt-av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--on-accent); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.mt-av-0 { background: var(--act); }
+.mt-av-1 { background: var(--sea); }
+.mt-av-2 { background: var(--deep); color: var(--on-deep); }
+.mt-av-3 { background: var(--ok); }
+.mt-av-4 { background: var(--warn); }
+.mt-tag { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font-size: var(--fs-xs); font-weight: 600; }
+.mt-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); font-size: var(--fs-sm); cursor: pointer; line-height: 1; }
+.mt-icon:hover { background: var(--sea-soft); }
+.mt-icon.mt-del.sure { width: auto; border-radius: var(--r-pill); padding: 0 10px; font-size: var(--fs-xs); }

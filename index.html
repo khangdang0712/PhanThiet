@@ -6,18 +6,19 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Các chuyến đi</title>
-<link rel="stylesheet" href="core/v1/css/tokens.css?v=7">
+<link rel="stylesheet" href="core/v1/css/tokens.css?v=9">
+<script src="core/v1/palette.js?v=7"></script>
 <link rel="stylesheet" href="core/v1/css/base.css?v=12">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=3">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=4">
-<link rel="stylesheet" href="core/v1/css/popups.css?v=60">
+<link rel="stylesheet" href="core/v1/css/popups.css?v=64">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=3">
 <link rel="stylesheet" href="core/v1/css/home.css?v=29">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình <button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
+    <p class="eyebrow">Nhóm mình <button type="button" class="palette-open">🎨 Màu</button><button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
     <h1>🧳 Các chuyến đi</h1>
   </div>
   <div class="acct-menu" id="acct-menu" hidden>
@@ -259,7 +260,7 @@
     if (session) {   // nút tài khoản: tên, vai trò, avatar chữ cái đầu, mũi tên (kiểu menu tham khảo)
       const name = who?.name || acctEmail || "Tài khoản";
       btn.classList.add("acct");
-      btn.innerHTML = `<span class="acct-txt"><b>${esc(name)}</b><small>${superNow ? "Super admin" : "Editor"}</small></span><span class="acct-av" aria-hidden="true">${esc(Array.from(name)[0] || "?").toUpperCase()}</span><svg class="acct-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+      btn.innerHTML = `<span class="acct-txt"><b>${esc(name)}</b><small>${superNow ? "admin" : "editor"}</small></span><span class="acct-av" aria-hidden="true">${esc(Array.from(name)[0] || "?").toUpperCase()}</span><svg class="acct-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
     }
     document.getElementById("pw-open").hidden = !session;       // đổi mật khẩu: khi đã đăng nhập
     loadTrips();

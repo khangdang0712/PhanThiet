@@ -1,0 +1,94 @@
+// palette.js — nút 🎨 Màu: đổi bảng màu. Có hai lớp:
+//  • Mặc định chung của trang: bảng site_settings (key "palette", db/024). Ai xem cũng thấy; chỉ editor đổi.
+//  • Lựa chọn trên máy này (localStorage "palette"): mọi người dùng đều đổi được, chỉ áp dụng cho máy đó.
+// Nạp trong <head> để màu có ngay khi tải trang. Bảng màu là khối :root[data-palette="…"] trong css/tokens.css.
+(function (root) {
+  const SB = { url: "https://rjwtmbokpucqsjwzolnn.supabase.co", anonKey: "sb_publishable_1QYLaHTnobNc7U0dDyzouA_h7lxOKL3" };   // khoá publishable (công khai, như trang đã dùng)
+  const PALETTES = [
+    { p: "", name: "Rượu vang và vàng hồng", note: "Mặc định" },
+    { p: "be-socola", name: "Be cát và nâu socola" },
+    { p: "bien-ngoc", name: "Xanh biển đêm và ngọc trai" },
+    { p: "xanh-la-ren", name: "Xanh lá rừng" },
+    { p: "tim-oai-huong", name: "Tím oải hương" },
+    { p: "cam-dat", name: "Cam đất" },
+    { p: "xam-than-dong", name: "Xám than và đồng" },
+    { p: "hong-phan", name: "Hồng phấn" },
+    { p: "xanh-bac-au", name: "Xanh biển Bắc Âu" },
+    { p: "mat-ong", name: "Vàng mật ong" },
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ls = {
+    get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: k => { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  const name = p => (PALETTES.find(x => x.p === p) || PALETTES[0]).name;
+  // bảng màu đang áp dụng: lựa chọn trên máy trước, không có thì mặc định chung (lưu đệm để có ngay khi tải)
+  const siteDefault = () => ls.get("palette-site") || "";
+  const effective = () => { const mine = ls.get("palette"); return mine !== null ? mine : siteDefault(); };
+  function applyPalette(p) {
+    if (p) document.documentElement.dataset.palette = p; else delete document.documentElement.dataset.palette;
+  }
+  function session() { try { return JSON.parse(ls.get("trip-auth") || "null"); } catch (e) { return null; } }
+  async function rest(path, opts = {}) {
+    const tok = session()?.access_token || SB.anonKey;
+    const res = await fetch(`${SB.url}/rest/v1/${path}`, { ...opts, headers: { apikey: SB.anonKey, Authorization: "Bearer " + tok, "Content-Type": "application/json", ...(opts.headers || {}) } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();   // ghi với return=minimal trả về rỗng: không đọc JSON
+    return text ? JSON.parse(text) : null;
+  }
+  // tải mặc định chung từ database; nếu khác đệm thì cập nhật và áp dụng (khi chưa có lựa chọn riêng)
+  async function loadSiteDefault() {
+    try {
+      const rows = await rest("site_settings?key=eq.palette&select=value");
+      const p = rows?.[0]?.value ?? "";
+      if (p !== siteDefault()) { ls.set("palette-site", p); if (ls.get("palette") === null) applyPalette(p); }
+    } catch (e) { /* không tải được thì giữ mặc định đã đệm */ }
+  }
+  async function isEditor() {   // editor (bảng editors) được đổi mặc định chung cho cả trang
+    if (!session()?.access_token) return false;
+    try { return (await rest("rpc/is_editor", { method: "POST", body: "{}" })) === true; } catch (e) { return false; }
+  }
+  async function setSiteDefault(p) {
+    await rest("site_settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ key: "palette", value: p, updated_at: new Date().toISOString() }) });
+    ls.set("palette-site", p);
+  }
+  async function open() {
+    const mine = ls.get("palette"), cur = effective(), admin = await isEditor();
+    let dlg = document.getElementById("palette-dlg");
+    if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "palette-dlg"; dlg.className = "cost-dlg"; document.body.appendChild(dlg); }
+    // cả khung là nút: bấm vào khung là đổi màu
+    const row = x => `<button type="button" class="sug-item pal-use" data-p="${esc(x.p)}">
+        <span class="sug-main"><span class="pal-sw" data-p="${esc(x.p)}"><i></i><i></i><i></i></span> <b>${esc(x.name)}</b>${x.note ? ` <small>${esc(x.note)}</small>` : ""}${x.p === cur ? ` <small>· đang dùng</small>` : ""}</span></button>`;
+    dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+      <button type="button" class="dlg-x pal-close" aria-label="Đóng">✕</button>
+      <h3>🎨 Chọn bảng màu</h3>
+      <p class="hint">Mặc định chung hiện là: <b>${esc(name(siteDefault()))}</b>${mine !== null ? ` · bạn đang chọn riêng: <b>${esc(name(mine))}</b>` : ""}.</p>
+      <div class="sug-list">
+        <button type="button" class="sug-item pal-use" data-p="__site"><span class="sug-main"><b>Theo mặc định chung</b>${mine === null ? ` <small>· đang dùng</small>` : ""}</span></button>
+        ${PALETTES.map(row).join("")}</div>
+      <div class="cost-dlg-btns"><span class="grow"></span>${admin ? `<button type="button" class="pal-site" data-p="${esc(cur)}">Đặt làm mặc định cho cả trang</button>` : ""}<button type="button" class="pal-close">Đóng</button></div></form>`;
+    dlg.showModal();
+  }
+  document.addEventListener("click", async e => {
+    if (e.target.closest?.(".palette-open")) { open(); return; }
+    const use = e.target.closest?.(".pal-use");
+    if (use) {
+      if (use.dataset.p === "__site") { ls.del("palette"); applyPalette(siteDefault()); }
+      else { ls.set("palette", use.dataset.p); applyPalette(use.dataset.p); }
+      use.closest("dialog").close(); return;
+    }
+    const site = e.target.closest?.(".pal-site");
+    if (site) {
+      site.disabled = true;
+      try { await setSiteDefault(site.dataset.p); ls.del("palette"); applyPalette(site.dataset.p); site.closest("dialog").close(); }
+      catch (err) { site.disabled = false; site.textContent = "Không lưu được: " + err.message; }
+      return;
+    }
+    if (e.target.closest?.(".pal-close, .dlg-x.pal-close")) document.getElementById("palette-dlg")?.close();
+  });
+  applyPalette(effective());   // có ngay khi tải trang (từ đệm)
+  loadSiteDefault();           // rồi cập nhật theo database
+  root.Palette = { open, PALETTES };
+})(window);

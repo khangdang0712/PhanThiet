@@ -219,3 +219,12 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 .gsug-back { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 7px 12px; cursor: pointer; }
 .gsug-pick:focus-visible, .gsug-cand:focus-visible, .gsug-back:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 .sug-item .gsug-pick, .sug-item .gsug-cand { align-self: center; }   /* nút căn giữa theo chiều dọc trong thẻ gợi ý */
+
+/* nút 🎨 Màu trên đầu trang (cùng kiểu nút đăng nhập, đặt trên nền đậm) */
+.palette-open { border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; padding: 5px 10px; border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; margin-left: 6px; }
+.palette-open:focus-visible { outline: 2px solid var(--on-hero); outline-offset: 2px; }
+.pal-sw + b { margin-left: 4px; }
+/* cả khung bảng màu là nút: bấm vào khung là chọn */
+.sug-item.pal-use { display: grid; grid-template-columns: 1fr; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); cursor: pointer; }
+.sug-item.pal-use:hover { background: var(--sea-soft); }
+.sug-item.pal-use:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }

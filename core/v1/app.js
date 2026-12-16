@@ -1338,13 +1338,19 @@ function acctName() {
 }
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
+// tab Thành viên: vòng tròn có chữ cái đầu (tên gọi), màu lấy theo tên; nhãn "Giữ tiền cọc" thay cho chữ nhỏ
+const memberAvatar = n => {
+  const h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 5, words = n.trim().split(/\s+/);
+  return `<span class="mt-av mt-av-${h}" aria-hidden="true">${esc((words[words.length - 1] || "?")[0].toUpperCase())}</span>`;
+};
+const memberTag = n => n === TRIP.fundHolder ? `<span class="mt-tag">Giữ tiền cọc</span>` : "";
 function renderMembersTab(msg = "") {
   if (!tabLoaded.thanhvien) return;   // HTML của tab Thành viên chưa tải
   const names = TRIP.members || [];
   if (!canEdit()) {   // chế độ Xem (hoặc khách): chỉ đọc danh sách, không có nút thêm / sửa / xoá
     $("members-tab").innerHTML = `<section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
-      <ul class="mt-list">${names.map(n => `<li><span class="mt-name">${esc(n)}${n === TRIP.fundHolder ? ` <small>(giữ tiền cọc)</small>` : ""}</span></li>`).join("")}</ul></section>`;
+      <ul class="mt-list">${names.map(n => `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}</span></li>`).join("")}</ul></section>`;
     return;
   }
   $("members-tab").innerHTML = `
@@ -1354,12 +1360,12 @@ function renderMembersTab(msg = "") {
         ? `<li class="mt-editing"><input class="mt-edit-input" value="${esc(n)}" aria-label="Tên mới" autocomplete="off">
             <span class="mt-acts"><button type="button" class="mem-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-save mt-btn" data-id="${esc(TRIP.memberIds[n])}">Lưu</button></span></li>`
-        : `<li><span class="mt-name">${esc(n)}</span>
-        <span class="mt-acts"><button type="button" class="mem-edit mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}">Sửa</button>
-        <button type="button" class="mem-del mt-del" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span></li>`).join("")}</ul>
+        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}</span>
+        <span class="mt-acts"><button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button>
+        <button type="button" class="mem-del mt-del mt-icon" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}" title="Xoá" aria-label="Xoá ${esc(n)}">🗑</button></span></li>`).join("")}</ul>
       <form class="mt-add" onsubmit="return false">
         <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
-        <label class="mt-field mt-money">Tiền cọc${moneyField('id="mem-dep"', "500.000", "deposit")}</label>
+        <label class="mt-field mt-money">Tiền cọc${moneyField('id="mem-dep" placeholder="để trống nếu không cọc"', "", "deposit")}</label>
         <button type="button" class="mem-add mt-btn mt-btn-add"><span aria-hidden="true">＋</span> Thêm</button>
       </form>
     </section>
@@ -2763,7 +2769,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=96` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=97` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

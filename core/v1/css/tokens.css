@@ -105,3 +105,136 @@
   }
 /* thanh cuộn mỏng, mờ, mềm: Firefox và Chrome/Safari */
 :root { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+
+/* =====================================================================
+ * BẢNG MÀU CHỌN TRÊN TRANG (nút 🎨 Màu): đặt data-palette trên <html> (app.js, lưu trên máy).
+ * Không có data-palette = bảng màu mặc định ở đầu file (Rượu vang và vàng hồng).
+ * Mỗi bảng có 3 khối: sáng, tối theo hệ điều hành, tối bật tay (data-theme="dark").
+ * Chỉ đổi các màu nền / chữ / nhấn chính; màu bản đồ và trạng thái giữ như mặc định.
+ * ===================================================================== */
+:root[data-palette="be-socola"] {
+  --bg: #f5efe6; --surface: #fffaf3; --surface-2: #efe5d6; --text: #2b2019; --muted: #6f5f50; --line: #dccbb3;
+  --act: #7a5232; --sea: #8c6a45; --who: #6e4a2c; --sea-soft: #f3e8d8; --deep: #3d2b20; --on-deep: #ecd9bd;
+  --hero-a: #4a3426; --hero-b: #2a1d15; --on-hero: #ecd9bd;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="be-socola"] {
+    --bg: #15100c; --surface: #201913; --surface-2: #2a2119; --text: #eee5d8; --muted: #b09d88; --line: #43362a;
+    --act: #8c6a45; --sea: #d2b48c; --who: #e6c9a0; --sea-soft: #2b2118; --deep: #d2b48c; --on-deep: #15100c;
+    --hero-a: #3d2b20; --hero-b: #1c140e; --on-hero: #ecd9bd;
+  }
+}
+:root[data-theme="dark"][data-palette="be-socola"] {
+  --bg: #15100c; --surface: #201913; --surface-2: #2a2119; --text: #eee5d8; --muted: #b09d88; --line: #43362a;
+  --act: #8c6a45; --sea: #d2b48c; --who: #e6c9a0; --sea-soft: #2b2118; --deep: #d2b48c; --on-deep: #15100c;
+  --hero-a: #3d2b20; --hero-b: #1c140e; --on-hero: #ecd9bd;
+}
+:root[data-palette="bien-ngoc"] {
+  --bg: #f3f7f8; --surface: #ffffff; --surface-2: #e6f0f2; --text: #14303a; --muted: #5b7078; --line: #c9dade;
+  --act: #0f5f73; --sea: #1b8aa0; --who: #0f5f73; --sea-soft: #dcf0f4; --deep: #0e3d4a; --on-deep: #cfeef4;
+  --hero-a: #0e3d4a; --hero-b: #082630; --on-hero: #cfeef4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="bien-ngoc"] {
+    --bg: #0b1a20; --surface: #12242c; --surface-2: #193039; --text: #dbeff3; --muted: #8fa9b1; --line: #2c4a54;
+    --act: #5bb6c8; --sea: #7fd0dd; --who: #7fd0dd; --sea-soft: #173a42; --deep: #0c2f39; --on-deep: #cfeef4;
+    --hero-a: #0c2f39; --hero-b: #061a21; --on-hero: #cfeef4;
+  }
+}
+:root[data-theme="dark"][data-palette="bien-ngoc"] {
+  --bg: #0b1a20; --surface: #12242c; --surface-2: #193039; --text: #dbeff3; --muted: #8fa9b1; --line: #2c4a54;
+  --act: #5bb6c8; --sea: #7fd0dd; --who: #7fd0dd; --sea-soft: #173a42; --deep: #0c2f39; --on-deep: #cfeef4;
+  --hero-a: #0c2f39; --hero-b: #061a21; --on-hero: #cfeef4;
+}
+/* ô màu xem trước trong danh sách bảng màu */
+.pal-sw { display: inline-flex; width: 44px; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); flex: 0 0 auto; }
+.pal-sw i { flex: 1; display: block; }
+.pal-sw[data-p=""] i:nth-child(1) { background: #f8f3f1; } .pal-sw[data-p=""] i:nth-child(2) { background: #7a2a3a; } .pal-sw[data-p=""] i:nth-child(3) { background: #a8636a; }
+.pal-sw[data-p="be-socola"] i:nth-child(1) { background: #f5efe6; } .pal-sw[data-p="be-socola"] i:nth-child(2) { background: #7a5232; } .pal-sw[data-p="be-socola"] i:nth-child(3) { background: #8c6a45; }
+.pal-sw[data-p="bien-ngoc"] i:nth-child(1) { background: #f3f7f8; } .pal-sw[data-p="bien-ngoc"] i:nth-child(2) { background: #0f5f73; } .pal-sw[data-p="bien-ngoc"] i:nth-child(3) { background: #1b8aa0; }
+
+/* ---- các bảng màu thêm (16/12): mỗi bảng có sáng, tối theo hệ điều hành, tối bật tay ---- */
+:root[data-palette="xanh-la-ren"] {
+  --bg: #f4f7f1; --surface: #ffffff; --surface-2: #e6eee0; --text: #1f2d1a; --muted: #5d6e55; --line: #c8d6bd; --act: #3f6b2e; --sea: #5e8c3f; --sea-soft: #e3efd9; --deep: #2c4a20; --on-deep: #dcefcf; --hero-a: #2c4a20; --hero-b: #16260f; --on-hero: #dcefcf; --who: #3f6b2e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="xanh-la-ren"] {
+    --bg: #0f170c; --surface: #17220f; --surface-2: #1d2b14; --text: #e2efd9; --muted: #9ab08b; --line: #34482b; --act: #7fb064; --sea: #9cc57f; --sea-soft: #22341b; --deep: #a8cf8d; --on-deep: #0f170c; --hero-a: #223419; --hero-b: #101a0b; --on-hero: #dcefcf; --who: #a8cf8d;
+  }
+}
+:root[data-theme="dark"][data-palette="xanh-la-ren"] {
+  --bg: #0f170c; --surface: #17220f; --surface-2: #1d2b14; --text: #e2efd9; --muted: #9ab08b; --line: #34482b; --act: #7fb064; --sea: #9cc57f; --sea-soft: #22341b; --deep: #a8cf8d; --on-deep: #0f170c; --hero-a: #223419; --hero-b: #101a0b; --on-hero: #dcefcf; --who: #a8cf8d;
+}
+:root[data-palette="tim-oai-huong"] {
+  --bg: #f7f4fb; --surface: #ffffff; --surface-2: #ece6f4; --text: #2a1f3a; --muted: #6b5e80; --line: #d6cbe6; --act: #5b3a8a; --sea: #7d5fb0; --sea-soft: #ebe2f7; --deep: #3a2560; --on-deep: #e3d7f5; --hero-a: #3a2560; --hero-b: #22153a; --on-hero: #e3d7f5; --who: #5b3a8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="tim-oai-huong"] {
+    --bg: #130e1d; --surface: #1c1528; --surface-2: #241b33; --text: #ece4f7; --muted: #a596bd; --line: #3a2d4d; --act: #a58ad6; --sea: #bba4e0; --sea-soft: #2b2140; --deep: #bba4e0; --on-deep: #130e1d; --hero-a: #2f2246; --hero-b: #1a1228; --on-hero: #e3d7f5; --who: #cbb8ea;
+  }
+}
+:root[data-theme="dark"][data-palette="tim-oai-huong"] {
+  --bg: #130e1d; --surface: #1c1528; --surface-2: #241b33; --text: #ece4f7; --muted: #a596bd; --line: #3a2d4d; --act: #a58ad6; --sea: #bba4e0; --sea-soft: #2b2140; --deep: #bba4e0; --on-deep: #130e1d; --hero-a: #2f2246; --hero-b: #1a1228; --on-hero: #e3d7f5; --who: #cbb8ea;
+}
+:root[data-palette="cam-dat"] {
+  --bg: #fbf5ef; --surface: #fffdfa; --surface-2: #f3e6d8; --text: #3a2216; --muted: #7a5f4e; --line: #e6d2bf; --act: #b4511f; --sea: #c9743a; --sea-soft: #f8e5d6; --deep: #6a2f12; --on-deep: #fbe3d0; --hero-a: #6a2f12; --hero-b: #3a1a0a; --on-hero: #fbe3d0; --who: #b4511f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="cam-dat"] {
+    --bg: #170d07; --surface: #20140d; --surface-2: #2a1b11; --text: #f4e4d6; --muted: #bf9f88; --line: #4a3224; --act: #e0854f; --sea: #eba070; --sea-soft: #33211a; --deep: #eba070; --on-deep: #170d07; --hero-a: #4a2412; --hero-b: #26130a; --on-hero: #fbe3d0; --who: #f0a878;
+  }
+}
+:root[data-theme="dark"][data-palette="cam-dat"] {
+  --bg: #170d07; --surface: #20140d; --surface-2: #2a1b11; --text: #f4e4d6; --muted: #bf9f88; --line: #4a3224; --act: #e0854f; --sea: #eba070; --sea-soft: #33211a; --deep: #eba070; --on-deep: #170d07; --hero-a: #4a2412; --hero-b: #26130a; --on-hero: #fbe3d0; --who: #f0a878;
+}
+:root[data-palette="xam-than-dong"] {
+  --bg: #f4f4f5; --surface: #ffffff; --surface-2: #e7e7ea; --text: #18181b; --muted: #63636b; --line: #d4d4d8; --act: #27272a; --sea: #b45309; --sea-soft: #fef3e2; --deep: #18181b; --on-deep: #f4f4f5; --hero-a: #27272a; --hero-b: #111113; --on-hero: #f4f4f5; --who: #27272a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="xam-than-dong"] {
+    --bg: #0c0c0e; --surface: #141417; --surface-2: #1b1b1f; --text: #f0f0f2; --muted: #9a9aa3; --line: #2f2f36; --act: #e4e4e7; --sea: #f0a35c; --sea-soft: #2a2118; --deep: #e4e4e7; --on-deep: #0c0c0e; --hero-a: #1e1e22; --hero-b: #09090b; --on-hero: #f0f0f2; --who: #e4e4e7;
+  }
+}
+:root[data-theme="dark"][data-palette="xam-than-dong"] {
+  --bg: #0c0c0e; --surface: #141417; --surface-2: #1b1b1f; --text: #f0f0f2; --muted: #9a9aa3; --line: #2f2f36; --act: #e4e4e7; --sea: #f0a35c; --sea-soft: #2a2118; --deep: #e4e4e7; --on-deep: #0c0c0e; --hero-a: #1e1e22; --hero-b: #09090b; --on-hero: #f0f0f2; --who: #e4e4e7;
+}
+:root[data-palette="hong-phan"] {
+  --bg: #fdf4f6; --surface: #ffffff; --surface-2: #f7e6ea; --text: #3b1d26; --muted: #7a5862; --line: #ecd0d8; --act: #b83a63; --sea: #d0648a; --sea-soft: #fbe3ea; --deep: #6e1f3a; --on-deep: #fbd9e3; --hero-a: #6e1f3a; --hero-b: #401125; --on-hero: #fbd9e3; --who: #b83a63;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="hong-phan"] {
+    --bg: #170b10; --surface: #21121a; --surface-2: #2a1820; --text: #fbe9ee; --muted: #c19aa6; --line: #4a2a36; --act: #f07aa0; --sea: #f39ab8; --sea-soft: #33182a; --deep: #f39ab8; --on-deep: #170b10; --hero-a: #4a1c2e; --hero-b: #260e18; --on-hero: #fbd9e3; --who: #f7a6c0;
+  }
+}
+:root[data-theme="dark"][data-palette="hong-phan"] {
+  --bg: #170b10; --surface: #21121a; --surface-2: #2a1820; --text: #fbe9ee; --muted: #c19aa6; --line: #4a2a36; --act: #f07aa0; --sea: #f39ab8; --sea-soft: #33182a; --deep: #f39ab8; --on-deep: #170b10; --hero-a: #4a1c2e; --hero-b: #260e18; --on-hero: #fbd9e3; --who: #f7a6c0;
+}
+:root[data-palette="xanh-bac-au"] {
+  --bg: #f5f8fb; --surface: #ffffff; --surface-2: #e9f0f6; --text: #1b2a3a; --muted: #5f7289; --line: #cfdcea; --act: #2c5f8a; --sea: #4a84b5; --sea-soft: #e1edf7; --deep: #1c3d5c; --on-deep: #d7e8f7; --hero-a: #1c3d5c; --hero-b: #0f2538; --on-hero: #d7e8f7; --who: #2c5f8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="xanh-bac-au"] {
+    --bg: #0a1520; --surface: #0f1e2c; --surface-2: #15283a; --text: #e0ecf7; --muted: #8da5bd; --line: #2a4157; --act: #7fb2de; --sea: #8fbfe6; --sea-soft: #17304a; --deep: #8fbfe6; --on-deep: #0a1520; --hero-a: #1b3650; --hero-b: #0c1d2c; --on-hero: #d7e8f7; --who: #9cc8ee;
+  }
+}
+:root[data-theme="dark"][data-palette="xanh-bac-au"] {
+  --bg: #0a1520; --surface: #0f1e2c; --surface-2: #15283a; --text: #e0ecf7; --muted: #8da5bd; --line: #2a4157; --act: #7fb2de; --sea: #8fbfe6; --sea-soft: #17304a; --deep: #8fbfe6; --on-deep: #0a1520; --hero-a: #1b3650; --hero-b: #0c1d2c; --on-hero: #d7e8f7; --who: #9cc8ee;
+}
+:root[data-palette="mat-ong"] {
+  --bg: #fdf9ec; --surface: #fffdf5; --surface-2: #f5ecd0; --text: #3a2e10; --muted: #7a6a3a; --line: #e6d9a8; --act: #a8790b; --sea: #c59a1a; --sea-soft: #fbf1cc; --deep: #5c4306; --on-deep: #fbeebd; --hero-a: #5c4306; --hero-b: #33250a; --on-hero: #fbeebd; --who: #a8790b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="mat-ong"] {
+    --bg: #15120a; --surface: #1e1a0f; --surface-2: #27230f; --text: #f6eccb; --muted: #b8aa7a; --line: #443c1e; --act: #e8b43a; --sea: #f0c75a; --sea-soft: #2e2810; --deep: #f0c75a; --on-deep: #15120a; --hero-a: #3b3010; --hero-b: #1f1a08; --on-hero: #fbeebd; --who: #f0c75a;
+  }
+}
+:root[data-theme="dark"][data-palette="mat-ong"] {
+  --bg: #15120a; --surface: #1e1a0f; --surface-2: #27230f; --text: #f6eccb; --muted: #b8aa7a; --line: #443c1e; --act: #e8b43a; --sea: #f0c75a; --sea-soft: #2e2810; --deep: #f0c75a; --on-deep: #15120a; --hero-a: #3b3010; --hero-b: #1f1a08; --on-hero: #fbeebd; --who: #f0c75a;
+}
+.pal-sw[data-p="xanh-la-ren"] i:nth-child(1) { background: #f4f7f1; } .pal-sw[data-p="xanh-la-ren"] i:nth-child(2) { background: #3f6b2e; } .pal-sw[data-p="xanh-la-ren"] i:nth-child(3) { background: #5e8c3f; }
+.pal-sw[data-p="tim-oai-huong"] i:nth-child(1) { background: #f7f4fb; } .pal-sw[data-p="tim-oai-huong"] i:nth-child(2) { background: #5b3a8a; } .pal-sw[data-p="tim-oai-huong"] i:nth-child(3) { background: #7d5fb0; }
+.pal-sw[data-p="cam-dat"] i:nth-child(1) { background: #fbf5ef; } .pal-sw[data-p="cam-dat"] i:nth-child(2) { background: #b4511f; } .pal-sw[data-p="cam-dat"] i:nth-child(3) { background: #c9743a; }
+.pal-sw[data-p="xam-than-dong"] i:nth-child(1) { background: #f4f4f5; } .pal-sw[data-p="xam-than-dong"] i:nth-child(2) { background: #27272a; } .pal-sw[data-p="xam-than-dong"] i:nth-child(3) { background: #b45309; }
+.pal-sw[data-p="hong-phan"] i:nth-child(1) { background: #fdf4f6; } .pal-sw[data-p="hong-phan"] i:nth-child(2) { background: #b83a63; } .pal-sw[data-p="hong-phan"] i:nth-child(3) { background: #d0648a; }
+.pal-sw[data-p="xanh-bac-au"] i:nth-child(1) { background: #f5f8fb; } .pal-sw[data-p="xanh-bac-au"] i:nth-child(2) { background: #2c5f8a; } .pal-sw[data-p="xanh-bac-au"] i:nth-child(3) { background: #4a84b5; }
+.pal-sw[data-p="mat-ong"] i:nth-child(1) { background: #fdf9ec; } .pal-sw[data-p="mat-ong"] i:nth-child(2) { background: #a8790b; } .pal-sw[data-p="mat-ong"] i:nth-child(3) { background: #c59a1a; }
