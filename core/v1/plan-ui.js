@@ -24,13 +24,17 @@
       <details class="plan-known" id="plan-known">
       <summary class="pk-sum"><span class="pk-text" id="pk-text"></span><span class="pk-edit">✏️ Sửa</span></summary>
       <label><span class="lbl">Điểm đến <span class="req">*</span></span><input name="dest" value="${esc(TRIP.title || "")}" placeholder="Gõ để chọn, vd Đà Lạt" autocomplete="off"></label>
-      <label><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="Gõ để chọn, vd TP Hồ Chí Minh" autocomplete="off"></label>
       <label><span class="lbl">Ngày đi <span class="req">*</span></span><input type="date" name="start" value="${dates ? dates.ci : ""}"></label>
       <div class="dur-row">
         <label><span class="lbl">Đi mấy ngày <span class="req">*</span></span><span class="sel"><select name="dur"></select></span></label>
         <label><span class="lbl">Số người <span class="req">*</span></span><input type="text" inputmode="numeric" pattern="[0-9]*" data-int autocomplete="off" name="people" value="${people}"></label>
       </div>
       </details>
+      <label><span class="lbl">Xuất phát từ <span class="req">*</span></span><input name="origin" placeholder="Gõ để chọn, vd TP Hồ Chí Minh" autocomplete="off"></label>
+      <div class="dur-row">
+        <label><span class="lbl">Giờ đi</span><input type="time" name="departAt"></label>
+        <label><span class="lbl">Giờ cần về tới</span><input type="time" name="returnBy"></label>
+      </div>
       <label class="end-field" hidden><span class="lbl">Ngày về <span class="req">*</span></span><input type="date" name="end"></label>
       <p class="qd-sum" id="plan-sum"></p>
       <p class="nt-note" id="plan-days"></p>
@@ -93,7 +97,8 @@
     const f = form.elements;
     return { title: f.dest.value.trim(), dest: f.dest.value.trim(), origin: f.origin.value.trim(), start: f.start.value, end: f.end.value,
       people: Number(f.people.value), budget: money(f.budget.value), mode: f.travel.value,
-      vehicles: Number(f.vehicles.value) || 0, seats: Number(f.seats.value) || 7, noStay: f.nostay.checked };
+      vehicles: Number(f.vehicles.value) || 0, seats: Number(f.seats.value) || 7, noStay: f.nostay.checked,
+      departAt: f.departAt.value, returnBy: f.returnBy.value };
   };
   const missing = () => {
     const f = form.elements, miss = [];
@@ -109,6 +114,9 @@
   const check = () => {
     const f = form.elements, n = Number(f.people.value);
     if (f.people.value && (!Number.isInteger(n) || n < 1 || n > 50)) return "Số người từ 1 đến 50.";
+    // giờ đi và giờ về cùng một ngày thì giờ về phải sau giờ đi
+    if (f.departAt.value && f.returnBy.value && (!f.end.value || f.end.value === f.start.value) && f.returnBy.value <= f.departAt.value)
+      return "Giờ cần về tới phải sau giờ đi.";
     if (f.budget.value && money(f.budget.value) < MIN_BUDGET) return `Ngân sách tối thiểu ${vnd(MIN_BUDGET)}.`;
     // đi xe riêng / thuê / xe máy: số xe × số chỗ (xe máy 2 người) phải đủ cho số người
     if (ROAD_MODES.includes(f.travel.value) && f.vehicles.value && f.people.value && Number.isInteger(n)) {

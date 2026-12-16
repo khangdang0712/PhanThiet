@@ -389,7 +389,7 @@ let planUiReady = null;
 async function openPlanUi() {
   try {
     planUiReady ||= Promise.all([loadPlanner(), loadScript(new URL("provinces.js?v=1", CORE_URL)), loadScript(new URL("datepick.js?v=1", CORE_URL))])
-      .then(() => loadScript(new URL("plan-ui.js?v=17", CORE_URL)));
+      .then(() => loadScript(new URL("plan-ui.js?v=19", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -574,7 +574,7 @@ function loadPlannerConfig() {
   return plannerConfReady;
 }
 function loadPlanner() {
-  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=8", CORE_URL)));
+  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=10", CORE_URL)));
   plannerReady.catch(() => { plannerReady = null; });
   return plannerReady;
 }
@@ -1339,6 +1339,7 @@ function acctName() {
 }
 const canEditRole = () => dataSource.src === "supabase" && isEditorNow;
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
+let depEditing = null;       // tên người đang sửa tiền cọc riêng (null = không)
 let openMore = null;        // tên người đang mở menu ⋯ (Chưa đóng / Đã đóng / Xoá)
 // bấm chỗ khác thì đóng menu ⋯ (bấm trong menu hoặc nút ⋯ thì không đóng)
 document.addEventListener("click", e => { if (openMore && !e.target.closest(".mem-wrap")) { openMore = null; renderMembersTab(); } });
@@ -1371,8 +1372,13 @@ function renderMembersTab(msg = "") {
         ? `<li class="mt-editing"><input class="mt-edit-input" value="${esc(n)}" aria-label="Tên mới" autocomplete="off">
             <span class="mt-acts"><button type="button" class="mem-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-save mt-btn" data-id="${esc(TRIP.memberIds[n])}">Lưu</button></span></li>`
+        : depEditing === n
+        ? `<li class="mt-editing"><span class="mt-name">${esc(n)} · tiền cọc</span>
+            <label class="mt-field mt-money">${moneyField('id="mem-dep-one" placeholder="0 nếu chưa đóng"', Math.round(TRIP.deposits?.[n] || 0).toLocaleString("vi-VN"), [])}</label>
+            <span class="mt-acts"><button type="button" class="mem-dep-cancel mt-btn-ghost">Huỷ</button>
+            <button type="button" class="mem-dep-save mt-btn" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Lưu</button></span></li>`
         : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? ` <span class="mt-tag">Không cọc</span>` : ""}</span>
-        <span class="mt-acts"><span class="mem-wrap"><button type="button" class="mem-more mt-icon" data-name="${esc(n)}" aria-expanded="${openMore === n}" title="Thao tác khác" aria-label="Thao tác khác với ${esc(n)}">⋯</button>${openMore === n ? `<span class="mem-pop" role="menu">${payingCount >= 2 && TRIP.deposits?.[n] && n !== TRIP.fundHolder ? `<button type="button" class="mem-skip" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${TRIP.deposits?.[n] ? `<button type="button" class="mem-unpaid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Chưa đóng</button>` : `<button type="button" class="mem-paid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Đã đóng</button>`}<button type="button" class="mem-del mt-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span>` : ""}</span>
+        <span class="mt-acts"><span class="mem-wrap"><button type="button" class="mem-more mt-icon" data-name="${esc(n)}" aria-expanded="${openMore === n}" title="Thao tác khác" aria-label="Thao tác khác với ${esc(n)}">⋯</button>${openMore === n ? `<span class="mem-pop" role="menu"><button type="button" class="mem-dep-edit" data-name="${esc(n)}">Sửa tiền cọc</button>${payingCount >= 2 && TRIP.deposits?.[n] && n !== TRIP.fundHolder ? `<button type="button" class="mem-skip" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${TRIP.deposits?.[n] ? `<button type="button" class="mem-unpaid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Chưa đóng</button>` : `<button type="button" class="mem-paid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Đã đóng</button>`}<button type="button" class="mem-del mt-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span>` : ""}</span>
         <button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button></span></li>`).join("")}</ul>
       <form class="mt-add" onsubmit="return false">
         <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
@@ -2792,7 +2798,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=110` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=111` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2908,6 +2914,19 @@ const CLICKS = [
       await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ people_count: TRIP.members.length - 1 }), headers: { Prefer: "return=minimal" } });
       await reloadAfterEdit();
       renderMembersTab(`Đã xoá ${name} (bỏ cọc); ${fmtVnd(amt)} được chia cho ${payers.length} người còn lại.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  }],
+  [".mem-dep-edit", el => { openMore = null; depEditing = el.dataset.name; renderMembersTab(); }],
+  [".mem-dep-cancel", () => { depEditing = null; renderMembersTab(); }],
+  [".mem-dep-save", async el => {
+    const name = el.dataset.name, raw = $("mem-dep-one").value, v = moneyValue(raw), msg = $("mem-msg");
+    if (!raw.trim()) { msg.textContent = "Còn thiếu: số tiền cọc (nhập 0 nếu chưa đóng)."; return; }
+    if (v === null || !Number.isInteger(v) || v < 0) { msg.textContent = "Tiền cọc phải là số nguyên từ 0 trở lên."; return; }
+    try {
+      await sbFetch(`/rest/v1/members?id=eq.${el.dataset.id}`, { method: "PATCH", body: JSON.stringify({ deposit_amount: v }), headers: { Prefer: "return=minimal" } });
+      depEditing = null;
+      await reloadAfterEdit();
+      renderMembersTab(`Đã đặt tiền cọc của ${name} thành ${fmtVnd(v)}.`);
     } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
   }],
   [".mem-unpaid", async el => {

@@ -197,8 +197,14 @@
   async function places(kind, center, radiusKm, cfg) {
     const m = Math.round(radiusKm * 1000);
     if (cfg.geoapifyKey) {
-      const j = await getJson(`https://api.geoapify.com/v2/places?categories=${GEO_CATS[kind]}&filter=circle:${center[1]},${center[0]},${m}` +
-        `&bias=proximity:${center[1]},${center[0]}&limit=80&lang=vi&apiKey=${encodeURIComponent(cfg.geoapifyKey)}`);
+      // lỗi mạng / quá giờ thì thử lại Geoapify một lần nữa trước khi báo không tải được
+      const url = `https://api.geoapify.com/v2/places?categories=${GEO_CATS[kind]}&filter=circle:${center[1]},${center[0]},${m}` +
+        `&bias=proximity:${center[1]},${center[0]}&limit=80&lang=vi&apiKey=${encodeURIComponent(cfg.geoapifyKey)}`;
+      let j = null;
+      for (let t = 0; t < 2 && !j; t++) {
+        try { j = await getJson(url); }
+        catch (e) { if (t === 1) throw e; await new Promise(r => setTimeout(r, 800)); }
+      }
       return (j.features || []).map(f => {
         const p = f.properties, raw = p.datasource?.raw || {};
         // địa chỉ ngắn: số nhà + tên đường (address_line2 kèm phường, tỉnh, mã bưu chính — quá dài trên điện thoại)
@@ -392,6 +398,11 @@
     const stayTotal = hotel ? pick.total || prep.budget.rooms * prep.budget.nights * cfg.stayTiers[hotel.tier].price : null;
     const budget = budgetPlan({ budget: budgetTotal, people, days, mode: input.mode, km: route.km, stayTotal, vehicles: input.vehicles, seats: input.seats, noStay: input.noStay }, cfg);
     if (!budget.ok) return { ok: false, input, dest, origin, route, budget, days, people, hotel };
+    // giờ đi / giờ cần về tới do người dùng chọn (HH:MM); giờ rời chỗ đến = giờ về tới trừ thời gian đi đường
+    const toMin = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+    const departAt = toMin(input.departAt), returnBy = toMin(input.returnBy);
+    const travelMin = Math.round(route.hours * 60 + (ROAD.includes(budget.mode) && route.hours > 3 ? 30 : 0) + (budget.mode === "plane" ? 120 : 0));
+    const leaveBy = returnBy != null ? returnBy - travelMin : null;
     const base = hotel?.ll || prep.center;
     onStep("Tìm quán ăn quanh chỗ ở…");
     const radius = Math.max(cfg.foodRadiusKm, 3);
@@ -442,7 +453,7 @@
       const d = new Date(start.getTime() + i * DAY_MS), slots = [], sts = byDay[i];
       const last = i === days - 1 && days > 1, first = i === 0;
       if (first) {
-        const dep = budget.mode === "plane" ? 7 * 60 : route.hours >= 3 ? 6 * 60 : 7 * 60;
+        const dep = departAt != null ? departAt : budget.mode === "plane" ? 7 * 60 : route.hours >= 3 ? 6 * 60 : 7 * 60;
         const arrive = round15(dep + route.hours * 60 + (ROAD.includes(budget.mode) && route.hours > 3 ? 30 : 0) + (budget.mode === "plane" ? 120 : 0));
         slots.push({ time: hm(dep), title: `Xuất phát từ ${origin.name}`, note: `${modeName} · khoảng ${Math.round(route.km)} km${route.exact ? "" : " (ước lượng)"}, ${route.hours.toFixed(1).replace(".", ",")} giờ. Chi phí đi và về tính ở đây.`,
           cost: { group: "Đi lại", label: `${modeName} đi và về`, amount: budget.transport } });
@@ -462,13 +473,13 @@
         }
         sts.forEach(s => { if (t <= 17 * 60) { slots.push(sightSlot(hm(round15(Math.max(t, 15 * 60))), s)); t = Math.max(t, 15 * 60) + 105; } });
         if (days > 1) slots.push(mealSlot("18:30", "Ăn tối", sts[sts.length - 1]?.ll || base, tier.meal));
-        else slots.push({ time: hm(round15(Math.max(t, 16 * 60))), title: `Về ${origin.name}`, note: "Kết thúc chuyến." });
+        else slots.push({ time: leaveBy != null ? hm(leaveBy) : hm(round15(Math.max(t, 16 * 60))), title: `Về ${origin.name}`, note: "Kết thúc chuyến." });
       } else if (last) {
         slots.push(mealSlot("07:00", "Ăn sáng", base, tier.breakfast));
         sts.forEach(s => slots.push(sightSlot("08:30", s)));
         if (!budget.noStay) slots.push(hotel ? { time: "11:00", title: "Trả phòng", note: "", ll: hotel.ll, label: hotel.name } : { time: "11:00", title: "Trả phòng", note: "" });
         slots.push(mealSlot("11:30", "Ăn trưa", sts[0]?.ll || base, tier.meal));
-        slots.push({ time: "13:00", title: `Về ${origin.name}`, note: "Kết thúc chuyến." });
+        slots.push({ time: leaveBy != null ? hm(leaveBy) : "13:00", title: `Về ${origin.name}`, note: "Kết thúc chuyến." });
       } else {
         slots.push(mealSlot("07:00", "Ăn sáng", base, tier.breakfast));
         const times = ["08:30", "15:00", "16:45"];
@@ -479,6 +490,11 @@
         if (!sts.length) slots.push(mealSlot("11:30", "Ăn trưa", base, tier.meal));
         slots.push(mealSlot("18:30", "Ăn tối", sts[sts.length - 1]?.ll || base, tier.meal));
         slots.push({ ...mealSlot("20:00", "Cà phê", base, tier.cafe, "cafe"), kind: "optional" });
+      }
+      // ngày về: bỏ các mục sau giờ phải rời chỗ đến (trừ mục "Về ..."), để lịch kết thúc đúng giờ cần về tới
+      if (leaveBy != null && (last || days === 1)) {
+        const cut = hm(leaveBy);
+        for (let k = slots.length - 1; k >= 0; k--) if (slots[k].time >= cut && !/^Về /.test(slots[k].title)) slots.splice(k, 1);
       }
       slots.sort((a, b) => a.time.localeCompare(b.time));
       const theme = first ? `Đến ${dest.name}` : last ? `Về ${origin.name}` : sts.map(s => s.name).join(", ") || "Tự do khám phá";
