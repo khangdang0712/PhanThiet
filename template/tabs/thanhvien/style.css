@@ -129,3 +129,6 @@
 #members-tab .mt-list .mt-icon { width: 28px; height: 28px; font-size: var(--fs-xs); }
 #members-tab .mt-acts { gap: 4px; }
 #members-tab .mt-sum .mem-total-edit { width: 22px; height: 22px; font-size: 11px; margin-left: 4px; }
+/* email đăng nhập của thành viên (chế độ Sửa, db/026) và dòng báo lỗi đỏ */
+.mt-mail { display: block; width: 100%; color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.mt-msg.err { color: var(--bad); }

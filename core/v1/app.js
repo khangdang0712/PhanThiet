@@ -272,8 +272,9 @@ async function openPlaceMap(di, si) {
   addCloseX(dlg);
   dlg.showModal();
   placeMap?.remove();
-  placeMap = L.map("place-map", { zoomSnap: 0.5 });
+  placeMap = L.map("place-map", { zoomSnap: 0.5, ...MAP_ROTATE });
   mapTileLayer().addTo(placeMap);
+  addLocate(placeMap);
   pts.slice(1).forEach(p => { if (p.leg) L.polyline(decodePolyline(p.leg.path), { color, weight: 4, opacity: .9, interactive: false }).addTo(placeMap); });
   pts.forEach(p => L.marker(p.ll, { icon: L.divIcon({ className: "mk-wrap", html: `<span class="mk${p.base ? " base" : ""}" style="--c:${p.base ? cssVar("--map-base") : color}">${p.base ? "🏨" : esc(p.num ?? "")}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
     .bindTooltip(esc(labelText(p)), { permanent: true, direction: "right", offset: [12, 0], className: "mk-label" + (p.base ? " base" : "") }).addTo(placeMap));
@@ -670,10 +671,10 @@ function loadPlanner() {
 function loadDirections() {
   if (!directionsReady) {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=4", CORE_URL);
+    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=5", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
-    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet().then(loadLeafletRotate), loadScript(new URL("directions.js?v=5", CORE_URL))]);
+    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), ensureTab("lichtrinh"), loadScript(new URL("directions.js?v=8", CORE_URL))]);   // tab Lịch trình: CSS chấm vị trí
     directionsReady.catch(() => { directionsReady = null; css.remove(); });
   }
   return directionsReady;
@@ -740,7 +741,7 @@ function drawLeg(path, color, straight) {          // viền trắng cho nổi t
   const px = path.map(ll => tripMap.project(ll, 12));
   if (straight && px[0].distanceTo(px[px.length - 1]) < 30) return;
   const arrow = pointAlong(px, 0.35);
-  L.marker(arrow.ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "mk-wrap",
+  L.marker(arrow.ll, { interactive: false, keyboard: false, rotateWithView: true, icon: L.divIcon({ className: "mk-wrap",
     html: `<span class="mk-arrow" style="--c:${color};transform:rotate(${arrow.deg}deg)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mapLayer);
 }
 function mapPopup(p) {
@@ -910,12 +911,145 @@ function mapTileLayer() {
 // Leaflet (36 KB) và ảnh nền bản đồ chỉ tải khi khung bản đồ sắp hiện trên màn hình (hoặc khi mở Chỉ đường)
 const LEAFLET_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
 let leafletReady = null, mapObserver = null;
-const loadLeaflet = () => (leafletReady ||= typeof L !== "undefined" ? Promise.resolve() : loadScript(LEAFLET_JS));
-// leaflet-rotate (GPL-3.0, jsDelivr — ngoại lệ được người dùng đồng ý 16/12): xoay bản đồ Chỉ đường bằng hai ngón tay.
-// Chỉ tải khi mở Chỉ đường; bản đồ khác không bật rotate nên vẫn như cũ. Lỗi tải thì bản đồ vẫn dùng được, chỉ không xoay.
+// leaflet-rotate (GPL-3.0, jsDelivr — ngoại lệ được người dùng đồng ý 16/12): mọi bản đồ trên web xoay được bằng hai ngón tay (17/12).
+// Tải ngay sau Leaflet (khi bản đồ đầu tiên sắp hiện). Lỗi tải thì bản đồ vẫn dùng được, chỉ không xoay.
 const LEAFLET_ROTATE_JS = "https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js";
 let rotateReady = null;
 const loadLeafletRotate = () => (rotateReady ||= loadScript(LEAFLET_ROTATE_JS).catch(e => console.warn("Không tải được leaflet-rotate:", e)));
+const loadLeaflet = () => (leafletReady ||= (typeof L !== "undefined" ? Promise.resolve() : loadScript(LEAFLET_JS)).then(loadLeafletRotate));
+// tuỳ chọn xoay dùng chung cho mọi bản đồ (L.map): hai ngón tay xoay, Shift + lăn chuột trên máy tính,
+// nút la bàn (hiện khi đã xoay) đưa về hướng Bắc; không nghiêng 3D. Chưa có leaflet-rotate thì Leaflet bỏ qua.
+const MAP_ROTATE = { rotate: true, touchRotate: true, shiftKeyRotate: true, pitchDrag: false, touchPitch: false,
+  rotateControl: { closeOnZeroBearing: true, visualizePitch: false } };
+
+/* ---------- Vị trí của tôi trên mọi bản đồ: chấm xanh + hình nón chỉ hướng điện thoại (như Google Maps) ---------- */
+// La bàn: iOS dùng deviceorientation + webkitCompassHeading, phải xin quyền trong một lần chạm (requestPermission);
+// Android / Chrome dùng deviceorientationabsolute, hướng = 360 − alpha. Cộng góc xoay màn hình (máy cầm ngang).
+// Chỉ nghe la bàn khi có chấm đang hiện trên một bản đồ nào đó (compass.subs), tắt khi không còn chấm nào.
+const compass = { on: false, asked: false, deg: null, subs: new Set() };
+function onOrient(e) {
+  let h = e.webkitCompassHeading != null ? e.webkitCompassHeading : e.absolute && e.alpha != null ? 360 - e.alpha : null;
+  if (h == null || isNaN(h)) return;
+  compass.deg = (h + (screen.orientation?.angle || 0)) % 360;
+  compass.subs.forEach(f => f());
+}
+function compassOn(gesture) {                  // gesture: đang trong một lần chạm (iOS chỉ hỏi quyền lúc đó)
+  if (compass.on || typeof DeviceOrientationEvent === "undefined") return;
+  const listen = () => {
+    if (compass.on) return;
+    compass.on = true;
+    window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", onOrient);
+  };
+  if (typeof DeviceOrientationEvent.requestPermission === "function") {
+    if (compass.asked || !gesture) return;
+    compass.asked = true;
+    DeviceOrientationEvent.requestPermission().then(r => { if (r === "granted") listen(); }).catch(() => { compass.asked = false; });
+  } else listen();
+}
+function compassSub(f, on) {
+  if (on) compass.subs.add(f); else compass.subs.delete(f);
+  if (!compass.subs.size && compass.on) {
+    window.removeEventListener("deviceorientationabsolute", onOrient); window.removeEventListener("deviceorientation", onOrient);
+    compass.on = false; compass.deg = null;
+  }
+}
+// meDot(map): một chấm dùng lại (không dựng lại mỗi lần GPS báo). show(pos, độ chính xác m, hướng GPS khi đang chạy | null), hide().
+// Nón theo la bàn; máy không có la bàn thì theo hướng GPS; không có cả hai thì chỉ có chấm.
+// Ghim không xoay theo bản đồ nên góc trên màn hình = hướng thật + góc xoay bản đồ.
+function meDot(map) {
+  const layer = L.layerGroup().addTo(map);
+  let mark = null, ring = null, gps = null, shown = null, raf = 0, visible = false;
+  const paint = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const el = mark?.getElement()?.querySelector(".me-cone"); if (!el) return;
+      const h = compass.deg != null ? compass.deg : gps;
+      el.hidden = h == null;
+      if (h == null) return;
+      const want = h + (typeof map.getBearing === "function" ? map.getBearing() : 0), cur = shown ?? want;
+      shown = cur + ((((want - cur) % 360) + 540) % 360 - 180);   // quay đường ngắn nhất (359° → 1° quay 2°)
+      el.style.transform = `rotate(${shown}deg)`;
+    });
+  };
+  map.on("rotate", paint);
+  const dot = {
+    show(pos, acc, heading = null) {
+      gps = heading;
+      if (!mark) {
+        ring = L.circle(pos, { radius: acc || 20, weight: 0, fillColor: cssVar("--map-route"), fillOpacity: 0.12, interactive: false });
+        mark = L.marker(pos, { interactive: false, keyboard: false, zIndexOffset: 1000,
+          icon: L.divIcon({ className: "me-wrap", html: `<span class="me-cone" hidden></span><span class="me-dot"></span>`, iconSize: [96, 96], iconAnchor: [48, 48] }) });
+      }
+      ring.setLatLng(pos).setRadius(acc || 20); mark.setLatLng(pos);
+      if (!visible) { ring.addTo(layer); mark.addTo(layer); visible = true; shown = null; compassSub(paint, true); }
+      paint();
+    },
+    hide() { if (!visible) return; layer.clearLayers(); visible = false; compassSub(paint, false); },
+  };
+  map.on("unload", () => dot.hide());
+  return dot;
+}
+// chia sẻ vị trí với nhóm (db/026, core/v1/live.js): mọi bản đồ đăng ký ở đây; live.js (chỉ tải cho thành viên chuyến đã đăng nhập)
+// thêm nút 📡 và vẽ vị trí bạn bè lên các bản đồ này
+const liveMaps = new Set();
+let myMemberId = null, liveLoading = null;
+function liveAttach(map) {
+  liveMaps.add(map);
+  map.on("unload", () => { liveMaps.delete(map); window.TripLive?.detach(map); });
+  window.TripLive?.attach(map);
+}
+async function initLive() {
+  if (!session || dataSource.src !== "supabase" || !TRIP.tripId) return;
+  // chưa chạy db/026 hoặc không phải thành viên → null, không tải gì thêm
+  const id = await sbFetch("/rest/v1/rpc/my_member_id", { method: "POST", body: JSON.stringify({ tid: TRIP.tripId }) }).catch(() => null);
+  myMemberId = typeof id === "string" ? id : null;
+  if (!myMemberId) { window.TripLive?.stop(); return; }
+  liveLoading ||= loadScript(new URL("live.js?v=1", CORE_URL)).catch(e => { liveLoading = null; console.warn("Không tải được phần chia sẻ vị trí:", e); });
+  await liveLoading;
+  window.TripLive?.start();
+}
+// nút 📍 "Vị trí của tôi" (góc trái, dưới nút phóng to): bấm để hiện chấm và đưa bản đồ về đó; nếu máy đã cho phép vị trí
+// từ trước thì chấm tự hiện (không hỏi). Theo dõi vị trí đến khi bản đồ bị đóng; trang ẩn thì tạm dừng cho đỡ pin.
+function addLocate(map) {
+  if (!navigator.geolocation) return null;
+  const dot = meDot(map);
+  let watch = null, last = null, center = false, active = false;
+  const msg = t => L.popup({ closeButton: false, autoPan: false }).setLatLng(map.getCenter()).setContent(esc(t)).openOn(map);
+  const stop = () => { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; };
+  const start = () => {
+    if (watch != null) return;
+    watch = navigator.geolocation.watchPosition(p => {
+      last = [p.coords.latitude, p.coords.longitude];
+      const head = p.coords.heading != null && !isNaN(p.coords.heading) && (p.coords.speed || 0) > 1.2 ? p.coords.heading : null;
+      dot.show(last, p.coords.accuracy, head);
+      if (center) { center = false; map.setView(last, Math.max(map.getZoom(), 16)); }
+    }, e => {
+      if (e.code === 1) { active = false; stop(); dot.hide(); if (center) msg("Chưa cho phép lấy vị trí — bật quyền Vị trí cho trang này."); }
+      else if (center) msg("Đang chờ tín hiệu GPS…");
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  };
+  const ctl = L.control({ position: "topleft" });
+  ctl.onAdd = () => {
+    const b = L.DomUtil.create("button", "map-locate");
+    b.type = "button"; b.textContent = "📍"; b.title = "Vị trí của tôi"; b.setAttribute("aria-label", "Vị trí của tôi");
+    L.DomEvent.disableClickPropagation(b);
+    L.DomEvent.on(b, "click", () => {
+      compassOn(true);                         // iOS chỉ hỏi quyền la bàn trong lần chạm này
+      active = true;
+      if (last) map.setView(last, Math.max(map.getZoom(), 16)); else center = true;
+      start();
+    });
+    return b;
+  };
+  ctl.addTo(map);
+  liveAttach(map);
+  const onVis = () => { if (document.hidden) stop(); else if (active) start(); };
+  document.addEventListener("visibilitychange", onVis);
+  map.on("unload", () => { stop(); document.removeEventListener("visibilitychange", onVis); });
+  navigator.permissions?.query({ name: "geolocation" }).then(s => { if (s.state === "granted" && !active) { active = true; compassOn(); start(); } }).catch(() => {});
+  return dot;
+}
 function initMap() {
   if (!tabLoaded.lichtrinh) return;
   const box = $("trip-map-box");
@@ -961,7 +1095,7 @@ function buildMap() {
     <p class="map-hint">Nút Google Maps mở chỉ đường cả ngày theo đúng thứ tự trên (ngày có nhiều tuyến thì theo tuyến đang chọn), nên mở bằng app Google Maps — trình duyệt điện thoại chỉ nhận tối đa 3 điểm dừng.</p>
     <p class="map-hint">Số trên ghim là thứ tự đi trong ngày. Mỗi chặng một màu, mũi tên chỉ hướng đi. Chấm rỗng là lựa chọn khác cùng khung giờ hoặc mục tuỳ chọn. Đường vẽ theo đường xe chạy thật; số km cạnh tên là quãng đường từ điểm trước tới điểm đó, bấm vào ghim để xem thời gian lái xe (ước tính lúc đường vắng). Thu nhỏ thì chỉ hiện số trên ghim, phóng to để xem tên. ${touch ? "Vuốt 1 ngón để cuộn trang, dùng 2 ngón để di chuyển, phóng to bản đồ; bấm ⤢ để xem toàn màn hình (khi đó kéo 1 ngón được)." : "Kéo để di chuyển, bấm + / − hoặc ⤢ để phóng to."}</p></details>`;
   // không kẹt cuộn: điện thoại vuốt 1 ngón là cuộn trang (bản đồ chỉ theo 2 ngón); máy tính lăn chuột là cuộn trang
-  tripMap = L.map("trip-map", { zoomSnap: 0.5, wheelPxPerZoomLevel: 90, dragging: !touch, scrollWheelZoom: false });
+  tripMap = L.map("trip-map", { zoomSnap: 0.5, wheelPxPerZoomLevel: 90, dragging: !touch, scrollWheelZoom: false, ...MAP_ROTATE });
   if (touch) {
     let hintTimer = null;
     $("trip-map").addEventListener("touchmove", e => {
@@ -971,8 +1105,11 @@ function buildMap() {
     }, { passive: true });
   }
   mapTileLayer().addTo(tripMap);
+  addLocate(tripMap);
   mapLayer = L.layerGroup().addTo(tripMap);
   tripMap.on("zoomend moveend", declutterLabels);
+  let rotTimer = null;   // đang xoay: xếp lại nhãn khi ngừng tay (không chạy mỗi khung hình)
+  tripMap.on("rotate", () => { clearTimeout(rotTimer); rotTimer = setTimeout(declutterLabels, 150); });
   tripMap.setView(baseLL() || [0, 0], 12);
   setMapDay(currentDay);
 }
@@ -1363,7 +1500,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=2", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=3", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1403,7 +1540,7 @@ async function checkEditor() {
     const early = editorEarly ? await editorEarly : null; editorEarly = null;
     isEditorNow = early !== null ? early : (await sbFetch("/rest/v1/rpc/is_editor", { method: "POST", body: "{}" })) === true;
   } catch (e) { console.warn("Không kiểm tra được quyền sửa:", e); }
-  if (isEditorNow) await loadEdit().catch(e => console.warn("Không tải được phần sửa:", e));
+  if (isEditorNow) await loadEdit().then(() => loadMemberEmails()).catch(e => console.warn("Không tải được phần sửa:", e));
 }
 // ---- đổi mật khẩu của tài khoản đang đăng nhập (Supabase: PUT /auth/v1/user) ----
 // lấy lý do Supabase trả về (msg / error_description), kèm mã HTTP
@@ -1464,6 +1601,7 @@ function acctName() {
 let editingMember = null;   // id thành viên đang sửa tên (null = không sửa)
 let paidEditing = null;      // tên người đóng sau đang nhập số tiền vừa đóng (null = không)
 let depEditing = null;       // tên người đang sửa tiền cọc riêng (null = không)
+let mailEditing = null;      // tên người đang gắn email đăng nhập (null = không) — để người đó chia sẻ vị trí (db/026)
 let openMore = null;        // tên người đang mở menu ⋯ (Chưa đóng / Đã đóng / Xoá)
 // bấm chỗ khác thì đóng menu ⋯ (bấm trong menu hoặc nút ⋯ thì không đóng)
 document.addEventListener("click", e => { if (openMore && !e.target.closest(".mem-wrap")) { openMore = null; renderMembersTab(); } });
@@ -1522,13 +1660,19 @@ function renderMembersTab(msg = "") {
             <label class="mt-field mt-money">${moneyField('id="mem-paid-amt" placeholder="vd 500.000"', "", "deposit")}</label>
             <span class="mt-acts"><button type="button" class="mem-paid-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-paid-save mt-btn" data-name="${esc(n)}">Lưu</button></span></li>`
+        : mailEditing === n
+        ? `<li class="mt-editing"><span class="mt-name">${esc(n)} · email đăng nhập</span>
+            <label class="mt-field mt-grow"><span>Email <span class="req">*</span></span><input id="mem-mail" type="email" inputmode="email" autocomplete="off" maxlength="254" placeholder="vd ten@gmail.com" value="${esc(memberEmailOf(TRIP.memberIds[n]))}"></label>
+            <small class="mt-hint">Người này đăng nhập bằng email này để xem và chia sẻ vị trí với nhóm.</small>
+            <span class="mt-acts">${memberEmailOf(TRIP.memberIds[n]) ? `<button type="button" class="mem-mail-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Gỡ email</button>` : ""}<button type="button" class="mem-mail-cancel mt-btn-ghost">Huỷ</button>
+            <button type="button" class="mem-mail-save mt-btn" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Lưu</button></span></li>`
         : depEditing === n
         ? `<li class="mt-editing"><span class="mt-name">${esc(n)} · tiền cọc</span>
             <label class="mt-field mt-money">${moneyField('id="mem-dep-one" placeholder="0 nếu chưa đóng"', Math.round(TRIP.deposits?.[n] || 0).toLocaleString("vi-VN"), [])}</label>
             <span class="mt-acts"><button type="button" class="mem-dep-cancel mt-btn-ghost">Huỷ</button>
             <button type="button" class="mem-dep-save mt-btn" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Lưu</button></span></li>`
-        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-nm"><span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? `<span class="mt-tag">Không cọc</span>` : ""}</span></span>
-        <span class="mt-acts"><span class="mem-wrap"><button type="button" class="mem-more mt-icon" data-name="${esc(n)}" aria-expanded="${openMore === n}" title="Thao tác khác" aria-label="Thao tác khác với ${esc(n)}">⋯</button>${openMore === n ? `<span class="mem-pop" role="menu"><button type="button" class="mem-dep-edit" data-name="${esc(n)}">Sửa tiền cọc</button>${payingCount >= 2 && TRIP.deposits?.[n] && n !== TRIP.fundHolder ? `<button type="button" class="mem-skip" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${TRIP.deposits?.[n] ? `<button type="button" class="mem-unpaid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Chưa đóng</button>` : `<button type="button" class="mem-paid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Đã đóng</button>`}<button type="button" class="mem-del mt-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span>` : ""}</span>
+        : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-nm"><span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? `<span class="mt-tag">Không cọc</span>` : ""}${memberEmailOf(TRIP.memberIds[n]) ? `<span class="mt-mail">📧 ${esc(memberEmailOf(TRIP.memberIds[n]))}</span>` : ""}</span></span>
+        <span class="mt-acts"><span class="mem-wrap"><button type="button" class="mem-more mt-icon" data-name="${esc(n)}" aria-expanded="${openMore === n}" title="Thao tác khác" aria-label="Thao tác khác với ${esc(n)}">⋯</button>${openMore === n ? `<span class="mem-pop" role="menu"><button type="button" class="mem-dep-edit" data-name="${esc(n)}">Sửa tiền cọc</button>${memberEmailsOk ? `<button type="button" class="mem-mail-edit" data-name="${esc(n)}">${memberEmailOf(TRIP.memberIds[n]) ? "Sửa email đăng nhập" : "Gắn email đăng nhập"}</button>` : ""}${payingCount >= 2 && TRIP.deposits?.[n] && n !== TRIP.fundHolder ? `<button type="button" class="mem-skip" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${TRIP.deposits?.[n] ? `<button type="button" class="mem-unpaid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Chưa đóng</button>` : `<button type="button" class="mem-paid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Đã đóng</button>`}<button type="button" class="mem-del mt-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span>` : ""}</span>
         <button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button></span></li>`).join("")}</ul>
       <details class="mt-bulk">
         <summary>Thêm nhiều người cùng lúc</summary>
@@ -2029,7 +2173,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=143` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=145` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2098,7 +2242,7 @@ const CLICKS = [
       if (!res.ok) { msg.textContent = res.status === 400 ? "Sai email hoặc mật khẩu." : "Không đăng nhập được (" + res.status + ")."; return; }
       const j = await res.json();
       saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email: j.user?.email || email });
-      await checkEditor();
+      await checkEditor(); initLive();
       $("acct-dlg").close(); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms();
     } catch (e) { msg.textContent = "Không đăng nhập được: " + e.message; }
   }],
@@ -2108,7 +2252,8 @@ const CLICKS = [
     try { await sendMagicLink(email); msg.textContent = "Đã gửi link. Mở thư và bấm link để đăng nhập (xem cả mục Spam)."; }
     catch (e) { msg.textContent = "Không gửi được link (" + e.message + ")."; }
   }],
-  [".cost-logout", () => { saveSession(null); isEditorNow = false; $("acct-dlg").close(); updateAcctBtn(); renderCosts(); renderRooms(); }],
+  // đăng xuất: thôi chia sẻ vị trí và xoá vị trí đã gửi (cần token nên làm trước khi xoá phiên)
+  [".cost-logout", async () => { await window.TripLive?.stop(true); myMemberId = null; saveSession(null); isEditorNow = false; $("acct-dlg").close(); updateAcctBtn(); renderCosts(); renderRooms(); }],
   [".acct-btn", () => openAcct()],   // chỉ hiện khi đã đăng nhập: xem tài khoản và đăng xuất
   [".acct-close", () => $("acct-dlg").close()],
   [".cost-pw-open", () => openPwForm()],
@@ -2134,6 +2279,10 @@ const CLICKS = [
   [".mem-dep-edit", el => { openMore = null; depEditing = el.dataset.name; renderMembersTab(); }],
   [".mem-dep-cancel", () => { depEditing = null; renderMembersTab(); }],
   [".mem-dep-save", el => EDIT_CLICK[".mem-dep-save"](el)],
+  [".mem-mail-edit", el => { openMore = null; mailEditing = el.dataset.name; renderMembersTab(); EDIT_CLICK.mailCheck(); $("mem-mail")?.focus(); }],
+  [".mem-mail-cancel", () => { mailEditing = null; renderMembersTab(); }],
+  [".mem-mail-save", el => EDIT_CLICK[".mem-mail-save"](el)],
+  [".mem-mail-del", el => EDIT_CLICK[".mem-mail-del"](el)],
   [".mem-unpaid", el => EDIT_CLICK[".mem-unpaid"](el)],
   [".mem-paid", el => { openMore = null; paidEditing = el.dataset.name; renderMembersTab(); }],
   [".mem-paid-cancel", () => { paidEditing = null; renderMembersTab(); }],
@@ -2300,6 +2449,7 @@ showTab(tabFromHash(location.hash.slice(1)) || "lichtrinh", false);
 captureSessionFromHash(); loadSession();
 loadItinerary().finally(async () => {     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
   await checkEditor();
+  initLive();                              // không chờ: chia sẻ vị trí chỉ tải cho thành viên chuyến
   updateAcctBtn();
   renderHeader();                          // số người đi lấy từ danh sách thành viên
   renderItinerary();

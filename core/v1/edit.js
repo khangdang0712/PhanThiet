@@ -1110,7 +1110,56 @@ async function addSuggestedStay(i, btn) {
 }
 
 /* ---------- Xử lý bấm của phần sửa (app.js CLICKS gọi qua EDIT_CLICK, giữ đúng thứ tự selector) ---------- */
+/* ---------- Email đăng nhập của thành viên (db/026, bảng member_accounts) ----------
+   Editor gắn email cho từng người ở tab Thành viên (menu ⋯). Người có email gắn với chuyến mới xem / chia sẻ vị trí với nhóm.
+   Email không nằm trên bảng members (đọc công khai): chỉ editor của chuyến và chính chủ đọc được. */
+let memberEmails = {}, memberEmailsOk = false;   // member_id → email; memberEmailsOk = false khi chưa chạy db/026 (ẩn mục trong menu)
+const memberEmailOf = id => memberEmails[id] || "";
+async function loadMemberEmails() {
+  if (!TRIP.tripId) return;
+  try {
+    const rows = await sbFetch(`/rest/v1/member_accounts?trip_id=eq.${TRIP.tripId}&select=member_id,email`);
+    memberEmails = Object.fromEntries(rows.map(r => [r.member_id, r.email])); memberEmailsOk = true;
+  } catch (e) { memberEmailsOk = false; }
+  renderMembersTab();
+}
+// email: bỏ khoảng trắng đầu cuối, chữ thường, đúng dạng ten@ten-mien.duoi (như ô type="email", bắt buộc có dấu chấm sau @)
+const EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const cleanEmail = v => String(v || "").normalize("NFC").replace(/[\u200B-\u200D\uFEFF]/g, "").trim().toLowerCase();
+function mailProblem(id) {
+  const v = cleanEmail($("mem-mail")?.value);
+  if (!v) return "Còn thiếu: Email";
+  if (v.length > 254 || /[\s\u0000-\u001f\u007f]/.test(v) || !EMAIL_RE.test(v)) return "Email không đúng dạng, vd ten@gmail.com";
+  const other = Object.entries(memberEmails).find(([mid, e]) => e === v && mid !== id);
+  if (other) return `Email này đã gắn cho ${Object.keys(TRIP.memberIds).find(n => TRIP.memberIds[n] === other[0]) || "người khác"}.`;
+  return "";
+}
+// gõ email: sai thì khoá nút Lưu và hiện dòng đỏ
+document.addEventListener("input", e => { if (e.target.id === "mem-mail") EDIT_CLICK.mailCheck(); });
+
 const EDIT_CLICK = {
+  mailCheck() {
+    const btn = document.querySelector(".mem-mail-save"); if (!btn) return;
+    const err = mailProblem(btn.dataset.id), msg = $("mem-msg");
+    btn.disabled = !!err; if (msg) { msg.textContent = err; msg.classList.toggle("err", !!err); }
+  },
+  ".mem-mail-save": async el => {
+    const err = mailProblem(el.dataset.id); if (err) return EDIT_CLICK.mailCheck();
+    const email = cleanEmail($("mem-mail").value), name = el.dataset.name;
+    try {
+      await sbFetch(`/rest/v1/member_accounts?on_conflict=member_id`, { method: "POST",
+        body: JSON.stringify({ member_id: el.dataset.id, trip_id: TRIP.tripId, email }), headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+      memberEmails[el.dataset.id] = email; mailEditing = null;
+      renderMembersTab(`Đã gắn ${email} cho ${name}. Người này đăng nhập bằng email đó để chia sẻ vị trí.`);
+    } catch (e) { $("mem-msg").textContent = "Không lưu được: " + e.message; }
+  },
+  ".mem-mail-del": async el => {
+    try {
+      await sbFetch(`/rest/v1/member_accounts?member_id=eq.${el.dataset.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      delete memberEmails[el.dataset.id]; mailEditing = null;
+      renderMembersTab(`Đã gỡ email của ${el.dataset.name}.`);
+    } catch (e) { $("mem-msg").textContent = "Không gỡ được: " + e.message; }
+  },
   ".ed-fold-btn": el => { const open = el.dataset.open === "1", kind = costMode === "act" ? "actual" : "estimate";
     const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
     for (const k of foldKeys(rows)) foldOpen.set(k, open); renderCosts(); },

@@ -279,3 +279,36 @@ body.map-full-open { overflow: hidden; }
 .opt-choose:disabled { opacity: .6; cursor: default; }
 .tl-opt.chosen { border-color: var(--sea); color: var(--text); }
 .tl-opt.chosen b { background: var(--sea); color: var(--on-accent); }
+
+/* Vị trí của tôi trên mọi bản đồ (app.js: meDot, addLocate; hộp Chỉ đường cũng dùng — app.js tải CSS tab này khi mở Chỉ đường)
+   chấm xanh + hình nón chỉ hướng điện thoại; góc xoay của nón đặt bằng JS (la bàn + góc xoay bản đồ) */
+.me-wrap { background: none; border: 0; pointer-events: none; }
+.me-dot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--map-ring); border-radius: 50%;
+  background: var(--map-route); box-shadow: 0 1px 4px var(--map-shadow); box-sizing: border-box; }
+.me-cone { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--map-route) 15%, transparent 100%);
+  opacity: .55; clip-path: polygon(50% 50%, 21% 0, 79% 0); transition: transform .15s linear; }
+.me-cone[hidden] { display: none; }
+/* nút 📍 Vị trí của tôi (góc trái, dưới nút phóng to) */
+.map-locate { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line);
+  border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 16px; line-height: 1; box-shadow: var(--shadow); cursor: pointer; }
+.map-locate:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+
+/* Chia sẻ vị trí với nhóm (core/v1/live.js, db/026): nút 📡 (sáng màu khi đang chia sẻ), vị trí bạn bè, hộp chia sẻ */
+.map-share.on { background: var(--act); color: var(--on-accent); border-color: var(--act); }
+.fr-wrap { background: none; border: 0; }
+.fr-pin { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 3px solid var(--map-ring); border-radius: 50%;
+  background: var(--c); color: var(--on-accent); font: var(--fw-bold) 15px/1 Arial, Helvetica, sans-serif; box-shadow: 0 1px 5px var(--map-shadow); box-sizing: border-box; }
+.fr-lbl { position: absolute; left: 38px; top: 7px; padding: 1px 7px; border-radius: var(--r-sm); background: var(--map-label); color: var(--on-accent);
+  font: var(--fw-bold) 12px/1.4 Arial, Helvetica, sans-serif; white-space: nowrap; box-shadow: 0 1px 4px var(--map-shadow); }
+.fr-wrap.stale { opacity: .5; }                     /* cập nhật đã lâu (≥ 15 phút) */
+.fr-pop { display: flex; flex-direction: column; gap: 4px; }
+.fr-pop small { color: var(--map-muted); }
+.fr-pop .btn-map { margin-top: 4px; }
+.live-dlg .live-note { margin: 0 0 10px; color: var(--muted); font-size: var(--fs-sm); }
+.live-dlg .live-on { margin: 0 0 10px; }
+.live-dlg .live-opts { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 0; border: 0; }
+.live-dlg .live-opts legend { margin-bottom: 6px; font-weight: var(--fw-bold); }
+.live-dlg .live-opts label { display: flex; align-items: center; gap: 8px; }
+.live-dlg .live-who { margin: 0 0 6px; font-size: var(--fs-sm); }
+.live-dlg .live-msg { margin: 0 0 6px; min-height: 1em; font-size: var(--fs-sm); color: var(--muted); }
+.live-dlg .live-msg.err { color: var(--bad); }

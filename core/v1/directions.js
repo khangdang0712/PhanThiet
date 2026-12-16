@@ -4,11 +4,10 @@
 //   Không có khoá hoặc Geoapify lỗi → OSRM (routing.openstreetmap.de; xe máy dùng đường ô tô).
 // - Hướng dẫn từng bước: API chỉ trả tiếng Anh nên dịch sang tiếng Việt từ loại rẽ + tên đường.
 // - "Bắt đầu đi": theo vị trí GPS, tự chuyển bước, tự tìm đường mới khi đi lệch, đọc hướng dẫn (nếu bật loa), giữ màn hình sáng.
-// - Xoay bản đồ như Google Maps (leaflet-rotate, app.js tải cùng file này): hai ngón tay xoay, nút la bàn đưa về hướng Bắc;
+// - Xoay bản đồ như Google Maps (leaflet-rotate, app.js tải cùng Leaflet): hai ngón tay xoay, nút la bàn đưa về hướng Bắc;
 //   khi đang đi, bản đồ tự xoay cho hướng đi luôn hướng lên; tự xoay tay thì thôi bám theo (bấm "Về vị trí của tôi" để bám lại).
-// - Chấm vị trí của tôi có hình nón chỉ hướng điện thoại đang quay (la bàn của máy), cả lúc xem đường lẫn lúc đang đi;
-//   máy không có la bàn / không cho phép thì nón theo hướng GPS khi đang chạy, đứng yên thì chỉ có chấm.
-// Dùng hàm chung của app.js (nạp trước): esc, store, addCloseX, mapTileLayer, extLink.
+// - Chấm vị trí của tôi có hình nón chỉ hướng điện thoại (meDot, compassOn của app.js — dùng chung mọi bản đồ), cả lúc xem đường lẫn lúc đang đi.
+// Dùng hàm chung của app.js (nạp trước): esc, store, addCloseX, mapTileLayer, extLink, MAP_ROTATE, meDot, compassOn.
 (function () {
   const cfg = () => (typeof PLANNER_CONFIG !== "undefined" ? PLANNER_CONFIG : {});
   const MODES = { motorcycle: "🛵 Xe máy", drive: "🚗 Ô tô", walk: "🚶 Đi bộ" };
@@ -151,68 +150,13 @@
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
   });
 
-  /* ---------- La bàn điện thoại (hướng cho hình nón ở chấm vị trí) ---------- */
-  // iOS: deviceorientation + webkitCompassHeading, phải xin quyền trong một lần bấm (requestPermission);
-  // Android / Chrome: deviceorientationabsolute, hướng = 360 − alpha. Cộng góc xoay màn hình (máy cầm ngang).
-  const compassSt = { on: false, asked: false, deg: null, gps: null, raf: 0 };
-  function onOrient(e) {
-    let h = e.webkitCompassHeading != null ? e.webkitCompassHeading : e.absolute && e.alpha != null ? 360 - e.alpha : null;
-    if (h == null || isNaN(h)) return;
-    h = (h + (screen.orientation?.angle || 0)) % 360;
-    compassSt.deg = h; paintCone();
-  }
-  function compassOn(gesture) {                  // gesture: đang trong một lần chạm (iOS chỉ hỏi quyền lúc đó); máy không có cảm biến thì không làm gì
-    if (compassSt.on || typeof DeviceOrientationEvent === "undefined") return;
-    const listen = () => {
-      compassSt.on = true;
-      window.addEventListener("ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation", onOrient);
-    };
-    if (typeof DeviceOrientationEvent.requestPermission === "function") {
-      if (compassSt.asked || !gesture) return;
-      compassSt.asked = true;
-      DeviceOrientationEvent.requestPermission().then(r => { if (r === "granted") listen(); }).catch(() => { compassSt.asked = false; });
-    } else listen();
-  }
-  function compassOff() {
-    if (!compassSt.on) return;
-    window.removeEventListener("deviceorientationabsolute", onOrient); window.removeEventListener("deviceorientation", onOrient);
-    compassSt.on = false; compassSt.deg = null;
-  }
-
   /* ---------- Giao diện ---------- */
-  let dlg, map, layer, meLayer, meMark, meAcc, autoTurn = false;   // autoTurn: đang tự xoay theo hướng đi (để phân biệt với người dùng xoay tay)
+  let dlg, map, layer, me, autoTurn = false;   // me: chấm vị trí + nón hướng (meDot của app.js, dùng chung mọi bản đồ)   // autoTurn: đang tự xoay theo hướng đi (để phân biệt với người dùng xoay tay)
   const canRotate = () => typeof map?.setBearing === "function";
   function turnTo(deg) {                         // bearing = −hướng đi → hướng đi nằm phía trên màn hình
     if (!canRotate()) return;
     autoTurn = true;
     try { map.setBearing((360 - deg) % 360); } finally { autoTurn = false; }
-  }
-  // chấm vị trí của tôi: một marker dùng lại (không dựng lại mỗi lần GPS báo), nón quay theo la bàn / hướng GPS.
-  // Ghim không xoay theo bản đồ nên góc trên màn hình = hướng thật + góc xoay bản đồ.
-  function showMe(pos, acc) {
-    if (!meMark) {
-      meAcc = L.circle(pos, { radius: acc || 20, weight: 0, fillColor: ROUTE_COLOR, fillOpacity: 0.12, interactive: false });
-      meMark = L.marker(pos, { interactive: false, keyboard: false, zIndexOffset: 1000,
-        icon: L.divIcon({ className: "dir-me", html: `<span class="dir-me-cone" hidden></span><span class="dir-me-dot"></span>`, iconSize: [96, 96], iconAnchor: [48, 48] }) });
-    }
-    meAcc.setLatLng(pos).setRadius(acc || 20); meMark.setLatLng(pos);
-    if (!meLayer.hasLayer(meMark)) { meAcc.addTo(meLayer); meMark.addTo(meLayer); }
-    paintCone();
-  }
-  function hideMe() { meLayer?.clearLayers(); }
-  function paintCone() {                          // gộp nhiều lần báo la bàn vào một khung hình
-    if (compassSt.raf) return;
-    compassSt.raf = requestAnimationFrame(() => {
-      compassSt.raf = 0;
-      const el = meMark?.getElement()?.querySelector(".dir-me-cone"); if (!el) return;
-      const h = compassSt.deg != null ? compassSt.deg : compassSt.gps;
-      el.hidden = h == null;
-      if (h == null) return;
-      // quay theo đường ngắn nhất (359° → 1° quay 2°, không quay ngược cả vòng)
-      const want = h + (canRotate() ? map.getBearing() : 0), cur = compassSt.shown ?? want;
-      compassSt.shown = cur + ((((want - cur) % 360) + 540) % 360 - 180);
-      el.style.transform = `rotate(${compassSt.shown}deg)`;
-    });
   }
   function unfollow() { if (st.nav) { st.nav.follow = false; q(".dir-recenter").hidden = false; } }
   const q = sel => dlg.querySelector(sel);
@@ -240,19 +184,19 @@
       </div>`;
     document.body.append(dlg);
     addCloseX(dlg);
-    dlg.addEventListener("close", () => { stopNav(); compassOff(); });
+    dlg.addEventListener("close", () => { stopNav(); me?.hide(); });   // ẩn chấm → thôi nghe la bàn
     dlg.addEventListener("click", onClick);
   }
   function ensureMap() {
     if (map) { map.invalidateSize(); return; }
     // rotate*: chỉ có tác dụng khi leaflet-rotate đã tải; không tải được thì Leaflet bỏ qua các tuỳ chọn này
-    map = L.map(q(".dir-map"), { zoomSnap: 0.5, wheelPxPerZoomLevel: 90, rotate: true, touchRotate: true, shiftKeyRotate: true,
-      pitchDrag: false, touchPitch: false, rotateControl: { closeOnZeroBearing: true, visualizePitch: false } });
+    map = L.map(q(".dir-map"), { zoomSnap: 0.5, wheelPxPerZoomLevel: 90, ...MAP_ROTATE });   // MAP_ROTATE: tuỳ chọn xoay chung (app.js)
     mapTileLayer().addTo(map);
-    layer = L.layerGroup().addTo(map); meLayer = L.layerGroup().addTo(map);
+    layer = L.layerGroup().addTo(map); me = meDot(map);
+    liveAttach(map);                              // vị trí bạn bè đang chia sẻ (app.js / live.js)
     map.setView(st.to?.ll || [16, 106], st.to?.ll ? 15 : 5);
     map.on("dragstart", unfollow);
-    map.on("rotate", () => { paintCone(); if (!autoTurn) unfollow(); });   // người dùng tự xoay → thôi tự xoay theo hướng đi
+    map.on("rotate", () => { if (!autoTurn) unfollow(); });   // người dùng tự xoay → thôi tự xoay theo hướng đi
   }
   function renderOpts() {
     q(".dir-to").textContent = "Tới: " + st.to.name + (st.to.approx ? " (vị trí gần đúng)" : "");
@@ -272,7 +216,7 @@
     const r = st.route; if (!r) return;
     L.polyline(r.path, { color: RING, weight: 9, opacity: 0.95, interactive: false }).addTo(layer);
     L.polyline(r.path, { color: ROUTE_COLOR, weight: 5, opacity: 1, interactive: false }).addTo(layer);
-    if (st.fromKey === "me") { if (!st.nav) showMe(r.from, r.fromAcc); }   // xuất phát từ vị trí của tôi: chấm xanh có nón hướng
+    if (st.fromKey === "me") { if (!st.nav) me.show(r.from); }   // xuất phát từ vị trí của tôi: chấm xanh có nón hướng
     else L.circleMarker(r.from, { radius: 7, color: RING, weight: 3, fillColor: START_COLOR, fillOpacity: 1 }).addTo(layer).bindTooltip("Xuất phát");
     L.marker(r.to, { icon: L.divIcon({ className: "dir-pin-wrap", html: `<span class="dir-pin">🏁</span>`, iconSize: [30, 30], iconAnchor: [15, 28] }) })
       .addTo(layer).bindTooltip(st.to.name);
@@ -301,7 +245,7 @@
   }
   async function findRoute(fit = true) {
     const seq = ++st.seq;
-    st.route = null; renderRoute(); layer?.clearLayers(); if (!st.nav) hideMe();
+    st.route = null; renderRoute(); layer?.clearLayers(); if (!st.nav) me?.hide();
     setMsg(st.fromKey === "me" ? "Đang lấy vị trí của bạn…" : "Đang tìm đường…");
     try {
       const [to, from] = await Promise.all([targetLL(), fromLL()]);
@@ -341,7 +285,7 @@
     dlg.classList.remove("nav"); q(".dir-nav").hidden = true; q(".dir-recenter").hidden = true;
     q(".dir-start").textContent = "▶ Bắt đầu đi";
     dlg.querySelectorAll(".dir-steps li.cur").forEach(li => li.classList.remove("cur"));
-    if (st.fromKey !== "me") hideMe();
+    if (st.fromKey !== "me") me?.hide();
     if (canRotate() && map.getBearing()) map.resetNorth?.({ animate: false });   // thôi dẫn đường → bản đồ về hướng Bắc
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     setTimeout(() => map?.invalidateSize(), 50);
@@ -370,8 +314,7 @@
     const nav = st.nav, r = st.route; if (!nav || !r) return;
     const pos = [p.coords.latitude, p.coords.longitude], acc = p.coords.accuracy || 20;
     const gpsH = p.coords.heading != null && !isNaN(p.coords.heading) && (p.coords.speed || 0) > 1.2 ? p.coords.heading : null;
-    compassSt.gps = gpsH;                         // dùng cho nón khi máy không có la bàn
-    showMe(pos, acc);
+    me.show(pos, acc, gpsH);                      // hướng GPS dùng cho nón khi máy không có la bàn
     if (nav.follow) map.setView(pos, Math.max(map.getZoom(), 17), { animate: true });
     // hướng đi: hướng của GPS khi đang chạy (> ~4 km/h), không có thì hướng đoạn đường đang đi (đặt ở dưới, sau khi biết vị trí trên đường)
     const gpsHead = gpsH;

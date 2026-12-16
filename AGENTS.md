@@ -95,6 +95,7 @@ core/v1/planner.js            tự lên kế hoạch chuyến theo ngân sách (
 core/v1/plan-ui.js            hộp "✨ Tự lên kế hoạch" 3 bước trong tab Lịch trình (chỉ khi lịch trình trống) và lưu kế hoạch vào chuyến đang mở; app.js tự tải
 core/v1/provinces.js          gợi ý tỉnh thành (63 cũ / 34 mới) + điểm du lịch khi gõ ô địa danh; dùng ở trang chủ (Chuyến mới) và plan-ui.js (Tự lên kế hoạch)
 core/v1/datepick.js           chọn ngày đi (3 ô Ngày / Tháng / Năm) + "Đi mấy ngày" + dòng tóm tắt; dùng ở trang chủ (Chuyến mới, Sửa chuyến) và plan-ui.js
+core/v1/live.js               chia sẻ vị trí với nhóm (db/026): chỉ tải khi người đăng nhập là thành viên chuyến (initLive trong app.js); nút 📡 + vị trí bạn bè trên mọi bản đồ
 core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
 planner-config.js             cấu hình planner: khoá Geoapify, đơn giá giả định, tỷ lệ ngân sách, từ khoá lọc điểm tham quan
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)
@@ -113,7 +114,7 @@ template/                     khung để tạo chuyến mới
   - Không viết logic nghiệp vụ mới lẫn trong chuỗi HTML: tính ra số liệu bằng hàm thuần trước, rồi mới dựng giao diện.
 
 - **HTML/CSS/JS thuần, không framework, không bước build, không npm.** Tài nguyên ngoài duy nhất: Leaflet 1.9.4 từ cdnjs,
-  và ngoại lệ leaflet-rotate 0.6.2 (jsDelivr, GPL-3.0; người dùng đồng ý 16/12) để xoay bản đồ Chỉ đường — chỉ tải khi mở Chỉ đường (`loadLeafletRotate()` trong app.js).
+  và ngoại lệ leaflet-rotate 0.6.2 (jsDelivr, GPL-3.0; người dùng đồng ý 16/12) để mọi bản đồ xoay được — `loadLeaflet()` tải nó ngay sau Leaflet; bản đồ mới tạo bằng `L.map(..., { ...MAP_ROTATE })` (app.js).
   Font chữ cả trang (kể cả bản đồ): **Arial** — không nạp web font. Không thêm thư viện nếu không thật cần.
 - **Hướng dữ liệu:** giao diện dựng từ `data.js`. Không viết cứng tên địa điểm / chuyến trong `core/` — code phải dùng được
   cho chuyến khác (Phú Quốc...). Trường mới trong dữ liệu → thêm vào `core/v1/types.d.ts` và chú thích trong `template/data.js`.
@@ -142,12 +143,14 @@ template/                     khung để tạo chuyến mới
 ## Backend và database (Supabase)
 
 - **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
-- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
 - **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
 - **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.
 - **Tiền lưu số nguyên VND** (`bigint`), không lưu chữ.
 - **Khoá ngoại thay cho tên:** người chi và người không đóng trỏ tới `members.id`. Đổi tên thành viên không làm lệch khoản chi.
 - **Yêu cầu nhiều truy vấn lồng** phải chỉ rõ khoá ngoại khi bảng có nhiều đường nối (vd `members:members!members_trip_id_fkey(...)`).
+- **Vị trí người dùng:** chỉ gửi khi chính người đó bấm "Chia sẻ vị trí" (có hạn, dừng được bất cứ lúc nào); chỉ thành viên chuyến đã đăng nhập đọc được (RLS trong db/026).
+  Email thành viên nằm ở bảng `member_accounts` (không đọc công khai), không thêm cột email vào `members`. Không bao giờ lấy vị trí ngầm.
 - **Dữ liệu ảnh hoá đơn:** file trong bucket `receipts`, nén JPEG ~1600px trước khi tải; bảng `cost_receipts` lưu đường dẫn.
 - **Đường dự phòng:** nếu Supabase lỗi thì dùng Google Sheet (`TRIP.sheet`), rồi bản lưu trên máy, rồi `data.js`. Khi thêm cột/bảng mới, bộ đọc phải chịu được trường hợp chưa chạy SQL (thử truy vấn đầy đủ, lỗi thì thử bản đơn giản).
 - **Giới hạn đã biết:** chưa có nhật ký sửa đổi; kiểm tra nghiệp vụ chủ yếu ở trình duyệt; gói miễn phí tạm dừng sau 1 tuần không dùng; email đăng nhập bị giới hạn nếu chưa cấu hình SMTP riêng.
