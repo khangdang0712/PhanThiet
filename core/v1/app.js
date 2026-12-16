@@ -1368,6 +1368,10 @@ function renderMembersTab(msg = "") {
         <label class="mt-field mt-money">Tiền cọc mỗi người (Áp dụng cả nhóm)${moneyField('id="mem-dep-all" placeholder="0 nếu không cọc"', baseDep, [])}</label>
         <button type="button" class="mem-dep-all mt-btn">Lưu</button>
       </form>
+      <form class="mt-add" onsubmit="return false">
+        <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
+        <button type="button" class="mem-add mt-btn mt-btn-add">Thêm</button>
+      </form>
       <ul class="mt-list">${names.map(n => editingMember === TRIP.memberIds[n]
         ? `<li class="mt-editing"><input class="mt-edit-input" value="${esc(n)}" aria-label="Tên mới" autocomplete="off">
             <span class="mt-acts"><button type="button" class="mem-cancel mt-btn-ghost">Huỷ</button>
@@ -1380,10 +1384,6 @@ function renderMembersTab(msg = "") {
         : `<li><span class="mt-who">${memberAvatar(n)}<span class="mt-name">${esc(n)}</span>${memberTag(n)}${!(TRIP.deposits?.[n]) && payingCount ? ` <span class="mt-tag">Không cọc</span>` : ""}</span>
         <span class="mt-acts"><span class="mem-wrap"><button type="button" class="mem-more mt-icon" data-name="${esc(n)}" aria-expanded="${openMore === n}" title="Thao tác khác" aria-label="Thao tác khác với ${esc(n)}">⋯</button>${openMore === n ? `<span class="mem-pop" role="menu"><button type="button" class="mem-dep-edit" data-name="${esc(n)}">Sửa tiền cọc</button>${payingCount >= 2 && TRIP.deposits?.[n] && n !== TRIP.fundHolder ? `<button type="button" class="mem-skip" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Bỏ cọc</button>` : ""}${TRIP.deposits?.[n] ? `<button type="button" class="mem-unpaid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Chưa đóng</button>` : `<button type="button" class="mem-paid mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Đã đóng</button>`}<button type="button" class="mem-del mt-del mt-btn-ghost" data-id="${esc(TRIP.memberIds[n])}" data-name="${esc(n)}">Xoá</button></span>` : ""}</span>
         <button type="button" class="mem-edit mt-icon" data-id="${esc(TRIP.memberIds[n])}" title="Sửa tên" aria-label="Sửa tên ${esc(n)}">✏️</button></span></li>`).join("")}</ul>
-      <form class="mt-add" onsubmit="return false">
-        <label class="mt-field mt-grow">Tên mới<input id="mem-name" placeholder="vd Minh" autocomplete="off"></label>
-        <button type="button" class="mem-add mt-btn mt-btn-add"><span aria-hidden="true">＋</span> Thêm</button>
-      </form>
       <details class="mt-bulk">
         <summary>Thêm nhiều người cùng lúc</summary>
         <label class="mt-field">Dán danh sách tên, mỗi dòng một người (tối đa 50)<textarea id="mem-bulk" placeholder="Minh&#10;Lan&#10;Tú"></textarea></label>
