@@ -216,13 +216,12 @@ function slotHtml(it, si, now = {}) {
     <span class="tl-dot" aria-hidden="true"></span>
     <div class="tl-body">
       <div class="tl-head">${canEditItin() && it._id ? `<button type="button" class="drag-handle" data-d="${currentDay}" aria-label="Kéo để đổi vị trí khung ${esc(it.time)}" title="Kéo để đổi vị trí">⠿</button>` : ""}<span class="tl-time">${esc(it.time)}</span>
-        <h4 class="tl-title"><button type="button" class="tl-toggle" aria-expanded="${open}">${esc(it.title)}</button></h4>
-        <span class="tl-chev" aria-hidden="true">›</span>${tools}</div>
+        <h4 class="tl-title"><button type="button" class="tl-toggle" aria-expanded="${open}">${esc(it.title)}</button></h4>${tools}</div>
       ${isNow || tag ? `<div class="tl-tags">${isNow ? `<span class="badge now">Đang diễn ra</span>` : ""}${tag}</div>` : ""}
-      ${(() => {   // "Bản đồ · Xem ảnh" nằm cùng dòng tóm tắt (bên phải), để tiêu đề có đủ chiều ngang
-        const links = `${hasPlace(it) ? `<button type="button" class="tl-map" data-s="${si}" aria-label="Xem khung ${esc(it.time)} trên bản đồ">Bản đồ</button>` : ""}${pics && !it.choices?.length ? `<button type="button" class="tl-pics" data-s="${si}" aria-label="Xem ${pics} ảnh của khung ${esc(it.time)}">Xem ảnh</button>` : ""}`;
+      ${(() => {   // "Bản đồ" "N ảnh": hai nút viên thuốc trên dòng riêng dưới tóm tắt (người dùng chọn 17/12), ghi chú có đủ chiều ngang
+        const links = `${hasPlace(it) ? `<button type="button" class="tl-map" data-s="${si}" aria-label="Bản đồ, chỉ đường tới khung ${esc(it.time)}">Bản đồ</button>` : ""}${pics && !it.choices?.length ? `<button type="button" class="tl-pics" data-s="${si}" aria-label="Xem ${pics} ảnh của khung ${esc(it.time)}">${pics} ảnh</button>` : ""}`;
         if (!links.trim()) return sum;
-        return it.choices?.length ? `${sum}<div class="tl-foot"><span class="tl-links">${links}</span></div>` : `<div class="tl-foot">${sum}<span class="tl-links">${links}</span></div>`;
+        return `${sum}<div class="tl-foot"><span class="tl-links">${links}</span></div>`;
       })()}
       <div class="tl-more"${open ? "" : " hidden"}>${body}</div>
     </div>
@@ -248,11 +247,26 @@ const hasPlace = sl => !!((sl.ll && sl.map) || sl.choices?.some(c => (c.ll && c.
 // nút "Bản đồ" của một khung: mở hộp bản đồ nhỏ ngay tại chỗ (giống hộp Chỉ đường), không đổi tab, không cuộn trang.
 // Hiện điểm của khung (lựa chọn đang xem / đã chốt; tuyến nhiều điểm thì cả tuyến, đánh số), kèm Chỉ đường và Mở Google Maps.
 let placeMap = null;
-// nút "🗺 Bản đồ" duy nhất của một khung (gộp Bản đồ + Chỉ đường, người dùng chọn 16/12): mở hộp bản đồ tại chỗ,
-// trong hộp có 🧭 Chỉ đường và Mở Google Maps. Khung chỉ có địa chỉ, không có toạ độ thì mở thẳng hộp Chỉ đường.
+// nút "🗺 Bản đồ" duy nhất của một khung (gộp Bản đồ + Chỉ đường, người dùng chọn 16/12, 17/12): bấm là mở thẳng hộp Chỉ đường
 function btnPlace(sl, di, si, cls = "btn-map") {
-  const dir = btnDir({ ...sl, name: sl.title }, { d: di, s: si }, "🗺 Bản đồ", cls, null, `Xem ${sl.title} trên bản đồ`, "map-go");
-  return dir || (hasPlace(sl) ? `<button type="button" class="${cls} map-go" data-d="${di}" data-s="${si}">🗺 Bản đồ</button>` : "");
+  return placeTarget(sl, di, si) ? `<button type="button" class="${cls} map-go" data-d="${di}" data-s="${si}" aria-label="${esc(`Bản đồ, chỉ đường tới ${sl.title}`)}">🗺 Bản đồ</button>` : "";
+}
+// điểm đến của nút Bản đồ (gộp với Chỉ đường, người dùng yêu cầu 17/12): khung có địa chỉ thì chính khung;
+// khung có lựa chọn A/B/C thì lựa chọn đang xem / đã chốt (tuyến nhiều điểm: điểm cuối có toạ độ)
+function placeTarget(sl, di, si) {
+  if (sl.ll || sl.map) return { ...sl, name: sl.title };
+  const c = sl.choices?.[variantOf(di, si)] || sl.choices?.find(x => x.ll || x.map || x.stops?.length);
+  if (!c) return null;
+  if (c.ll || c.map) return { ...c, name: c.name };
+  const st = [...(c.stops || [])].reverse().find(x => x.ll || x.map);
+  return st ? { ...st, name: st.name } : null;
+}
+// bấm Bản đồ: mở thẳng hộp Chỉ đường (có bản đồ + đường đi) tới điểm của khung; không có điểm nào thì hộp bản đồ nhỏ như cũ
+function openPlaceDir(el, di, si) {
+  const t = placeTarget(ITINERARY[di].slots[si], di, si), html = t && btnDir(t, { d: di, s: si });
+  if (!html) return openPlaceMap(di, si);
+  const tmp = document.createElement("div"); tmp.innerHTML = html;
+  return openDirections(tmp.firstElementChild);
 }
 async function openPlaceMap(di, si) {
   const sl = ITINERARY[di].slots[si], { main, alts } = dayPoints(di), sel = variantOf(di, si), id = `${di}-${si}`;
@@ -2155,7 +2169,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=154` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=158` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2360,8 +2374,8 @@ const CLICKS = [
   [".place-close", el => el.closest("dialog").close()],
   [".sim-apply", () => { const d = $("sim-date").value, t = $("sim-time").value; if (d) setSimNow(d + "T" + (t || "12:00")); }],
   [".sim-reset", () => setSimNow(null)],   // nút Đóng nhỏ dưới cùng hộp bản đồ
-  [".tl-map", el => openPlaceMap(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
-  [".map-go", async el => { if (!(await openPlaceMap(+el.dataset.d, +el.dataset.s))) openDirections(el); }],   // 🗺 Bản đồ: hộp bản đồ, không vẽ được thì Chỉ đường   // hộp bản đồ tại chỗ
+  [".tl-map", el => openPlaceDir(el, el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
+  [".map-go", el => openPlaceDir(el, +el.dataset.d, +el.dataset.s)],   // 🗺 Bản đồ = mở thẳng Chỉ đường
   [".tl-pics", el => {
     const si = +el.dataset.s, sl = ITINERARY[el.dataset.d != null ? +el.dataset.d : currentDay].slots[si];
     openLightbox((sl.images || []).map(im => ({ src: im.src, alt: im.caption || im.label || sl.title })), 0, `${sl.time} · ${sl.title}`);

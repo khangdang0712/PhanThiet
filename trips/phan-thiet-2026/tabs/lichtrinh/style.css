@@ -31,8 +31,8 @@
 .tl-dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--hero-a); box-shadow: 0 0 0 3px var(--bg); }
 .tl-body { min-width: 0; }
 .tl-head { display: flex; align-items: baseline; gap: 8px; }
-.tl-time { flex: 0 0 auto; font-weight: var(--fw-bold); font-size: var(--fs-sm); color: var(--sea); font-variant-numeric: tabular-nums; }
-.tl-title { margin: 0; font-size: var(--fs-base); line-height: 1.35; font-weight: var(--fw-bold); text-wrap: balance; }
+.tl-time { flex: 0 0 auto; font-weight: var(--fw-bold); font-size: var(--fs-base); color: var(--sea); font-variant-numeric: tabular-nums; }
+.tl-title { margin: 0; font-size: var(--fs-lg); line-height: 1.35; font-weight: var(--fw-bold); text-wrap: balance; }
 .tl-tags { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
 /* Chọn phương án A/B/C */
 .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -80,18 +80,16 @@
 
 /* khung giờ dạng thẻ gọn: bấm tiêu đề để mở / gập */
 .tl-head { cursor: pointer; align-items: flex-start; }   /* tiêu đề là nút (inline-block): canh trên, không canh theo dòng cuối */
-.tl-head .tl-time, .tl-head .tl-chev { line-height: 20px; }
+.tl-head .tl-time { line-height: 23px; }   /* bằng dòng đầu tiêu đề (17px × 1.35) */
 .tl-toggle { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tl-toggle:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; border-radius: 4px; }
-.tl-chev { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: var(--fs-lg); line-height: 1; transition: transform .15s; }
-.tl.open .tl-chev { transform: rotate(90deg); }
-/* nút "Xem ảnh": khung có ảnh (thấy được khi thẻ đang gập); đặt trước mũi tên, đẩy sang phải */
+/* nút "Xem ảnh": khung có ảnh (thấy được khi thẻ đang gập); đẩy sang phải */
 .tl-pics { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
 .tl-pics:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 /* nút "Bản đồ" cùng kiểu với "Xem ảnh"; nút đầu tiên đẩy sang phải */
 .tl-map { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
 .tl-map:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
-.tl-map + .tl-pics, .tl-pics + .tl-chev, .tl-map + .tl-chev { margin-left: 0; }
+.tl-map + .tl-pics { margin-left: 0; }
 .tl-sum { margin: 3px 0 0; color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl.open .tl-sum, .tl.open .tl-opts { display: none; }
 /* lựa chọn A/B/C khi thẻ gập: mỗi lựa chọn một ô nhỏ có chữ cái; tên dài thì cắt "…", không đủ chỗ thì xuống dòng */
@@ -107,8 +105,8 @@
 .tl.now .tl-dot { background: var(--sea); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--sea-soft); }
 .badge.now { background: var(--sea); color: var(--on-accent); }
 
-/* menu ⋯ của khung giờ (chế độ Sửa): Sửa, Lên trên, Xuống dưới */
-.sl-wrap { position: relative; flex: 0 0 auto; }
+/* menu ⋯ của khung giờ (chế độ Sửa): Sửa; tự đẩy sang phải */
+.sl-wrap { position: relative; flex: 0 0 auto; margin-left: auto; }
 .sl-more { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .sl-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 2px; min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); box-shadow: var(--shadow); }
 .sl-pop[hidden] { display: none; }
@@ -260,16 +258,14 @@ body.map-full-open { overflow: hidden; }
 .map-more[open] > summary { margin-bottom: 6px; }
 .map-more .map-pick { margin-top: 0; }
 .map-more .mp-h { font-weight: var(--fw-regular); color: var(--muted); }
-/* "Bản đồ" / "Xem ảnh" dạng chữ nhỏ, không viền (bớt rối khi lặp lại ở mọi khung); hai chữ cách nhau bằng dấu "·" */
-#itinerary .tl-map, #itinerary .tl-pics { padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--sea); font-weight: var(--fw-bold); font-size: var(--fs-sm); line-height: 20px; }   /* to, đậm (người dùng yêu cầu 16/12) */
-#itinerary .tl-map:hover, #itinerary .tl-pics:hover { text-decoration: underline; }
-#itinerary .tl-map + .tl-pics::before { content: "·"; margin: 0 5px 0 1px; color: var(--muted); text-decoration: none; display: inline-block; }
-/* dòng tóm tắt + "Bản đồ · Xem ảnh" bên phải; khung có A/B/C thì dòng này nằm dưới các ô lựa chọn, canh phải */
-.tl-foot { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; }
-.tl-foot .tl-sum { flex: 1 1 auto; min-width: 0; margin: 0; }
-.tl-links { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: baseline; }
-.tl.open .tl-foot .tl-sum { display: none; }
-#itinerary .tl-links .tl-map, #itinerary .tl-links .tl-pics { margin-left: 0; }
+/* "Bản đồ" / "N ảnh": nút viên thuốc trên dòng riêng dưới tóm tắt (người dùng chọn 17/12) — cao ~26px, gọn (người dùng yêu cầu thu gọn 17/12),
+   tóm tắt / ghi chú được đủ chiều ngang; khung có A/B/C thì dòng nút nằm dưới các ô lựa chọn */
+.tl-foot { display: flex; margin-top: 6px; }
+.tl-links { display: flex; flex-wrap: wrap; gap: 6px; }
+#itinerary .tl-map, #itinerary .tl-pics { margin: 0; min-height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--sea) 45%, transparent); border-radius: var(--r-pill); background: var(--sea-soft);
+  color: var(--sea); font-weight: var(--fw-bold); font-size: var(--fs-xs); line-height: 1; }
+#itinerary .tl-map:active, #itinerary .tl-pics:active { scale: .97; }
 
 /* lựa chọn đã chốt: dòng "✓ Đã chốt …" (editor: Hiện / Ẩn lựa chọn khác, Bỏ chốt); nút "✓ Chốt lựa chọn A" trong từng lựa chọn */
 .opt-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); font-size: var(--fs-sm); color: var(--text); }
