@@ -123,7 +123,7 @@
   // Tải toàn bộ chuyến theo slug. Ném lỗi nếu không thấy chuyến hoặc mạng lỗi (để app.js rơi về Sheet / bản lưu).
   // Một yêu cầu duy nhất (lồng các bảng con qua khoá ngoại). Nếu thiếu cột/bảng tuỳ chọn thì thử bản đơn giản hơn.
   const NESTED = (opts) => `select=id,title,intro,fund_holder_id,nights${opts.extra.map(c => "," + c).join("")},` +
-    `members:members!members_trip_id_fkey(id,name,deposit_amount${opts.primary ? ",is_primary" : ""}),` +
+    `members:members!members_trip_id_fkey(id,name,deposit_amount${opts.primary ? ",is_primary" : ""}${opts.position ? ",position" : ""}),` +
     `cost_settings(*),` +
     // slots ↔ choices có 2 đường nối từ db/025 (choices.slot_id và slots.chosen_choice_id): phải chỉ rõ khoá ngoại, không thì PostgREST trả 300 (PGRST201)
     `days(*,slots(*,choices:choices!choices_slot_id_fkey(*,stops(*),images(*)),images(*))),` +
@@ -131,7 +131,8 @@
   async function load(cfg, fetchFn = fetch) {
     const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;
     // thử từ đầy đủ đến đơn giản: thiếu cột/bảng nào (chưa chạy migration) thì bỏ phần đó
-    const attempts = [{ primary: true, receipts: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] }, { primary: true, receipts: true, extra: ["qr_path", "tab_visibility"] }, { primary: true, receipts: true, extra: ["qr_path"] },
+    const attempts = [{ primary: true, receipts: true, position: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] },
+      { primary: true, receipts: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] }, { primary: true, receipts: true, extra: ["qr_path", "tab_visibility"] }, { primary: true, receipts: true, extra: ["qr_path"] },
       { primary: true, receipts: true, extra: [] }, { primary: false, receipts: false, extra: [] }];
     let row, lastErr;
     for (const o of attempts) {
@@ -140,7 +141,9 @@
     }
     if (!row && lastErr) throw lastErr;
     if (!row) throw new Error(`Không thấy chuyến "${cfg.slug}" trong Supabase`);
-    const { members = [], days = [], costs = [], cost_settings } = row;
+    const { days = [], costs = [], cost_settings } = row;
+    // thứ tự thành viên theo cột position (db/027); chưa có số thì đứng cuối, giữ thứ tự cũ
+    const members = (row.members || []).map((m, i) => [m, i]).sort((a, b) => (a[0].position ?? 1e9) - (b[0].position ?? 1e9) || a[1] - b[1]).map(x => x[0]);
     const settings = Array.isArray(cost_settings) ? cost_settings[0] : cost_settings;
     const trip = { id: row.id, budget_vnd: row.budget_vnd, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id, nights: row.nights, qr_path: row.qr_path, tab_visibility: row.tab_visibility, stays: row.stays };
     return toItinerary({ trip, members, days, costs, settings, url: cfg.url });

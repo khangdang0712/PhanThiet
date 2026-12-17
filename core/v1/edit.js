@@ -81,26 +81,6 @@ function openSuggestPick(i) {
   dlg._pick = it; addCloseX(dlg);
 }
 
-/* ---------- Mã QR chuyển khoản (tab Chi phí) ---------- */
-// editor tải ảnh QR mới: nén, lưu vào bucket qr, cập nhật trips.qr_path, xoá ảnh cũ
-async function uploadQr(file) {
-  const msg = $("qr-msg");
-  await checkEditor();
-  if (!canEdit()) { if (msg) msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
-  try {
-    if (msg) msg.textContent = "Đang tải ảnh…";
-    const old = TRIP.qrPath;
-    const path = `${TRIP.slug}/qr-${Date.now()}.jpg`;
-    await storageReq("POST", path, await shrinkImage(file, 800), "qr");
-    await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ qr_path: path }), headers: { Prefer: "return=minimal" } });
-    if (old) await storageReq("DELETE", old, null, "qr").catch(() => {});
-    TRIP.qrPath = path;
-    renderCosts();
-    openQr();
-    $("qr-msg").textContent = "Đã cập nhật mã QR.";
-  } catch (e) { if (msg) msg.textContent = "Không tải được: " + e.message; }
-}
-
 /* ---------- Danh sách "Sửa khoản" và hộp sửa chi phí ---------- */
 let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ trên máy này, trong lúc mở trang)
 
@@ -345,7 +325,6 @@ async function storageReq(method, path, body, bucket = "receipts") {
 }
 
 document.addEventListener("change", e => {
-  if (e.target.id === "qr-file") { if (e.target.files[0]) uploadQr(e.target.files[0]); return; }
   if (e.target.id !== "rc-file") return;
   for (const f of e.target.files) rcPending.push({ file: f, preview: URL.createObjectURL(f) });
   e.target.value = "";
@@ -859,18 +838,25 @@ async function deleteSlot() {
   } catch (e) { msg.textContent = "Không xoá được: " + e.message; }
 }
 
-// đổi thứ tự khung giờ: đánh lại vị trí 1, 2, 3… theo thứ tự mới (chỉ cập nhật những khung bị đổi)
-async function moveSlot(di, si, dir) {
-  const slots = ITINERARY[di].slots, j = si + dir;
-  if (j < 0 || j >= slots.length) return;
-  await checkEditor();
+// đổi thứ tự khung giờ (kéo thả): order = chỉ số cũ theo thứ tự mới; đánh lại vị trí 1, 2, 3… (chỉ cập nhật những khung bị đổi).
+// Giờ đứng yên theo vị trí (người dùng yêu cầu 17/12): khung chuyển tới vị trí k nhận giờ cũ của vị trí k, nên giờ trong ngày vẫn tăng dần
+async function setSlotOrder(di, order) {
   if (!canEdit()) return;
-  const order = slots.slice();
-  [order[si], order[j]] = [order[j], order[si]];
+  const old = ITINERARY[di].slots, slots = order.map(i => old[i]);
+  // khoản chi ước tính gắn vào khung theo ngày + giờ: tiền đi theo khung, nên khoản đang ở giờ cũ của khung chuyển sang giờ mới.
+  // Tìm hết các khoản trước khi ghi (tránh khoản vừa chuyển giờ bị chuyển tiếp lần nữa)
+  const hm = t => String(t || "").trim().replace(/^0(?=\d:)/, ""), dayNo = Number(String(ITINERARY[di].day).replace(/\D/g, ""));
+  const costMoves = [];
+  for (const [k, x] of slots.entries()) if (hm(x.time) && hm(x.time) !== hm(old[k].time))
+    for (const c of (TRIP.costRows || [])) if (c.kind === "estimate" && c.day_number === dayNo && hm(c.time_label) === hm(x.time)) costMoves.push([c.id, old[k].time || null]);
   try {
-    for (const [k, x] of order.entries()) {
-      if (x._pos !== k + 1) await sbFetch(`/rest/v1/slots?id=eq.${x._id}`, { method: "PATCH", body: JSON.stringify({ position: k + 1 }), headers: { Prefer: "return=minimal" } });
+    for (const [k, x] of slots.entries()) {
+      const body = {};
+      if (x._pos !== k + 1) body.position = k + 1;
+      if ((x.time || "") !== (old[k].time || "")) body.time_label = old[k].time || null;
+      if (Object.keys(body).length) await sbFetch(`/rest/v1/slots?id=eq.${x._id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
     }
+    for (const [id, t] of costMoves) await sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ time_label: t }), headers: { Prefer: "return=minimal" } });
     await reloadAfterEdit();
   } catch (e) { $("itinerary").insertAdjacentHTML("afterbegin", `<p class="ed-msg">Không đổi được thứ tự: ${esc(e.message)}</p>`); }
 }
@@ -1137,6 +1123,93 @@ function mailProblem(id) {
 // gõ email: sai thì khoá nút Lưu và hiện dòng đỏ
 document.addEventListener("input", e => { if (e.target.id === "mem-mail") EDIT_CLICK.mailCheck(); });
 
+let memMoveTimer = 0, memMoveSaved = null, memMovedOnce = false;   // lưu thứ tự thành viên gộp nhiều lần đổi; lần đầu ghi số cho cả nhóm
+// đổi thứ tự thành viên (kéo thả): vẽ lại ngay, lưu một lần sau khi ngừng ~0,8 giây, ghi members.position (db/027) cho người bị đổi số
+function setMemberOrder(order) {
+  memMoveSaved ||= [...TRIP.members];   // thứ tự đã lưu, để biết ai đổi số và để hoàn lại khi lỗi
+  TRIP.members = order; renderMembersTab();
+  clearTimeout(memMoveTimer);
+  memMoveTimer = setTimeout(async () => {
+    const saved = memMoveSaved, cur = [...TRIP.members]; memMoveSaved = null;
+    try {
+      for (const [k, n] of cur.entries()) if (saved.indexOf(n) !== k || !memMovedOnce)
+        await sbFetch(`/rest/v1/members?id=eq.${TRIP.memberIds[n]}`, { method: "PATCH", body: JSON.stringify({ position: k }), headers: { Prefer: "return=minimal" } });
+      memMovedOnce = true;
+      if ($("mem-msg")) $("mem-msg").textContent = "Đã lưu thứ tự.";
+    } catch (e) { TRIP.members = saved; renderMembersTab("Không đổi được thứ tự: " + e.message + " (cần chạy db/027_member_position.sql)"); }
+  }, 800);
+}
+// kéo thả đổi thứ tự, dùng chung cho các danh sách (chuột và cảm ứng, pointer events):
+// - giữ nút ⠿ (.drag-handle) là kéo ngay; giữ yên một dòng ~0,35 giây cũng bắt đầu kéo (rung nhẹ nếu máy hỗ trợ), vuốt nhanh vẫn là cuộn trang
+// - dòng đang kéo đi theo ngón tay bằng transform, các dòng khác trượt mềm nhường chỗ; không vẽ lại DOM khi đang kéo
+// - kéo sát mép trên / dưới màn hình thì trang tự cuộn; nhả tay thì dòng trượt vào chỗ rồi mới gọi drop(thứ tự mới)
+// Chỉ dòng có nút ⠿ mới kéo được (nút chỉ vẽ cho editor). Thêm danh sách mới: một dòng trong SORTABLES.
+const SORTABLES = [
+  { row: "#members-tab li.mt-row", key: r => r.dataset.name, drop: order => setMemberOrder(order) },
+  { row: "#itinerary li.tl", key: r => r.dataset.s, drop: (order, li) => setSlotOrder(+li.querySelector(".drag-handle").dataset.d, order.map(Number)) },
+];
+let drag = null, press = null, dragJustEnded = false;
+function dragStart(li, cfg, y) {
+  const ul = li.parentNode, rows = [...ul.children].filter(r => r.matches(cfg.row)), from = rows.indexOf(li);
+  if (rows.length < 2 || from < 0) return;
+  drag = { li, cfg, rows, from, to: from, startY: y, y, scroll0: scrollY, h: li.getBoundingClientRect().height,
+    mids: rows.map(r => { const b = r.getBoundingClientRect(); return b.top + scrollY + b.height / 2; }) };
+  ul.classList.add("sorting"); li.classList.add("dragging");
+  navigator.vibrate?.(15);
+  dragLoop();
+}
+function dragMove(y) {
+  const d = drag; if (!d) return; d.y = y;
+  const dy = y - d.startY + scrollY - d.scroll0;
+  d.li.style.transform = `translateY(${dy}px)`;
+  const c = d.mids[d.from] + dy;   // tâm dòng đang kéo (toạ độ trang)
+  let to = d.from;
+  while (to < d.rows.length - 1 && c > d.mids[to + 1]) to++;
+  while (to > 0 && c < d.mids[to - 1]) to--;
+  if (to === d.to) return; d.to = to;
+  d.rows.forEach((r, k) => { if (r !== d.li) r.style.transform = k > d.from && k <= to ? `translateY(${-d.h}px)` : k < d.from && k >= to ? `translateY(${d.h}px)` : ""; });
+}
+function dragLoop() {   // tự cuộn khi kéo gần mép màn hình
+  const d = drag; if (!d) return;
+  const edge = 70, v = d.y < edge ? -(edge - d.y) / 5 : d.y > innerHeight - edge ? (d.y - innerHeight + edge) / 5 : 0;
+  if (v) { scrollBy(0, v); dragMove(d.y); }
+  requestAnimationFrame(dragLoop);
+}
+function dragEnd() {
+  const d = drag; if (!d) return; drag = null;
+  dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 50);   // không để cú nhả tay thành cú bấm (mở / gập khung giờ)
+  const order = d.rows.map(d.cfg.key), [m] = order.splice(d.from, 1); order.splice(d.to, 0, m);
+  // trượt vào đúng chỗ: tổng chiều cao các dòng bị vượt qua
+  const passed = d.to > d.from ? d.rows.slice(d.from + 1, d.to + 1) : d.rows.slice(d.to, d.from);
+  const dist = passed.reduce((a, r) => a + r.getBoundingClientRect().height, 0) * (d.to > d.from ? 1 : -1);
+  d.li.classList.remove("dragging"); d.li.classList.add("dropping");
+  d.li.style.transform = `translateY(${dist}px)`;
+  setTimeout(() => {
+    d.li.parentNode?.classList.remove("sorting");
+    d.li.classList.remove("dropping"); d.rows.forEach(r => r.style.transform = "");
+    if (d.to !== d.from) d.cfg.drop(order, d.li);
+  }, 160);
+}
+const sortOf = t => { for (const c of SORTABLES) { const li = t.closest?.(c.row); if (li?.querySelector(".drag-handle")) return [li, c]; } return []; };
+document.addEventListener("pointerdown", e => {
+  if (drag || e.button > 0) return;
+  const [li, cfg] = sortOf(e.target); if (!li) return;
+  if (e.target.closest(".drag-handle")) { e.preventDefault(); dragStart(li, cfg, e.clientY); return; }
+  if (e.target.closest("input, textarea, select, a, [role=menu], .opt-panel, .tl-more")) return;
+  clearTimeout(press?.t);
+  press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; dragStart(li, cfg, e.clientY); }, 350) };
+});
+document.addEventListener("pointermove", e => {
+  if (drag) { dragMove(e.clientY); return; }
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.t); press = null; }   // vuốt = cuộn trang
+});
+const pressEnd = () => { if (press) { clearTimeout(press.t); press = null; } dragEnd(); };
+document.addEventListener("pointerup", pressEnd);
+document.addEventListener("pointercancel", pressEnd);
+document.addEventListener("click", e => { if (dragJustEnded) { e.stopPropagation(); e.preventDefault(); } }, true);
+// đang kéo thì chặn cuộn trang bằng ngón tay (cần passive: false) và chặn menu khi giữ lâu
+document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", e => { if (drag || sortOf(e.target)[0]) e.preventDefault(); });
 const EDIT_CLICK = {
   mailCheck() {
     const btn = document.querySelector(".mem-mail-save"); if (!btn) return;

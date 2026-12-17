@@ -163,3 +163,13 @@ dialog:modal { position: fixed; inset: 0; margin: auto; }
 
 /* chữ nhấn (b, strong): ép về mức đậm chung; trình duyệt mặc định là "bolder" (ra 900, lệch trên Arial) */
 b, strong { font-weight: var(--fw-bold); }
+
+/* kéo thả đổi thứ tự (edit.js, SORTABLES): nút ⠿ đầu dòng chặn cuộn trang khi chạm (touch-action: none);
+   dòng đang kéo nổi lên đi theo ngón tay, các dòng khác trượt mềm nhường chỗ; giữ lâu không bôi chọn chữ */
+.drag-handle { flex: none; width: 32px; align-self: stretch; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-md); line-height: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.drag-handle, .sorting > * { -webkit-touch-callout: none; }
+.sorting { user-select: none; -webkit-user-select: none; }
+.sorting > * { transition: transform .18s ease; }
+.sorting > .dragging { transition: none; position: relative; z-index: 5; background: var(--surface-2); box-shadow: var(--shadow); border-radius: var(--r-sm); scale: 1.02; }
+.sorting > .dragging .drag-handle { cursor: grabbing; color: var(--text); }
+.sorting > .dropping { position: relative; z-index: 5; transition: transform .15s ease; }

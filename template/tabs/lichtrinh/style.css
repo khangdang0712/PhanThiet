@@ -312,3 +312,6 @@ body.map-full-open { overflow: hidden; }
 .live-dlg .live-who { margin: 0 0 6px; font-size: var(--fs-sm); }
 .live-dlg .live-msg { margin: 0 0 6px; min-height: 1em; font-size: var(--fs-sm); color: var(--muted); }
 .live-dlg .live-msg.err { color: var(--bad); }
+
+/* nút ⠿ kéo thả khung giờ (chế độ Sửa; kiểu chung ở base.css) */
+.tl-head .drag-handle { width: 24px; margin-left: -6px; }

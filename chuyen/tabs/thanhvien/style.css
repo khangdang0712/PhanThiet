@@ -37,6 +37,8 @@
 #members-tab .mem-pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-regular); text-align: left; cursor: pointer; }
 #members-tab .mem-pop button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 #members-tab .mem-pop .mem-del { color: var(--bad); border: 0; }
+/* menu ⋯: chia nhóm bằng vạch mờ */
+#members-tab .mem-sep { margin: 4px 2px; border: 0; border-top: 1px solid var(--line); }
 #members-tab .mem-pop .sure { color: var(--warn); font-weight: var(--fw-bold); }
 .mt-btn-ghost { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer; }
 .mt-editing { gap: 8px; }
@@ -132,3 +134,8 @@
 /* email đăng nhập của thành viên (chế độ Sửa, db/026) và dòng báo lỗi đỏ */
 .mt-mail { display: block; width: 100%; color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .mt-msg.err { color: var(--bad); }
+
+/* dòng thành viên có nút ⠿ kéo thả (kiểu chung ở base.css) */
+#members-tab .mt-row { gap: 4px; flex-wrap: nowrap; }
+#members-tab .mt-row .mt-who { flex: 1; min-width: 0; }
+#members-tab button.mem-drag { margin-left: -8px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-xl); }   /* không viền, to cho dễ chạm */

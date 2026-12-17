@@ -301,13 +301,6 @@ button.ed-item { cursor: pointer; }
 .formula-parts b { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 .formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
 
-.qr-open { margin-left: 8px; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea);
-  font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); vertical-align: middle; cursor: pointer; }
-.qr-body { text-align: center; }
-.qr-img { display: block; width: min(260px, 100%); height: auto; margin: 0 auto 12px; border-radius: var(--r-sm); background: var(--on-accent); }
-.qr-empty { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-sm); }
-.qr-up { display: inline-flex; margin: 0 0 8px; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea);
-  font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 
 /* icon người chi: tô theo màu chữ bên cạnh */
 .ico-person { width: 1em; height: 1em; vertical-align: -0.125em; fill: currentColor; }
