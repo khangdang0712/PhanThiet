@@ -153,10 +153,35 @@
   /* ---------- Giao diện ---------- */
   let dlg, map, layer, me, autoTurn = false;   // me: chấm vị trí + nón hướng (meDot của app.js, dùng chung mọi bản đồ)   // autoTurn: đang tự xoay theo hướng đi (để phân biệt với người dùng xoay tay)
   const canRotate = () => typeof map?.setBearing === "function";
-  function turnTo(deg) {                         // bearing = −hướng đi → hướng đi nằm phía trên màn hình
+  // xoay bản đồ để hướng đi nằm thẳng phía trên màn hình (bearing = −hướng đi). Xoay mượt ~0,4 giây theo chiều gần nhất;
+  // lệch dưới 6° thì bỏ qua, để bản đồ không rung khi GPS / đường nhảy nhẹ.
+  let turnAnim = 0;
+  function turnTo(deg) {
     if (!canRotate()) return;
-    autoTurn = true;
-    try { map.setBearing((360 - deg) % 360); } finally { autoTurn = false; }
+    const from = map.getBearing() || 0, to = (360 - deg) % 360;
+    let diff = ((to - from + 540) % 360) - 180;   // -180..180: quay theo chiều ngắn nhất
+    if (Math.abs(diff) < 6) return;
+    cancelAnimationFrame(turnAnim);
+    const t0 = performance.now(), dur = 400;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;   // chậm dần ở cuối
+      autoTurn = true;
+      try { map.setBearing((from + diff * e + 360) % 360); } finally { autoTurn = false; }
+      if (k < 1) turnAnim = requestAnimationFrame(step);
+    };
+    turnAnim = requestAnimationFrame(step);
+  }
+  // hướng của con đường phía trước: từ điểm đang đứng (đã chiếu lên đường) tới điểm cách ~40 m dọc theo đường.
+  // Nhìn trước một đoạn nên vừa quẹo xong là bản đồ thẳng theo con đường mới, không bị lắc theo từng đoạn ngắn của tuyến.
+  function roadBearing(r, i, t, ahead = 40) {
+    const at = (j, u) => [r.path[j][0] + u * (r.path[j + 1][0] - r.path[j][0]), r.path[j][1] + u * (r.path[j + 1][1] - r.path[j][1])];
+    const here = r.path[i + 1] ? at(i, t) : r.path[i];
+    const want = r.cum[i] + t * ((r.cum[i + 1] ?? r.cum[i]) - r.cum[i]) + ahead;
+    let j = i;
+    while (j < r.path.length - 2 && r.cum[j + 1] < want) j++;
+    const seg = (r.cum[j + 1] ?? r.cum[j]) - r.cum[j];
+    const tip = r.path[j + 1] ? at(j, seg ? Math.max(0, Math.min(1, (want - r.cum[j]) / seg)) : 1) : r.path[j];
+    return dist(here, tip) > 3 ? bearingOf(here, tip) : null;
   }
   function unfollow() { if (st.nav) { st.nav.follow = false; q(".dir-recenter").hidden = false; } }
   const q = sel => dlg.querySelector(sel);
@@ -286,6 +311,7 @@
     q(".dir-start").textContent = "▶ Bắt đầu đi";
     dlg.querySelectorAll(".dir-steps li.cur").forEach(li => li.classList.remove("cur"));
     if (st.fromKey !== "me") me?.hide();
+    cancelAnimationFrame(turnAnim);   // đang xoay dở thì dừng
     if (canRotate() && map.getBearing()) map.resetNorth?.({ animate: false });   // thôi dẫn đường → bản đồ về hướng Bắc
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     setTimeout(() => map?.invalidateSize(), 50);
@@ -316,9 +342,6 @@
     const gpsH = p.coords.heading != null && !isNaN(p.coords.heading) && (p.coords.speed || 0) > 1.2 ? p.coords.heading : null;
     me.show(pos, acc, gpsH);                      // hướng GPS dùng cho nón khi máy không có la bàn
     if (nav.follow) map.setView(pos, Math.max(map.getZoom(), 17), { animate: true });
-    // hướng đi: hướng của GPS khi đang chạy (> ~4 km/h), không có thì hướng đoạn đường đang đi (đặt ở dưới, sau khi biết vị trí trên đường)
-    const gpsHead = gpsH;
-    if (nav.follow && gpsHead != null) turnTo(gpsHead);
     setMsg("");
     if (dist(pos, r.to) < 30) return arrived();
     const near = nearest(r, pos, nav.cur);
@@ -327,9 +350,11 @@
     nav.off = offRoute ? nav.off + 1 : 0;
     if (offRoute && (nav.first || nav.off >= 2) && Date.now() - nav.rerouted > 15000) { nav.first = false; reroute(pos); return; }
     nav.first = false;
+    if (offRoute && nav.follow && gpsH != null) turnTo(gpsH);   // lệch đường: xoay theo hướng đang đi (GPS, khi đang di chuyển)
     if (offRoute) { q(".dir-nav-ico").textContent = "⚠️"; q(".dir-nav-dist").textContent = "Đang lệch đường"; q(".dir-nav-text").textContent = "Quay lại đường màu xanh, hoặc chờ tìm đường mới…"; return; }
     nav.cur = near.i;
-    if (nav.follow && gpsHead == null && r.path[near.i + 1]) turnTo(bearingOf(r.path[near.i], r.path[near.i + 1]));
+    // đúng đường: bản đồ xoay thẳng theo con đường phía trước (quẹo xong là thẳng theo đường mới); cuối đường thì theo GPS
+    if (nav.follow) { const rb = roadBearing(r, near.i, near.t); if (rb != null) turnTo(rb); else if (gpsH != null) turnTo(gpsH); }
     const along = r.cum[near.i] + near.t * ((r.cum[near.i + 1] ?? r.cum[near.i]) - r.cum[near.i]);
     const k = r.steps.findIndex((s, x) => x > 0 && r.cum[s.i] > along + 5);
     const step = r.steps[k < 0 ? r.steps.length - 1 : k], toStep = Math.max(0, r.cum[step.i] - along), left = Math.max(0, r.total - along);

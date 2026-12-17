@@ -674,7 +674,7 @@ function loadDirections() {
     css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=5", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
-    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), ensureTab("lichtrinh"), loadScript(new URL("directions.js?v=8", CORE_URL))]);   // tab Lịch trình: CSS chấm vị trí
+    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), ensureTab("lichtrinh"), loadScript(new URL("directions.js?v=9", CORE_URL))]);   // tab Lịch trình: CSS chấm vị trí
     directionsReady.catch(() => { directionsReady = null; css.remove(); });
   }
   return directionsReady;
