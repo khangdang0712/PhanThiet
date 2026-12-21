@@ -1200,7 +1200,7 @@ function openCommon() {
     <h3>Chi phí chung (${c.commonItems.length} khoản)</h3>
     <ul class="settle-list">${c.commonItems.map(i => `<li><span>${esc(i.label)}${i.note ? `<small class="col-note-txt">${esc(i.note)}</small>` : ""}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
       ${c.reserve ? `<li><span>Dự phòng ${c.pct}%</span><b class="amt">${fmtVnd(c.reserve)}</b></li>` : ""}
-      <li class="spent-total"><span>Tổng</span><b class="amt">${fmtVnd(c.common + c.reserve)}</b></li>
+      <li class="spent-total common-total"><span>Tổng</span><b class="amt">${fmtVnd(c.common + c.reserve)}</b></li>
       <li class="spent-total"><span>Mỗi người (÷ ${c.n})</span><b class="amt">${fmtVnd(c.commonEach)}</b></li></ul>
     ${c.partial.length ? `<p class="how-ex">Không gồm ${c.partial.length} khoản có người không góp hoặc chia riêng (cột riêng trong bảng).</p>` : ""}
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
@@ -1263,6 +1263,27 @@ function openFormula(m) {
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
+// tách phần của người m trong một cột chia riêng theo từng món (db/036) — dùng TripLogic.lineParts.
+// Khung giờ có nhiều khoản: khoản có dòng món thì tách theo món, khoản chia tay theo số tiền riêng, khoản thường chia đều.
+// round: phần chênh giữa tổng các món và số đã lưu (làm tròn hoặc sửa tay sau khi chia)
+function shareBreakdown(p, m) {
+  const ids = TRIP.memberIds || {}, keys = Object.values(ids), me = ids[m], nameOf = id => Object.keys(ids).find(n => ids[n] === id) || "?";
+  const rows = (p.ids || []).map(id => (TRIP.costRows || []).find(r => r.id === id)).filter(Boolean);
+  if (!me || !rows.length || !rows.some(r => r.lines?.length)) return null;
+  const used = [], unused = [], who = w => w.length === keys.length ? "cả nhóm" : w.length === 1 ? `chỉ ${nameOf(w[0])}` : `${w.length} người`;
+  for (const r of rows) {
+    const pre = rows.length > 1 ? `${dayTag(r.label)}: ` : "";
+    if (r.lines?.length) TripLogic.lineParts(r.lines, keys, me).forEach(x => {
+      // "(64.900 ÷ 2 người)", "(388.300 ÷ 9 người · cả nhóm)", "(393.800 · chỉ Tường Oanh)"
+      const n = x.who.length, t = `${pre}${x.label || "Món"} (${numVn(x.amount)}${n > 1 ? ` ÷ ${n} người${n === keys.length ? " · cả nhóm" : ""}` : ` · ${who(x.who)}`})`;
+      if (x.part) used.push({ text: t, part: x.part }); else unused.push(`${x.label || "Món"} (${who(x.who)})`);
+    });
+    else if (r.shares) { if (r.shares[me] > 0) used.push({ text: `${pre}số tiền riêng`, part: r.shares[me] }); }
+    else if (!(r.excluded || []).includes(me)) { const n = keys.filter(k => !(r.excluded || []).includes(k)).length; used.push({ text: `${pre}${numVn(r.amount_vnd)} ÷ ${n} người`, part: Math.round(r.amount_vnd / n) }); }
+  }
+  const round = Math.round(p.shares[m] - used.reduce((t, x) => t + x.part, 0));
+  return { used, unused, round };
+}
 // popup cách tính một ô trong bảng quyết toán: col = "common" (Chi phí chung), "part" (khoản riêng thứ k), "after" (Tổng/người)
 function openColFormula(col, m, k) {
   const c = formulaCtx, r = formulaRows.find(x => x.m === m); if (!c || !r) return;
@@ -1277,15 +1298,23 @@ function openColFormula(col, m, k) {
   } else if (col === "part") {
     const p = c.partial[k]; if (!p) return;
     title = p.label;
-    if (p.shares && p.shares[m] > 0) {
+    const bd = p.shares && p.shares[m] > 0 ? shareBreakdown(p, m) : null;
+    if (bd && bd.used.length) {
+      // chia theo món: liệt kê từng món người này dùng, chia cho mấy người, phần của họ
+      formula = `${p.label} của ${m} = phần các món ${m} dùng`;
+      steps = `${bd.used.map(x => numVn(x.part)).join(" + ")}${bd.round ? ` ${bd.round > 0 ? "+" : "−"} ${numVn(Math.abs(bd.round))}` : ""} = <b>${numVn(p.shares[m])}</b>`;
+    } else if (p.shares && p.shares[m] > 0) {
       formula = `${p.label} = Số tiền riêng của ${m}`;
       steps = `<b>${numVn(p.shares[m])}</b>`;
     } else if (!p.shares && p.payers.includes(m)) {
       formula = `${p.label} = Số tiền ÷ Số người góp`;
       steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
     } else { formula = `${m} được miễn khoản này`; steps = `<b>0</b>`; }
-    parts = [li("Số tiền", p.amount), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`];
-    if (p.shares) note = "Khoản chia theo số tiền từng người (không chia đều).";
+    parts = bd && bd.used.length
+      ? [...bd.used.map(x => li(x.text, x.part).replace("<li>", `<li class="fp-line">`)), ...(bd.round ? [li("Làm tròn / chỉnh tay", bd.round).replace("<li>", `<li class="fp-line">`)] : []), li("Tổng hoá đơn", p.amount).replace("<li>", `<li class="fp-total">`)]
+      : [li("Số tiền", p.amount), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`];
+    if (bd && bd.used.length) note = bd.unused.length ? `${m} không dùng: ${bd.unused.join("; ")}.` : "";
+    else if (p.shares) note = "Khoản chia theo số tiền từng người (không chia đều).";
   } else {
     const mine = c.partial.map((p, i) => ({ ...p, v: r.s[i] })).filter(p => p.v), exempt = c.partial.filter((p, i) => !r.s[i]);
     title = `${m}: Tổng/người`;
@@ -1356,7 +1385,7 @@ function memberTables(items, members) {
     // xếp theo tên A→Z kiểu tiếng Việt (Ă, Â, Đ… đúng chỗ; "ngày 2" trước "ngày 10")
     commonItems: items.filter(i => !partial.includes(i)).map(i => ({ label: fullLabel(i), amount: i.amount, note: costNotes(i).join(" · ") }))
       .sort((a, b) => a.label.localeCompare(b.label, "vi", { numeric: true, sensitivity: "base" })),
-    partial: partial.map(i => ({ label: shortLabel(i), amount: i.amount, payers: payers(i),
+    partial: partial.map(i => ({ label: shortLabel(i), amount: i.amount, payers: payers(i), ids: i.ids,
       shares: i.shares ? Object.fromEntries(members.map(m => [m, shareOf(i, m)])) : null })) };
   const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
   const d = settle ? " detail" : "";
@@ -2282,7 +2311,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=160` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=164` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

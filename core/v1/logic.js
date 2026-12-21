@@ -77,7 +77,17 @@
     return out;
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, shareGap, linesToShares };
+  // phần của MỘT người trong từng dòng món (cùng cách chia với linesToShares): để hiện "xem cách tính" rõ từng món.
+  // trả về [{ label, amount, who: [key…] người dùng món, part: phần của key (0 nếu không dùng) }]
+  // vd lineParts([{ label: "Nước", amount: 350000, members: [a..g] }], [a..i], "a") → [{ label: "Nước", amount: 350000, who: [a..g], part: 50000 }]
+  function lineParts(lines, keys, key) {
+    return (lines || []).map(l => {
+      const who = keys.filter(k => (l.members || []).includes(k)), i = who.indexOf(key);
+      return { label: l.label, amount: Number(l.amount) || 0, who, part: i >= 0 ? splitEven(Number(l.amount) || 0, who.length)[i] : 0 };
+    });
+  }
+
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, shareGap, linesToShares, lineParts };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -289,6 +289,13 @@ button.ed-item { cursor: pointer; }
 .settle-group .settle-list { padding: 4px 12px; }
 .settle-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .settle-list li:last-child { border-bottom: 0; }
+/* popup "Chi phí chung": danh sách dài (14+ khoản) → dòng thấp, chữ nhỏ để vừa một màn hình điện thoại */
+#common-dlg .settle-list li { padding: 3px 0; font-size: var(--fs-xs); line-height: 1.3; }
+#common-dlg .settle-list li.spent-total { padding: 5px 0; font-size: var(--fs-sm); }
+#common-dlg h3 { margin-bottom: 6px; }
+/* dòng Tổng nổi bật (cùng kiểu "Tổng hoá đơn" ở popup cách tính) */
+#common-dlg .settle-list li.common-total { margin-top: 4px; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: var(--sea-soft); font-weight: var(--fw-bold); }
+#common-dlg .settle-list li.common-total b { color: var(--sea); }
 .settle-list .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ======================================================================
@@ -301,6 +308,11 @@ button.ed-item { cursor: pointer; }
 .formula-parts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .formula-parts li { display: flex; justify-content: space-between; gap: 12px; color: var(--text); font-size: var(--fs-base); }
 .formula-parts b { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+/* từng món của khoản chia theo món: chữ nhỏ hơn cho gọn (tên món + VAT thường dài) */
+.formula-parts li.fp-line { font-size: var(--fs-sm); line-height: 1.35; }
+/* dòng "Tổng hoá đơn": nổi bật (nền nhạt + chữ màu nhấn) để tách khỏi danh sách món */
+.formula-parts li.fp-total { margin-top: 4px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); font-weight: var(--fw-bold); }
+.formula-parts li.fp-total b { color: var(--sea); }
 .formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
 
 
