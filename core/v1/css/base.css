@@ -181,7 +181,12 @@ b, strong { font-weight: var(--fw-bold); }
 /* ---------- Đang xử lý (thêm / sửa / xoá đang gửi lên): vòng xoay tròn giữa màn hình + vòng quay trên nút vừa bấm (app.js busyStart) ---------- */
 #busy-spin { position: fixed; top: 50%; left: 50%; z-index: 2000; width: 56px; height: 56px; margin: -28px 0 0 -28px; box-sizing: border-box; pointer-events: none;
   border-radius: 50%; background: var(--sea-soft); border: 1px solid var(--line); box-shadow: var(--shadow-pop); }
+/* vòng xoay dự phòng khi ảnh người nhảy chưa tải; tải rồi (.has-clip): chỉ còn người nhảy, không khung, có bóng mờ cho nổi trên mọi nền */
 #busy-spin::after { content: ""; position: absolute; inset: 12px; border: 3px solid var(--sea); border-right-color: transparent; border-radius: 50%; animation: busy-spin .7s linear infinite; }
+#busy-spin img { display: none; }
+#busy-spin.has-clip { width: 106px; height: 180px; margin: -90px 0 0 -53px; border-radius: 0; background: none; border: 0; box-shadow: none; }
+#busy-spin.has-clip::after { display: none; }
+#busy-spin.has-clip img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px var(--text)) drop-shadow(0 4px 10px var(--scrim)); }
 #busy-spin[hidden] { display: none; }
 /* nút giữ nguyên kích thước: ẩn chữ (text-fill trong suốt, màu chữ vẫn dùng cho vòng quay), vòng quay nằm giữa nút */
 button.is-busy { position: relative; pointer-events: none; -webkit-text-fill-color: transparent; }

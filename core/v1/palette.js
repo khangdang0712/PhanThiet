@@ -22,6 +22,9 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} },
   };
+  // hiệu ứng khi lưu / sửa / xoá (app.js busyStart đọc localStorage "busy-style"): người nhảy (mặc định) hoặc vòng xoay; chỉ áp dụng cho máy này
+  const BUSY = [{ b: "", name: "🕺 Người nhảy" }, { b: "spin", name: "◌ Vòng xoay" }];
+  const busyStyle = () => ls.get("busy-style") === "spin" ? "spin" : "";
   const name = p => (PALETTES.find(x => x.p === p) || PALETTES[0]).name;
   // bảng màu đang áp dụng: lựa chọn trên máy trước, không có thì mặc định chung (lưu đệm để có ngay khi tải)
   const siteDefault = () => ls.get("palette-site") || "";
@@ -68,6 +71,8 @@
       <div class="sug-list">
         <button type="button" class="sug-item pal-use" data-p="__site"><span class="sug-main"><b>Theo mặc định chung</b>${mine === null ? ` <small>· đang dùng</small>` : ""}</span></button>
         ${PALETTES.map(row).join("")}</div>
+      <h4 class="pal-h">Hiệu ứng khi lưu</h4>
+      <div class="sug-list">${BUSY.map(x => `<button type="button" class="sug-item busy-use" data-b="${esc(x.b)}"><span class="sug-main"><b>${esc(x.name)}</b>${x.b === busyStyle() ? ` <small>· đang dùng</small>` : ""}</span></button>`).join("")}</div>
       <div class="cost-dlg-btns"><span class="grow"></span>${admin ? `<button type="button" class="pal-site" data-p="${esc(cur)}">Đặt làm mặc định cho cả trang</button>` : ""}<button type="button" class="pal-close">Đóng</button></div></form>`;
     dlg.showModal();
   }
@@ -79,6 +84,8 @@
       else { ls.set("palette", use.dataset.p); applyPalette(use.dataset.p); }
       use.closest("dialog").close(); return;
     }
+    const bu = e.target.closest?.(".busy-use");
+    if (bu) { if (bu.dataset.b) ls.set("busy-style", bu.dataset.b); else ls.del("busy-style"); bu.closest("dialog").close(); return; }
     const site = e.target.closest?.(".pal-site");
     if (site) {
       site.disabled = true;

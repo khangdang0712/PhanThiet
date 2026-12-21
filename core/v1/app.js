@@ -1630,7 +1630,19 @@ function busyStart() {
   if (busyN++) return;
   clearTimeout(busyOff);
   let sp = $("busy-spin");
-  if (!sp) { sp = Object.assign(document.createElement("div"), { id: "busy-spin" }); sp.setAttribute("role", "status"); sp.setAttribute("aria-label", "Đang xử lý…"); }
+  if (!sp) {
+    // khung loading: người nhảy đã tách nền (media/loading.webp, ảnh động WebP nền trong suốt, 26 khung, 83 KB) lặp lại;
+    // chỉ tải lần đầu có thao tác lưu. Ảnh chưa tải xong / lỗi thì vẫn thấy vòng xoay
+    sp = Object.assign(document.createElement("div"), { id: "busy-spin" }); sp.setAttribute("role", "status"); sp.setAttribute("aria-label", "Đang xử lý…");
+  }
+  // chọn trong popup 🎨 (palette.js, localStorage "busy-style"): "spin" = chỉ vòng xoay, không tải ảnh người nhảy
+  const wantClip = store(() => localStorage.getItem("busy-style"), null) !== "spin", im = sp.querySelector("img");
+  if (wantClip && !im && !sp.dataset.clipFailed) {
+    const img = Object.assign(document.createElement("img"), { alt: "", decoding: "async", src: new URL("media/loading.webp?v=1", CORE_URL).href });
+    img.addEventListener("load", () => sp.classList.add("has-clip"));
+    img.addEventListener("error", () => { img.remove(); sp.classList.remove("has-clip"); sp.dataset.clipFailed = "1"; });
+    sp.appendChild(img);
+  } else if (!wantClip && im) { im.remove(); sp.classList.remove("has-clip"); }
   // popup <dialog> nằm ở lớp trên cùng: đặt vòng xoay vào popup đang mở cuối cùng, không thì vào body
   const host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
   if (sp.parentElement !== host) host.appendChild(sp);
