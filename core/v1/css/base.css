@@ -184,10 +184,17 @@ b, strong { font-weight: var(--fw-bold); }
 /* vòng xoay dự phòng khi ảnh người nhảy chưa tải; tải rồi (.has-clip): chỉ còn người nhảy, không khung, có bóng mờ cho nổi trên mọi nền */
 #busy-spin::after { content: ""; position: absolute; inset: 12px; border: 3px solid var(--sea); border-right-color: transparent; border-radius: 50%; animation: busy-spin .7s linear infinite; }
 #busy-spin img { display: none; }
-#busy-spin.has-clip { width: 106px; height: 180px; margin: -90px 0 0 -53px; border-radius: 0; background: none; border: 0; box-shadow: none; }
+#busy-spin.has-clip { width: 124px; height: 203px; margin: -102px 0 0 -62px; border-radius: 0; background: none; border: 0; box-shadow: none; }
 #busy-spin.has-clip::after { display: none; }
 #busy-spin.has-clip img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px var(--text)) drop-shadow(0 4px 10px var(--scrim)); }
 #busy-spin[hidden] { display: none; }
+/* chờ 3 giây khi khách (chưa đăng nhập) mở tab Chi phí: người nhảy giữa màn hình như loading lúc lưu (không phủ trang), nội dung tab ẩn tạm */
+.cost-gate { position: fixed; top: 50%; left: 50%; z-index: 2000; width: 124px; height: 203px; margin: -102px 0 0 -62px; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.cost-gate img { display: none; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px var(--text)) drop-shadow(0 4px 10px var(--scrim)); }
+.cost-gate.has-clip img { display: block; }
+.cost-gate.has-clip .cg-spin { display: none; }
+.cost-gate .cg-spin { width: 32px; height: 32px; box-sizing: border-box; border: 3px solid var(--sea); border-right-color: transparent; border-radius: 50%; animation: busy-spin .7s linear infinite; }
+.cost-wait { visibility: hidden; }
 /* nút giữ nguyên kích thước: ẩn chữ (text-fill trong suốt, màu chữ vẫn dùng cho vòng quay), vòng quay nằm giữa nút */
 button.is-busy { position: relative; pointer-events: none; -webkit-text-fill-color: transparent; }
 button.is-busy * { visibility: hidden; }

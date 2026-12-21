@@ -1638,7 +1638,7 @@ function busyStart() {
   // chọn trong popup 🎨 (palette.js, localStorage "busy-style"): "spin" = chỉ vòng xoay, không tải ảnh người nhảy
   const wantClip = store(() => localStorage.getItem("busy-style"), null) !== "spin", im = sp.querySelector("img");
   if (wantClip && !im && !sp.dataset.clipFailed) {
-    const img = Object.assign(document.createElement("img"), { alt: "", decoding: "async", src: new URL("media/loading.webp?v=1", CORE_URL).href });
+    const img = Object.assign(document.createElement("img"), { alt: "", decoding: "async", src: new URL("media/loading.webp?v=2", CORE_URL).href });
     img.addEventListener("load", () => sp.classList.add("has-clip"));
     img.addEventListener("error", () => { img.remove(); sp.classList.remove("has-clip"); sp.dataset.clipFailed = "1"; });
     sp.appendChild(img);
@@ -2370,7 +2370,27 @@ function ensureTab(key) {
   });
   return tabLoading[key];
 }
+// khách chưa đăng nhập mở tab Chi phí lần đầu (mỗi lần tải trang): xem người nhảy 3 giây rồi mới thấy nội dung (người dùng yêu cầu 21/12).
+// Luôn là người nhảy, không theo lựa chọn "Hiệu ứng khi lưu". 3 giây tính từ lúc ảnh hiện; ảnh lỗi thì vẫn chờ 3 giây với vòng xoay
+let costGateDone = false;
+function costGate() {
+  costGateDone = true;
+  const g = Object.assign(document.createElement("div"), { id: "cost-gate", className: "cost-gate" });
+  g.setAttribute("role", "status"); g.setAttribute("aria-label", "Đang mở Chi phí…");
+  // giống loading lúc lưu: chỉ người nhảy giữa màn hình, không phủ trang; trong lúc chờ ẩn tạm nội dung tab Chi phí
+  g.innerHTML = `<span class="cg-spin" aria-hidden="true"></span><img alt="" decoding="async">`;
+  document.body.appendChild(g);
+  const panel = $(TABS.chiphi); panel?.classList.add("cost-wait");
+  const im = g.querySelector("img"); let started = false;
+  const go = () => { if (started) return; started = true; setTimeout(() => { g.remove(); panel?.classList.remove("cost-wait"); }, 3000); };
+  im.addEventListener("load", () => { g.classList.add("has-clip"); go(); });
+  im.addEventListener("error", go);
+  setTimeout(go, 5000);   // ảnh tải quá lâu: vẫn mở sau tối đa 5 + 3 giây
+  im.src = new URL("media/loading.webp?v=2", CORE_URL).href;
+}
 function showTab(name, push) {
+  // đọc cả phiên đã lưu trên máy: lần showTab đầu tiên chạy trước loadSession()
+  if (name === "chiphi" && !costGateDone && !(session?.access_token || storedSession()?.access_token)) costGate();
   if (push) autoTabDone = true;   // người dùng đã tự chọn tab: không tự chuyển tab mặc định nữa (vd tab Lịch trình tải xong sau)
   ensureTab(name);
   Object.entries(TABS).forEach(([key, id]) => {
