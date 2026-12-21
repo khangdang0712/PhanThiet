@@ -1508,10 +1508,13 @@ function costCards(items) {
 
 function renderCosts() {
   if (!costModePicked) costMode = tripPhase() === "before" ? "est" : "act";   // từ ngày bắt đầu chuyến: mặc định Thực tế
+  // từ ngày đi trở đi: ẩn "Chi phí ước tính", chỉ xem / sửa Thực tế — cả ở chế độ sửa (người dùng yêu cầu 21/12)
+  const showEst = tripPhase() === "before";
+  if (!showEst) costMode = "act";
   if (!tabLoaded.chiphi) return;   // HTML của tab Chi phí chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   const mode = costMode, items = costItems(mode), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
-  const modeBar = `<div class="cost-mode" role="tablist">
+  const modeBar = !showEst ? "" : `<div class="cost-mode" role="tablist">
       <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Chi phí ước tính</button>
       <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button></div>`;
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
@@ -1582,7 +1585,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=25", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=26", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1595,22 +1598,27 @@ function captureSessionFromHash() {
   history.replaceState(null, "", location.pathname + location.search + "#chiphi");
 }
 /* ---------- Đang xử lý: khi thêm / sửa / xoá đang gửi lên Supabase ----------
-   thanh chạy mỏng trên cùng (html.is-saving) + vòng quay trên nút vừa bấm (.is-busy, không bấm lại được) cho tới khi xong cả lúc tải lại dữ liệu.
+   vòng xoay tròn giữa màn hình (#busy-spin; nằm trong popup đang mở để không bị popup che) + vòng quay trên nút vừa bấm (.is-busy, không bấm lại được) cho tới khi xong cả lúc tải lại dữ liệu.
    Gọi qua busyStart() / busyEnd() (đếm lồng nhau); nút chỉ đánh dấu nếu vừa được bấm trong 1,5 giây trước đó */
 let busyN = 0, busyBtn = null, busyAt = 0, busyMark = null, busyOff = 0;
 document.addEventListener("click", e => { const b = e.target.closest?.("button"); if (b) { busyBtn = b; busyAt = Date.now(); } }, true);
 function busyStart() {
   if (busyN++) return;
   clearTimeout(busyOff);
-  document.documentElement.classList.add("is-saving");
+  let sp = $("busy-spin");
+  if (!sp) { sp = Object.assign(document.createElement("div"), { id: "busy-spin" }); sp.setAttribute("role", "status"); sp.setAttribute("aria-label", "Đang xử lý…"); }
+  // popup <dialog> nằm ở lớp trên cùng: đặt vòng xoay vào popup đang mở cuối cùng, không thì vào body
+  const host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
+  if (sp.parentElement !== host) host.appendChild(sp);
+  sp.hidden = false;
   if (!busyMark && busyBtn?.isConnected && Date.now() - busyAt < 1500) { busyMark = busyBtn; busyMark.classList.add("is-busy"); busyMark.setAttribute("aria-busy", "true"); }
 }
 function busyEnd() {
   if (--busyN > 0) return;
   busyN = 0;
-  // chờ một nhịp: các yêu cầu nối tiếp nhau (lưu khoản → xoá người miễn → …) không làm thanh nhấp nháy
+  // chờ một nhịp: các yêu cầu nối tiếp nhau (lưu khoản → xoá người miễn → …) không làm vòng xoay nhấp nháy
   busyOff = setTimeout(() => {
-    document.documentElement.classList.remove("is-saving");
+    const sp = $("busy-spin"); if (sp) sp.hidden = true;
     busyMark?.classList.remove("is-busy"); busyMark?.removeAttribute("aria-busy"); busyMark = null;
   }, 250);
 }
@@ -1914,7 +1922,7 @@ const GRP_MAX = 40;      // độ dài tối đa tên nhóm
 const rcBtn = (r, cls = "") => `<button type="button" class="${cls}rc-open" data-src="${esc(JSON.stringify(r.receipts.map(x => x.url)))}" data-title="${esc(dayTag(r.label))}" aria-label="Xem ${r.receipts.length} ảnh hoá đơn của ${esc(r.label)}" title="Xem hoá đơn">📷 ${r.receipts.length} ảnh</button>`;
 function costGroupsHtml(rows, edit) {
   const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
-  // trong nhóm sắp theo ngày (Chung trước) rồi theo giờ; khoản không có giờ xuống cuối
+  // trong nhóm: theo thứ tự đã kéo thả (costs.position), rồi theo ngày (Chung trước), rồi theo giờ; khoản không có giờ xuống cuối
   const timeKey = r => r.time_label ? r.time_label.padStart(5, "0") : "99:99";
   const actBtns = r => `<button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button>` +
     `<button type="button" class="ed-act cost-rm" data-id="${esc(r.id)}" aria-label="Xoá khoản ${esc(r.label)}" title="Xoá">🗑</button>`;
@@ -1927,14 +1935,18 @@ function costGroupsHtml(rows, edit) {
     const inner = `<span class="ed-no">${i + 1}</span>
           <span class="ed-main"><span class="ed-title">${esc(dayTag(r.label))}${r.receipts?.length && !edit ? ` ${rcBtn(r)}` : ""}</span>
           <span class="ed-sub">${sub}<span class="ed-who-m">${sub ? " · " : ""}${whoHtml}</span></span>${per}</span>
-          <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span>`;
-    // Sửa khoản: dòng là một nút nên nút xem hoá đơn đặt cạnh (không lồng nút trong nút)
-    return edit ? `<li><button type="button" class="cost-edit ed-item" data-id="${esc(r.id)}">${inner}</button>${r.receipts?.length ? rcBtn(r, "ed-act ") : ""}${actBtns(r)}</li>`
+          ${edit ? "" : `<b>${fmtVnd(r.amount_vnd)}</b>`}<span class="ed-who">${whoHtml}</span>`;
+    // Sửa khoản: dòng là một nút nên nút xem hoá đơn đặt cạnh (không lồng nút trong nút);
+    // thứ tự: nội dung | (📷 n ảnh, số tiền) | ⧉ 🗑 → số tiền luôn thẳng một cột dù khoản có ảnh hay không
+    // (điện thoại: ảnh nằm dưới số tiền cho tên khoản đủ chỗ; màn rộng: ảnh đứng trước số tiền)
+    return edit ? `<li data-id="${esc(r.id)}"><button type="button" class="drag-handle" aria-label="Kéo để đổi vị trí khoản ${esc(r.label)}" title="Kéo để đổi vị trí">⠿</button><button type="button" class="cost-edit ed-item ed-noamt" data-id="${esc(r.id)}">${inner}</button><span class="ed-right">${r.receipts?.length ? rcBtn(r, "ed-act ") : ""}<button type="button" class="cost-edit ed-amt" data-id="${esc(r.id)}" tabindex="-1">${fmtVnd(r.amount_vnd)}</button></span>${actBtns(r)}</li>`
       : `<li><div class="ed-item">${inner}</div></li>`;
   };
   const groupHtml = (g, gi) => {
+    // đã kéo thả (position > 0) thì theo thứ tự đó; khoản chưa có thứ tự (mới thêm, hoặc chưa từng kéo) đứng sau, theo ngày rồi giờ
+    const posKey = r => r.position > 0 ? r.position : 1e9;
     const list = rows.filter(r => (r.group_name || "Khác") === g)
-      .sort((a, b) => (a.day_number || 0) - (b.day_number || 0) || timeKey(a).localeCompare(timeKey(b)));
+      .sort((a, b) => posKey(a) - posKey(b) || (a.day_number || 0) - (b.day_number || 0) || timeKey(a).localeCompare(timeKey(b)));
     const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
     const key = (edit ? "edg:" : "dtg:") + g;   // nhớ đóng / mở riêng cho Sửa khoản và Chi tiết
     return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
@@ -2311,7 +2323,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=164` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=168` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

@@ -106,8 +106,19 @@ button.ed-item { cursor: pointer; }
 .ed-act { flex: 0 0 auto; display: flex; justify-content: center; align-items: center; width: 28px; padding: 0; border: 0;
   background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .ed-act.cost-dup { color: var(--sea); }
+/* kéo thả đổi thứ tự khoản trong nhóm (nút ⠿ đầu dòng; kiểu chung .drag-handle / .sorting ở base.css) */
+.ed-list li > .drag-handle { width: 22px; margin-right: -6px; font-size: var(--fs-sm); }
+.ed-hint { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
+#cost-order-msg { margin: 0 0 6px; color: var(--bad); font-size: var(--fs-sm); }
+#cost-order-msg:empty { display: none; }
 /* nút 📷 n ảnh: xem ảnh hoá đơn của khoản ngay tại chỗ */
 .ed-act.rc-open { width: auto; padding: 0 6px; color: var(--sea); font-size: var(--fs-xs); font-weight: var(--fw-bold); white-space: nowrap; }
+/* Sửa khoản: số tiền nằm ngoài nội dung, ngay trước ⧉ 🗑 → thẳng một cột (ảnh đứng trước số tiền) */
+.ed-noamt { grid-template-areas: "no title" "no sub" "no per"; grid-template-columns: 30px minmax(0, 1fr); }
+.ed-right { flex: 0 0 auto; display: flex; flex-direction: column-reverse; justify-content: center; align-items: flex-end; gap: 2px; }
+.ed-right .ed-act.rc-open { padding: 0 6px; }
+.ed-amt { flex: 0 0 auto; padding: 0 6px 0 4px; border: 0; background: none; color: var(--text); font: inherit;
+  font-size: var(--fs-sm); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 
 /* màn rộng: xếp cột như bảng (STT, nội dung, số tiền, người chi) */
 @media (min-width: 600px) {
@@ -115,6 +126,8 @@ button.ed-item { cursor: pointer; }
   .ed-item > b { align-self: center; }
   .ed-who { display: block; grid-area: who; align-self: center; overflow: hidden; color: var(--who); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
   .ed-who-m { display: none; }
+  .ed-right { flex-direction: row; align-items: center; justify-content: flex-end; min-width: 168px; }
+  .ed-noamt { grid-template-columns: 30px minmax(0, 1fr) 120px; grid-template-areas: "no title who" "no sub who" "no per who"; }
 }
 
 /* hàng "＋ Thêm nhóm" dưới nhóm cuối, dính khối nhóm như một nhóm nữa */

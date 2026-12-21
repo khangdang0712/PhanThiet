@@ -161,6 +161,7 @@ function editorList() {
         ${rows.length ? `<button type="button" class="ed-fold-btn" data-open="${allOpen(rows) ? "0" : "1"}">${allOpen(rows) ? "▸ Đóng hết nhóm" : "▾ Mở hết nhóm"}</button>` : ""}
       </div>
       ${unpaid ? `<p class="ed-count"><em class="ed-bad">${unpaid} khoản chưa có người chi</em></p>` : ""}
+      ${rows.length > 1 ? `<p class="ed-hint">Giữ ⠿ (hoặc giữ yên một dòng) rồi kéo để đổi thứ tự trong nhóm.</p>` : ""}<p class="ed-msg err" id="cost-order-msg" role="alert"></p>
       ${!rows.length ? `<p class="ed-empty">Chưa có khoản nào.</p>`
         : costGroupsHtml(rows, true)}
     </div>`;
@@ -1321,7 +1322,22 @@ function setMemberOrder(order) {
 const SORTABLES = [
   { row: "#members-tab li.mt-row", key: r => r.dataset.name, drop: order => setMemberOrder(order) },
   { row: "#itinerary li.tl", key: r => r.dataset.s, drop: (order, li) => setSlotOrder(+li.querySelector(".drag-handle").dataset.d, order.map(Number)) },
+  { row: "#costs .ed-body .ed-list > li", key: r => r.dataset.id, drop: order => setCostOrder(order) },
 ];
+// Sửa khoản: kéo thả trong một nhóm → ghi costs.position = 1..n cho cả nhóm (cột có sẵn từ db/001), vẽ lại ngay rồi lưu
+async function setCostOrder(ids) {
+  const rows = TRIP.costRows || [], old = new Map(rows.map(r => [r.id, r.position]));
+  ids.forEach((id, k) => { const r = rows.find(x => x.id === id); if (r) r.position = k + 1; });
+  renderCosts();
+  try {
+    for (const [k, id] of ids.entries()) if (old.get(id) !== k + 1)
+      await sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ position: k + 1 }), headers: { Prefer: "return=minimal" } });
+    await reloadAfterEdit();   // để bảng quyết toán / chi tiết cũng theo thứ tự mới
+  } catch (e) {
+    rows.forEach(r => { if (old.has(r.id)) r.position = old.get(r.id); }); renderCosts();
+    const m = $("cost-order-msg"); if (m) m.textContent = "Không đổi được thứ tự: " + e.message;
+  }
+}
 let drag = null, press = null, dragJustEnded = false;
 function dragStart(li, cfg, y) {
   const ul = li.parentNode, rows = [...ul.children].filter(r => r.matches(cfg.row)), from = rows.indexOf(li);
