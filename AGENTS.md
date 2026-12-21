@@ -60,7 +60,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
   - Kiểm tra ở trình duyệt chỉ để báo sớm; dữ liệu quan trọng nên có ràng buộc trong database (`check`) khi thêm bảng / cột mới.
 - **Số tiền:** hiển thị có dấu chấm phân cách hàng nghìn (1.000.000), không hiện 1000000.
 - **Ô nhập tiền** (người dùng yêu cầu 15/12): luôn dựng bằng `moneyField(attrs, value, presets)` trong `core/v1/app.js` — có chữ "đ" và nút ✕ trong ô,
-  hàng nút số có sẵn hợp ngữ cảnh (bộ số trong `MONEY_PRESETS`; bấm là điền số đó), vẫn gõ được số lẻ (123.456) và gõ tắt "150k", "1,5tr", "2tr5"
+  hàng nút số có sẵn hợp ngữ cảnh (bộ số trong `MONEY_PRESETS`; bấm là điền số đó) — riêng ô Thành tiền của khoản chi không có hàng nút (người dùng bỏ 21/12 vì tiền toàn số lẻ), vẫn gõ được số lẻ (123.456) và gõ tắt "150k", "1,5tr", "2tr5"
   (đổi thành số khi rời ô, lúc gõ có dòng "= 1.500.000đ"). Đọc số tiền bằng `moneyValue()`, không bỏ chữ bằng `replace(/\D/g, "")` ("1,5tr" sẽ thành 15).
 - **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
@@ -75,6 +75,9 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Tiền cọc** hiển thị dạng "Tiền đã cọc: mỗi người …" (không liệt kê tổng cọc).
 - **Số người đi** lấy từ số thành viên thật, không ghi cố định trong code hay dữ liệu.
 - **Gợi ý tên khoản** theo nhóm nằm trong `costSuggest` của `data.js` từng chuyến, không viết cứng trong `core/`.
+- **Khoản không chia đều** (db/035): số tiền từng người nằm ở bảng `cost_shares`; tổng các phần phải bằng số tiền khoản (web khoá Lưu nếu lệch).
+  Người 0đ là không góp và vẫn ghi vào `cost_excluded_members`. Tính phần từng người bằng hàm thuần trong `logic.js` (`evenShares`, `shareGap`, `linesToShares`), không tính trong chuỗi HTML.
+  Dòng món trên hoá đơn (db/036 `cost_lines`) chỉ để xem / sửa lại cách chia; quyết toán luôn đọc `cost_shares`.
 
 ## Cấu trúc
 
@@ -143,7 +146,7 @@ template/                     khung để tạo chuyến mới
 ## Backend và database (Supabase)
 
 - **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
-- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` → `027_member_position` → `028_phan_thiet_day2_noon` → `029_phan_thiet_drop_white_dunes` → `030_phan_thiet_day2_final` → `031_phan_thiet_day2_castle` → `032_phan_thiet_day3_lunch` → `033_phan_thiet_day3_sights` → `034_phan_thiet_day2_doc_dai` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` → `027_member_position` → `028_phan_thiet_day2_noon` → `029_phan_thiet_drop_white_dunes` → `030_phan_thiet_day2_final` → `031_phan_thiet_day2_castle` → `032_phan_thiet_day3_lunch` → `033_phan_thiet_day3_sights` → `034_phan_thiet_day2_doc_dai` → `035_cost_shares` → `036_cost_lines` → `037_cost_place` → `038_cost_note` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
 - **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
 - **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.
 - **Tiền lưu số nguyên VND** (`bigint`), không lưu chữ.

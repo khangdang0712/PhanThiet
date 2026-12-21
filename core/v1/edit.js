@@ -193,13 +193,13 @@ function costGroups() {
 // nhóm đã có khớp với chữ đang gõ (bỏ qua hoa thường, dấu, khoảng trắng) — để không tạo nhóm trùng
 const sameGroup = v => costGroups().find(g => groupKey(g) === groupKey(v));
 
-// danh sách gợi ý "Tên khoản" theo nhóm đang chọn: gợi ý khai báo + tên khoản chuyến đã dùng trong nhóm đó
+// danh sách gợi ý "Tên khoản" theo nhóm đang chọn: chỉ các tên mặc định trong costSuggest (data.js) — không thêm tên khoản đã lưu
+// (người dùng 21/12: tên đã lưu kèm địa điểm / ngày như "Ăn tối Làng Chài Quán ngày 2" không cần gợi ý lại)
 function syncLabelOptions() {
   const g = document.querySelector('#cost-dlg input[name="group"]'), l = document.querySelector('#cost-dlg .pick-input[name="label"]');
   if (!g || !l) return;
   const grp = sameGroup(g.value) || g.value.trim();
-  const used = (TRIP.costRows || []).filter(r => groupKey(r.group_name) === groupKey(grp)).map(r => r.label);
-  l.closest(".pick").querySelector(".pick-list").dataset.options = JSON.stringify([...new Set([...((TRIP.costSuggest || {})[grp] || []), ...used])]);
+  l.closest(".pick").querySelector(".pick-list").dataset.options = JSON.stringify((TRIP.costSuggest || {})[grp] || []);
   // gõ tên gần giống nhóm đã có (khác hoa thường / dấu) → nhắc dùng nhóm cũ
   const hint = $("grp-hint"), same = sameGroup(g.value);
   if (hint) hint.innerHTML = same && same !== g.value.trim() ? `Đã có nhóm “${esc(same)}” — <button type="button" class="grp-use" data-v="${esc(same)}">dùng nhóm này</button>` : "";
@@ -317,6 +317,10 @@ async function shrinkImage(file, max = 1600) {
 }
 
 async function storageReq(method, path, body, bucket = "receipts") {
+  busyStart();
+  try { return await storageReqRaw(method, path, body, bucket); } finally { busyEnd(); }
+}
+async function storageReqRaw(method, path, body, bucket) {
   const cfg = TRIP.supabase;
   if (!session) throw new Error("chưa đăng nhập");
   const res = await fetch(`${cfg.url}/storage/v1/object/${bucket}/${path}`, { method, body,
@@ -356,11 +360,30 @@ function openCostDialog(row, copy) {
       ${names.map(n => `<option value="${esc(ids[n])}" ${payer === ids[n] ? "selected" : ""}>${esc(n)}</option>`).join("")}
       </select></span></label>
     </div>
-    ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], r.label)}
+    ${pickField("label", "Tên khoản <span class=\"req\">*</span>", (TRIP.costSuggest || {})[r.group_name] || [], baseLabel(r.label, r.place))}
+    <label><span class="lbl">Địa điểm</span><input type="text" name="place" maxlength="120" placeholder="vd Làng Chài Quán (không bắt buộc)" value="${esc(r.place || "")}"></label>
     <small class="label-hint"></small>
-    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 1.000.000"', r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : "", "cost")}</label>
+    <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 1.000.000"', r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : "", [])}</label>
     <details class="cost-ex"${(r.excluded || []).length ? " open" : ""}><summary>Ai không góp khoản này${(r.excluded || []).length ? ` (${r.excluded.length})` : ""}</summary>
       <div class="cost-ex-list">${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>
+    <label class="chk"><input type="checkbox" name="byshare" ${r.shares ? "checked" : ""}> Chia theo số tiền từng người</label>
+    <div class="share-list"${r.shares ? "" : " hidden"}>
+      <div class="share-mode" role="radiogroup" aria-label="Cách nhập">
+        <label><input type="radio" name="sharemode" value="lines" ${r.lines?.length ? "checked" : ""}><span>Theo món</span></label>
+        <label><input type="radio" name="sharemode" value="people" ${r.lines?.length ? "" : "checked"}><span>Theo người</span></label>
+      </div>
+      <div class="line-box">
+        <div class="line-list">${(r.lines || []).map(l => lineHtml(l)).join("")}</div>
+        <button type="button" class="line-add">＋ Thêm món</button>
+        <ul class="share-sum" aria-label="Phần từng người"></ul>
+      </div>
+      <div class="people-box">
+        <small class="share-note">Ghi 0 nếu người đó không góp; để trống thì nút "Chia đều phần còn lại" chia cho người đó.</small>
+        ${names.map(n => { const v = r.shares?.[ids[n]]; return `<div class="share-row"><span class="share-name">${esc(n)}</span>${moneyField(`name="share" data-id="${esc(ids[n])}" placeholder="trống" aria-label="Phần của ${esc(n)}"`, r.shares ? Number(v || 0).toLocaleString("vi-VN") : "", [])}</div>`; }).join("")}
+      </div>
+      <button type="button" class="share-rest" hidden></button>
+    </div>
+    <small class="grp-hint" id="share-hint"></small>
     ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
     <fieldset><legend>Ảnh hoá đơn</legend>
       <div class="rc-thumbs" id="rc-thumbs"></div>
@@ -380,20 +403,25 @@ function openCostDialog(row, copy) {
 function dupCostRow(row) {
   if (!row) return;
   openCostDialog(null, { kind: row.kind, group_name: row.group_name, label: row.label, amount_vnd: row.amount_vnd, day_number: row.day_number,
-    time_label: row.time_label, payer_member_id: row.payer_member_id, is_optional: row.is_optional, excluded: [...(row.excluded || [])] });
+    time_label: row.time_label, place: row.place, payer_member_id: row.payer_member_id, is_optional: row.is_optional, excluded: [...(row.excluded || [])],
+    shares: row.shares ? { ...row.shares } : null, lines: row.lines ? row.lines.map(l => ({ ...l, members: [...l.members] })) : null });
 }
 
 // nhân bản trong form sửa: lấy giá trị đang có trong form (kể cả vừa sửa)
 function dupCost() {
   const f = document.querySelector("#cost-dlg form"); if (!f || !editing) return;
   const val = n => f.elements[n].value.trim(), amt = moneyValue(val("amount"));
-  openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), amount_vnd: amt ?? "",
+  openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), place: val("place"), amount_vnd: amt ?? "",
     day_number: f.elements.day.value === "" ? undefined : Number(f.elements.day.value) || null,
     payer_member_id: val("payer") || null, is_optional: !!f.elements.optional?.checked,
-    excluded: [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value) });
+    excluded: exMembers(f), shares: shareMapOf(f), lines: linesOf(f).map(({ label, amount, members }) => ({ label, amount, members })) });
 }
 
 async function reloadAfterEdit() {
+  busyStart();   // "đang xử lý" kéo dài tới khi dữ liệu mới đã vẽ xong
+  try { await reloadAfterEditRaw(); } finally { busyEnd(); }
+}
+async function reloadAfterEditRaw() {
   // dựng lại cả trang làm trang tạm ngắn lại, trình duyệt kẹp vị trí cuộn xuống cuối: giữ nguyên vị trí của người dùng
   const y = window.scrollY;
   await loadItinerary();
@@ -415,7 +443,103 @@ function costFormMissing(f) {
   if (!f.elements.day.value) miss.push("Ngày");
   if (!moneyValue(f.elements.amount.value)) miss.push("Thành tiền");
   if (!f.elements.payer.value) miss.push("Người chi");
+  if (byShare(f) && shareMode(f) === "lines" && !lineItems(f).length) miss.push("Dòng món");
+  if (byShare(f) && shareMode(f) === "people" && !Object.values(shareMapOf(f)).some(v => v > 0)) miss.push("Số tiền từng người");
   return miss;
+}
+
+/* ---------- Chia theo số tiền từng người (db/035) ---------- */
+const byShare = f => !!f.querySelector('input[name="byshare"]')?.checked;
+// cách nhập khi chia riêng: "lines" = theo dòng món trên hoá đơn, "people" = gõ số từng người
+const shareMode = f => f.querySelector('input[name="sharemode"]:checked')?.value || "people";
+const shareInputs = f => [...f.querySelectorAll('input[name="share"]')];
+// { id thành viên: số tiền } khi đang chia riêng, không thì null (ô trống = 0)
+const shareMapOf = f => byShare(f) ? Object.fromEntries(shareInputs(f).map(x => [x.dataset.id, moneyValue(x.value) || 0])) : null;
+// người không góp: chia riêng → người 0đ; chia đều → người được tick "Ai không góp"
+function exMembers(f) {
+  const sh = shareMapOf(f);
+  return sh ? Object.keys(sh).filter(id => !(sh[id] > 0)) : [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
+}
+/* ---------- Dòng món trên hoá đơn (db/036): món, số tiền, ai dùng → số tiền từng người ---------- */
+// mỗi dòng có 2 dạng: thu gọn (một hàng "Nước · 350.000đ · 7 người", bấm để sửa) và đang sửa (class open)
+function lineHtml(l = {}, open = false) {
+  const names = TRIP.members || [], ids = TRIP.memberIds || {}, who = l.members || names.map(n => ids[n]);
+  return `<div class="line-item${open ? " open" : ""}">
+    <button type="button" class="line-sum" aria-label="Sửa dòng món"></button>
+    <div class="line-edit">
+    <div class="line-top"><input type="text" class="line-name" name="line-name" maxlength="120" placeholder="Tên món, vd Nước" aria-label="Tên món" value="${esc(l.label || "")}">
+      <button type="button" class="line-del" aria-label="Xoá dòng món" title="Xoá dòng món">🗑</button></div>
+    ${moneyField('name="line-amt" placeholder="Số tiền món" aria-label="Số tiền món"', l.amount ? Number(l.amount).toLocaleString("vi-VN") : "", [])}
+    <div class="line-who-bar"><span>Ai dùng</span><button type="button" class="line-toggle">${names.every(n => who.includes(ids[n])) ? "Bỏ chọn tất cả" : "Chọn tất cả"}</button></div>
+    <div class="line-who">${names.map(n => `<label class="chk"><input type="checkbox" name="line-who" value="${esc(ids[n])}" ${who.includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div>
+    <button type="button" class="line-done">Xong</button>
+    </div>
+  </div>`;
+}
+// chữ trên hàng thu gọn của một dòng món: tên · số tiền · ai dùng (cả nhóm / n người · trừ … / chỉ …)
+function lineSummary(el, i) {
+  const names = TRIP.members || [], ids = TRIP.memberIds || {};
+  const raw = el.querySelector('input[name="line-amt"]').value, amt = moneyValue(raw);
+  const on = new Set([...el.querySelectorAll('input[name="line-who"]:checked')].map(x => x.value));
+  const inN = names.filter(n => on.has(ids[n])), outN = names.filter(n => !on.has(ids[n]));
+  const who = !inN.length ? "chưa chọn ai dùng" : !outN.length ? "cả nhóm"
+    : outN.length <= 3 && outN.length < inN.length ? `${inN.length} người · trừ ${outN.join(", ")}` : inN.length <= 3 ? `chỉ ${inN.join(", ")}` : `${inN.length} người`;
+  const bad = !amt || !inN.length;
+  el.querySelector(".line-sum").classList.toggle("bad", bad);
+  el.querySelector(".line-sum").innerHTML = `<span class="ls-name">${esc(cleanGroupName(el.querySelector(".line-name").value) || `Món ${i + 1}`)}</span>` +
+    `<b class="ls-amt">${amt ? fmtVnd(amt) : "chưa có số tiền"}</b><span class="ls-edit" aria-hidden="true">✎</span><small class="ls-who">${esc(who)}</small>`;
+}
+// mở một dòng để sửa, thu gọn các dòng khác
+function openLine(f, el) { lineItems(f).forEach(x => x.classList.toggle("open", x === el)); }
+const lineItems = f => [...f.querySelectorAll(".line-item")];
+// các dòng món đang nhập (chỉ khi đang chia riêng): tên đã làm sạch, số tiền, id người dùng
+function linesOf(f) {
+  if (!byShare(f) || shareMode(f) !== "lines") return [];
+  return lineItems(f).map((el, i) => {
+    const raw = el.querySelector('input[name="line-amt"]').value;
+    return { i, label: cleanGroupName(el.querySelector(".line-name").value).slice(0, 120), raw, amount: moneyValue(raw) || 0,
+      members: [...el.querySelectorAll('input[name="line-who"]:checked')].map(x => x.value) };
+  });
+}
+// nhập theo món: số tiền từng người tự tính từ các dòng (ô ẩn, chỉ đọc); theo người thì nhập tay.
+// chưa có dòng món nào thì giữ nguyên số đã gõ (đổi qua lại không mất số)
+function applyLines(f) {
+  const lines = linesOf(f), inputs = shareInputs(f), auto = byShare(f) && shareMode(f) === "lines";
+  inputs.forEach(x => { x.readOnly = auto; });
+  if (!auto || !lines.length) return;
+  const sh = TripLogic.linesToShares(lines.filter(l => l.amount > 0), inputs.map(x => x.dataset.id));
+  inputs.forEach(x => { x.value = sh[x.dataset.id].toLocaleString("vi-VN"); syncMoney(x); });
+}
+
+// lỗi của phần chia riêng (dòng đỏ, khoá Lưu): dòng món sai, số tiền không hiểu, tổng lệch Thành tiền
+function shareProblem(f) {
+  if (!byShare(f)) return "";
+  for (const l of linesOf(f)) {
+    const n = `Dòng món ${l.i + 1}${l.label ? ` (${l.label})` : ""}`;
+    if (l.raw.trim() && moneyValue(l.raw) == null) return `${n}: chưa hiểu số tiền — vd 150.000, 150k.`;
+    if (!l.amount) return `${n}: còn thiếu số tiền.`;
+    if (!l.members.length) return `${n}: chưa chọn ai dùng.`;
+  }
+  if (shareMode(f) === "lines" && !lineItems(f).length) return "";
+  const bad = shareMode(f) === "people" && shareInputs(f).find(x => x.value.trim() && moneyValue(x.value) == null);
+  if (bad) return `Chưa hiểu số tiền của ${bad.closest(".share-row").querySelector(".share-name").textContent} — vd 150.000, 150k.`;
+  const total = moneyValue(f.elements.amount.value), sh = shareMapOf(f);
+  if (!total || !Object.values(sh).some(v => v > 0)) return "";
+  const gap = TripLogic.shareGap(total, sh);
+  return gap > 0 ? `Tổng từng người còn thiếu ${fmtVnd(gap)} so với Thành tiền.` : gap < 0 ? `Tổng từng người đang thừa ${fmtVnd(-gap)} so với Thành tiền.` : "";
+}
+// vừa bật "chia theo từng người" mà chưa nhập gì: điền sẵn phần chia đều cho người đang góp, rồi sửa từng ô
+function prefillShares(f) {
+  // chỉ điền một lần mỗi lần bật (xoá hết để nhập lại thì không tự điền lại); tắt rồi bật lại thì điền lại
+  const inputs = shareInputs(f), total = moneyValue(f.elements.amount.value);
+  if (!byShare(f)) { delete f.dataset.prefilled; return; }
+  if (shareMode(f) !== "people") return;
+  if (f.dataset.prefilled || inputs.some(x => x.value.trim())) { f.dataset.prefilled = "1"; return; }
+  if (!total) return;
+  f.dataset.prefilled = "1";
+  const out = new Set([...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value));
+  const even = TripLogic.evenShares(total, inputs.map(x => x.dataset.id).filter(id => !out.has(id)));
+  inputs.forEach(x => { x.value = (even[x.dataset.id] || 0).toLocaleString("vi-VN"); syncMoney(x); });
 }
 
 // ảnh chụp nội dung form (và ảnh hoá đơn đang chờ / đã đánh dấu xoá) lúc mở; so với bây giờ để biết đã đổi chưa
@@ -425,21 +549,55 @@ const costSnapshot = f => JSON.stringify([[...new FormData(f)], rcPending.length
 
 // cập nhật nút Lưu (disable) và dòng thông báo đỏ theo trạng thái hiện tại của form
 // tên khoản lưu vào database: khoản gắn ngày thì thêm "ngày N" vào sau (Ăn trưa + Ngày 1 → Ăn trưa ngày 1); "Chung" thì giữ nguyên
-const labelForDay = (label, day) => {
-  const base = String(label || "").replace(/\s+ngày \d+$/i, "").trim();
+// "Tên khoản" (bỏ "ngày N" và địa điểm ở cuối nếu có) — để mở sửa chỉ còn "Ăn tối", lưu lại không bị lặp
+const baseLabel = (label, place) => {
+  let base = String(label || "").replace(/\s+ngày \d+$/i, "").trim();
+  const p = cleanGroupName(place);
+  if (p && base.toLocaleLowerCase("vi").endsWith(" " + p.toLocaleLowerCase("vi"))) base = base.slice(0, -p.length - 1).trim();
+  return base;
+};
+// tên lưu vào database: Tên khoản + Địa điểm + "ngày N" (Ăn tối + Làng Chài Quán + Ngày 1 → Ăn tối Làng Chài Quán ngày 1); "Chung" thì không có ngày
+const labelForDay = (label, day, place = "") => {
+  const p = cleanGroupName(place), base = [baseLabel(label, p), p].filter(Boolean).join(" ");
   return day ? `${base} ngày ${day}` : base;
 };
 
 function refreshCostForm() {
   const f = document.querySelector("#cost-dlg form"); if (!f) return;
-  const miss = costFormMissing(f), msg = $("cost-dlg-msg");
+  // chia riêng: ẩn "Ai không góp" (người 0đ là không góp), hiện danh sách số tiền
+  prefillShares(f);
+  applyLines(f);
+  lineItems(f).forEach((it, i) => {   // chữ nút chọn / bỏ chọn tất cả và hàng thu gọn của từng dòng món
+    it.querySelector(".line-toggle").textContent = [...it.querySelectorAll('input[name="line-who"]')].every(x => x.checked) ? "Bỏ chọn tất cả" : "Chọn tất cả";
+    lineSummary(it, i);
+  });
+  const sharing = byShare(f), mode = shareMode(f), byLines = sharing && mode === "lines";
+  f.querySelector("details.cost-ex").hidden = sharing;
+  f.querySelector(".share-list").hidden = !sharing;
+  f.querySelector(".line-box").hidden = mode !== "lines";
+  f.querySelector(".people-box").hidden = mode !== "people";
+  // theo món: bảng gọn phần từng người (người 0đ gộp một dòng "Không góp")
+  const names = TRIP.members || [], ids = TRIP.memberIds || {}, cur = Object.fromEntries(shareInputs(f).map(x => [x.dataset.id, moneyValue(x.value) || 0]));
+  const zero = names.filter(n => !(cur[ids[n]] > 0));
+  f.querySelector(".share-sum").innerHTML = byLines && lineItems(f).length ? names.filter(n => cur[ids[n]] > 0)
+    .map(n => `<li><span>${esc(n)}</span><b>${fmtVnd(cur[ids[n]])}</b></li>`).join("") + (zero.length ? `<li class="sum-none">Không góp: ${esc(zero.join(", "))}</li>` : "") : "";
+  const miss = costFormMissing(f), msg = $("cost-dlg-msg"), sp = shareProblem(f);
   // khi sửa mà chưa đổi gì thì không cho lưu; thêm mới thì chỉ cần đủ trường bắt buộc
-  f.querySelector(".cost-dlg-save").disabled = miss.length > 0 || (!!editing && costSnapshot(f) === costSnap);
-  msg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : "";
-  msg.classList.toggle("err", miss.length > 0);
+  f.querySelector(".cost-dlg-save").disabled = miss.length > 0 || !!sp || (!!editing && costSnapshot(f) === costSnap);
+  msg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : sp;
+  msg.classList.toggle("err", miss.length > 0 || !!sp);
+  const sh = byLines && !lineItems(f).length ? null : shareMapOf(f), tot = moneyValue(f.elements.amount.value);   // theo món chưa có dòng: chưa tính
+  $("share-hint").textContent = sh && tot ? `Đã chia ${fmtVnd(tot - TripLogic.shareGap(tot, sh))} / ${fmtVnd(tot)} cho ${Object.values(sh).filter(v => v > 0).length} người` : "";
+  // nút "Chia đều phần còn lại": chỉ khi còn thiếu và không có lỗi khác
+  const gap = sh && tot ? TripLogic.shareGap(tot, sh) : 0, rest = f.querySelector(".share-rest");
+  rest.hidden = !(sharing && gap > 0 && (!sp || sp.startsWith("Tổng từng người còn thiếu")));
+  rest.textContent = mode === "lines" ? `＋ Thêm dòng "Phần còn lại" ${fmtVnd(gap)}` : `Chia đều ${fmtVnd(gap)} còn lại cho người để trống`;
   // dòng xem trước: tên sẽ được lưu (vd Ăn trưa ngày 1)
   const hint = f.querySelector(".label-hint");
-  if (hint) { const lab = f.elements.label?.value.trim(), day = Number(f.elements.day?.value) || 0; hint.textContent = lab && day ? `Sẽ lưu: ${labelForDay(lab, day)}` : ""; }
+  if (hint) {
+    const lab = f.elements.label?.value.trim(), day = Number(f.elements.day?.value) || 0, place = cleanGroupName(f.elements.place?.value);
+    hint.textContent = lab && (day || place) ? `Sẽ hiện: ${dayTag(labelForDay(lab, day, place))}` : "";
+  }
 }
 
 document.addEventListener("input", e => { if (e.target.closest?.("#cost-dlg form")) refreshCostForm(); });
@@ -457,7 +615,7 @@ async function saveCost() {
   const kind = editing ? editing.kind : f.dataset.kind || (costMode === "act" ? "actual" : "estimate");
   const payer = val("payer");
   const day = Number(f.elements.day.value) || null;          // 0 = Chung
-  const body = { trip_id: TRIP.tripId, kind, group_name: sameGroup(val("group")) || val("group").replace(/\s+/g, " ") || "Khác", label: labelForDay(val("label"), Number(f.elements.day.value) || 0), amount_vnd: amount,
+  const body = { trip_id: TRIP.tripId, kind, group_name: sameGroup(val("group")) || val("group").replace(/\s+/g, " ") || "Khác", label: labelForDay(val("label"), Number(f.elements.day.value) || 0, val("place")), place: cleanGroupName(val("place")) || null, amount_vnd: amount,
     payer_member_id: payer || null, is_fund_payment: false,
     is_optional: kind === "estimate" && !!f.elements.optional?.checked,
     day_number: day,
@@ -470,14 +628,30 @@ async function saveCost() {
     const mem = (TRIP.members || []).length;
     body.per_person_vnd = mem && amount % mem === 0 ? amount / mem : null;
   }
-  const excluded = [...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value);
+  applyLines(f);   // số từng người mới nhất từ dòng món
+  const excluded = exMembers(f), shares = shareMapOf(f), lines = linesOf(f).filter(l => l.amount > 0 && l.members.length);
+  if (shares) body.per_person_vnd = null;   // chia riêng thì bỏ đơn giá mỗi người (db/018)
   try {
     let id = editing?.id;
-    if (editing) await sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=minimal" } });
-    else id = (await sbFetch(`/rest/v1/costs?select=id`, { method: "POST", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }))[0].id;
+    // chưa chạy db/037 (chưa có cột place): lưu lại không kèm địa điểm — tên đầy đủ vẫn nằm trong label
+    const saveCost = b => editing ? sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(b), headers: { Prefer: "return=minimal" } })
+      : sbFetch(`/rest/v1/costs?select=id`, { method: "POST", body: JSON.stringify(b), headers: { Prefer: "return=representation" } }).then(r => { id = r[0].id; });
+    await saveCost(body).catch(e => { if (!/place/.test(e.message)) throw e; const { place, ...rest } = body; return saveCost(rest); });
     await sbFetch(`/rest/v1/cost_excluded_members?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     if (excluded.length) await sbFetch(`/rest/v1/cost_excluded_members`, { method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify(excluded.map(m => ({ cost_id: id, member_id: m }))) });
+    // số tiền từng người (db/035): chỉ đụng tới bảng khi khoản đang / đã từng chia riêng, để khoản thường vẫn lưu được khi chưa chạy 035
+    if (shares || editing?.shares) {
+      await sbFetch(`/rest/v1/cost_shares?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      const rows = Object.entries(shares || {}).filter(([, v]) => v > 0).map(([m, v]) => ({ cost_id: id, member_id: m, amount_vnd: v }));
+      if (rows.length) await sbFetch(`/rest/v1/cost_shares`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) });
+    }
+    // dòng món (db/036): chỉ đụng tới bảng khi khoản đang / đã từng có dòng món
+    if (lines.length || editing?.lines?.length) {
+      await sbFetch(`/rest/v1/cost_lines?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      if (lines.length) await sbFetch(`/rest/v1/cost_lines`, { method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(lines.map((l, i) => ({ cost_id: id, position: i, label: l.label || `Món ${i + 1}`, amount_vnd: l.amount, member_ids: l.members }))) });
+    }
     for (const r of rcRemoved) {
       await storageReq("DELETE", r.path).catch(() => {});        // file đã mất thì vẫn xoá dòng
       await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
@@ -1210,7 +1384,75 @@ document.addEventListener("click", e => { if (dragJustEnded) { e.stopPropagation
 // đang kéo thì chặn cuộn trang bằng ngón tay (cần passive: false) và chặn menu khi giữ lâu
 document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
 document.addEventListener("contextmenu", e => { if (drag || sortOf(e.target)[0]) e.preventDefault(); });
+/* ---------- Ghi chú khoản chi (db/038): sửa trong popup khi bấm tiêu đề cột ở bảng quyết toán ---------- */
+const NOTE_MAX = 1000;
+// làm sạch ghi chú: NFC, bỏ ký tự điều khiển / vô hình nhưng giữ xuống dòng, bỏ khoảng trắng cuối dòng, tối đa 2 dòng trống liền nhau
+const cleanNote = v => String(v || "").normalize("NFC").replace(/\r\n?/g, "\n")
+  .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "")
+  .split("\n").map(l => l.replace(/\s+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+// ô sửa ghi chú cho từng khoản gốc (khung giờ có thể gồm nhiều khoản)
+function noteEditHtml(rows) {
+  return `<form class="note-form" onsubmit="return false">${rows.map(r => `<label>${rows.length > 1 ? `<span class="lbl">${esc(dayTag(r.label))}</span>` : `<span class="lbl">Ghi chú</span>`}
+      <textarea name="note" data-id="${esc(r.id)}" rows="4" maxlength="${NOTE_MAX + 200}" placeholder="vd ai gọi món gì, vì sao chia riêng…">${esc(r.note || "")}</textarea></label>`).join("")}
+    <p class="note-count how-ex"></p><p class="cost-msg note-msg"></p></form>`;
+}
+// đếm ký tự + khoá Lưu khi quá dài; gắn sự kiện gõ (chỉ một lần cho mỗi lần mở popup)
+function refreshNoteForm(dlg) {
+  const f = dlg.querySelector(".note-form"), save = dlg.querySelector(".note-save"); if (!f) return;
+  const check = () => {
+    const lens = [...f.querySelectorAll("textarea")].map(t => cleanNote(t.value).length);
+    const over = lens.findIndex(n => n > NOTE_MAX);
+    f.querySelector(".note-count").textContent = lens.length === 1 ? `${lens[0]}/${NOTE_MAX} ký tự` : "";
+    f.querySelector(".note-msg").textContent = over >= 0 ? `Ghi chú quá dài: tối đa ${NOTE_MAX} ký tự.` : "";
+    save.disabled = over >= 0;
+  };
+  f.addEventListener("input", check); check();
+}
+async function saveNotes(btn) {
+  const dlg = btn.closest("dialog"), f = dlg.querySelector(".note-form"), msg = f.querySelector(".note-msg");
+  const changed = [...f.querySelectorAll("textarea")].map(t => ({ id: t.dataset.id, note: cleanNote(t.value) || null }))
+    .filter(x => x.note !== ((TRIP.costRows || []).find(r => r.id === x.id)?.note ?? null));
+  if (changed.some(x => x.note && x.note.length > NOTE_MAX)) return;
+  if (!changed.length) { dlg.close(); return; }
+  btn.disabled = true; msg.textContent = "";
+  try {
+    for (const x of changed) await sbFetch(`/rest/v1/costs?id=eq.${encodeURIComponent(x.id)}`, { method: "PATCH",
+      headers: { Prefer: "return=minimal" }, body: JSON.stringify({ note: x.note }) });
+    await reloadAfterEdit();   // ở nguyên tab Chi phí
+    dlg.close();
+  } catch (e) {
+    btn.disabled = false;
+    msg.textContent = /note/.test(String(e && e.message)) ? "Cần chạy db/038_cost_note.sql trên Supabase trước." : `Không lưu được ghi chú (${(e && e.message) || "lỗi mạng"}).`;
+  }
+}
+
 const EDIT_CLICK = {
+  ".note-save": el => saveNotes(el),
+  // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống
+  ".line-add": el => {
+    const f = el.closest("form"); f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml());
+    openLine(f, lineItems(f).at(-1)); refreshCostForm(); lineItems(f).at(-1).querySelector(".line-name").focus();
+  },
+  // bấm hàng thu gọn: mở dòng đó để sửa (các dòng khác thu lại); "Xong": thu gọn
+  ".line-sum": el => { const f = el.closest("form"), it = el.closest(".line-item"); openLine(f, it); it.querySelector(".line-name").focus(); },
+  ".line-done": el => { el.closest(".line-item").classList.remove("open"); refreshCostForm(); },
+  ".line-del": el => { el.closest(".line-item").remove(); refreshCostForm(); },
+  // một nút: đang chọn đủ thì bỏ chọn tất cả, còn thiếu ai thì chọn tất cả (chữ trên nút đổi theo, xem refreshCostForm)
+  ".line-toggle": el => {
+    const boxes = [...el.closest(".line-item").querySelectorAll('input[name="line-who"]')], on = !boxes.every(x => x.checked);
+    boxes.forEach(x => { x.checked = on; }); refreshCostForm();
+  },
+  ".share-rest": el => {
+    const f = el.closest("form"), tot = moneyValue(f.elements.amount.value), gap = tot ? TripLogic.shareGap(tot, shareMapOf(f)) : 0;
+    if (!(gap > 0)) return;
+    if (shareMode(f) === "lines") { f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml({ label: "Phần còn lại", amount: gap })); openLine(f, lineItems(f).at(-1)); }
+    else {
+      const inputs = shareInputs(f), blank = inputs.filter(x => !x.value.trim()), target = blank.length ? blank : inputs.filter(x => moneyValue(x.value) > 0);
+      const even = TripLogic.evenShares(gap, target.map(x => x.dataset.id));
+      target.forEach(x => { x.value = ((moneyValue(x.value) || 0) + even[x.dataset.id]).toLocaleString("vi-VN"); syncMoney(x); });
+    }
+    f.dataset.prefilled = "1"; refreshCostForm();
+  },
   mailCheck() {
     const btn = document.querySelector(".mem-mail-save"); if (!btn) return;
     const err = mailProblem(btn.dataset.id), msg = $("mem-msg");

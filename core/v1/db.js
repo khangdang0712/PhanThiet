@@ -73,16 +73,30 @@
     // Chi phí: khoản gắn khung giờ → cộng vào slot (như sheet.js); còn lại là khoản cố định / thực tế
     const memberName = id => nameOf(id);
     const fundOrName = c => (c.is_fund_payment ? "Quỹ chung" : memberName(c.payer_member_id));
-    const excluded = c => (c.cost_excluded_members || []).map(x => nameOf(x.member_id)).filter(Boolean);
+    const memberNames = members.map(m => m.name);
+    // khoản chia theo số tiền từng người (db/035): { tên: số tiền }; không có dòng nào → null (chia đều như cũ)
+    const sharesOf = c => {
+      const o = {};
+      for (const x of c.cost_shares || []) { const n = nameOf(x.member_id); if (n) o[n] = Number(x.amount_vnd) || 0; }
+      return Object.keys(o).length ? o : null;
+    };
+    // người không góp: khoản chia riêng → người 0đ / không có dòng; còn lại → cost_excluded_members
+    const excluded = c => {
+      const sh = sharesOf(c);
+      return sh ? memberNames.filter(n => !(sh[n] > 0)) : (c.cost_excluded_members || []).map(x => nameOf(x.member_id)).filter(Boolean);
+    };
+    // phần từng người của một khoản (để cộng nhiều khoản cùng khung giờ): chia riêng, hoặc chia đều cho người góp
+    const perMember = (c, amt) => sharesOf(c) || (globalThis.TripLogic || require("./logic.js")).evenShares(amt, memberNames.filter(n => !excluded(c).includes(n)));
     // ảnh hoá đơn (db/004_receipts.sql): file công khai trong bucket receipts
     const receiptsOf = c => (c.cost_receipts || []).slice().sort(bySort("position"))
       .map(r => ({ id: r.id, path: r.path, url: `${rows.url}/storage/v1/object/public/receipts/${r.path}` }));
-    const items = [], actual = [];
+    const items = [], actual = [], slotShares = new Map();
     // khoản theo đơn giá mỗi người (db/018): tổng = đơn giá × số thành viên hiện tại, nên thêm / bớt người thì tự đổi
     const amountOf = c => c.per_person_vnd != null ? Number(c.per_person_vnd) * members.length : c.amount_vnd;
     for (const c of costs.slice().sort(byCostOrder)) {
-      const base = { group: c.group_name, label: c.label, amount: amountOf(c) };
+      const base = { group: c.group_name, label: c.label, amount: amountOf(c), ids: [c.id] };   // ids: khoản gốc (ghi chú db/038, popup cột)
       put(base, "payer", fundOrName(c)); const ex = excluded(c); if (ex.length) base.exclude = ex;
+      const sh = sharesOf(c); if (sh) base.shares = sh;
       const rc = receiptsOf(c).map(r => r.url); if (rc.length) base.receipts = rc;
       if (c.kind === "actual") { actual.push(base); continue; }
       const dayIdx = itinerary.findIndex(d => Number(d.day.replace("Ngày ", "")) === c.day_number);
@@ -90,12 +104,23 @@
       if (slot) {
         slot.amount = (slot.amount || 0) + amountOf(c);
         put(slot, "optional", c.is_optional); put(slot, "payer", base.payer); if (ex.length) slot.exclude = ex;
+        // cộng phần từng người của mọi khoản trong khung; chỉ dùng nếu khung có khoản chia riêng (xem dưới vòng lặp)
+        const pm = perMember(c, amountOf(c)), acc = slotShares.get(slot) || { map: {}, own: false };
+        for (const [n, v] of Object.entries(pm)) acc.map[n] = (acc.map[n] || 0) + v;
+        acc.own ||= !!sh; slotShares.set(slot, acc);
         put(slot, "costGroup", c.group_name);
+        slot.costIds = (slot.costIds || []).concat(c.id);
         if (rc.length) slot.receipts = (slot.receipts || []).concat(rc);
       } else {
         put(base, "optional", c.is_optional);
         items.push(base);
       }
+    }
+    // khung giờ có khoản chia riêng: cả khung tính theo phần từng người; người 0đ = không góp
+    for (const [slot, acc] of slotShares) if (acc.own) {
+      slot.shares = acc.map;
+      const ex = memberNames.filter(n => !(acc.map[n] > 0));
+      if (ex.length) slot.exclude = ex; else delete slot.exclude;
     }
     const cs = settings || {};
     const cost = { items };
@@ -114,8 +139,12 @@
       memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
       costGroups: Array.isArray(cs.cost_groups) ? cs.cost_groups : [],   // nhóm tự tạo (db/023), có thể chưa có khoản
       costRows: costs.map(c => ({ id: c.id, kind: c.kind, day_number: c.day_number, time_label: c.time_label,
-        group_name: c.group_name, label: c.label, amount_vnd: amountOf(c), per_person_vnd: c.per_person_vnd ?? null, payer_member_id: c.payer_member_id,
+        group_name: c.group_name, label: c.label, place: c.place ?? null, note: c.note ?? null, amount_vnd: amountOf(c), per_person_vnd: c.per_person_vnd ?? null, payer_member_id: c.payer_member_id,
         is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean),
+        shares: (c.cost_shares || []).length ? Object.fromEntries(c.cost_shares.map(x => [x.member_id, Number(x.amount_vnd) || 0])) : null,   // theo id, cho form sửa
+        // dòng món trên hoá đơn (db/036), theo thứ tự; bỏ id người đã bị xoá khỏi chuyến
+        lines: (c.cost_lines || []).length ? c.cost_lines.slice().sort(bySort("position")).map(l => ({ label: l.label, amount: Number(l.amount_vnd) || 0,
+          members: (l.member_ids || []).filter(id => members.some(m => m.id === id)) })) : null,
         receipts: receiptsOf(c) })),
     };
   }
@@ -127,7 +156,7 @@
     `cost_settings(*),` +
     // slots ↔ choices có 2 đường nối từ db/025 (choices.slot_id và slots.chosen_choice_id): phải chỉ rõ khoá ngoại, không thì PostgREST trả 300 (PGRST201)
     `days(*,slots(*,choices:choices!choices_slot_id_fkey(*,stops(*),images(*)),images(*))),` +
-    `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""})`;
+    `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""}${opts.shares ? ",cost_shares(member_id,amount_vnd)" : ""}${opts.lines ? ",cost_lines(label,amount_vnd,member_ids,position)" : ""})`;
   async function load(cfg, fetchFn = fetch) {
     const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;
     // thử từ đầy đủ đến đơn giản: thiếu cột/bảng nào (chưa chạy migration) thì bỏ phần đó
@@ -135,7 +164,8 @@
       { primary: true, receipts: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] }, { primary: true, receipts: true, extra: ["qr_path", "tab_visibility"] }, { primary: true, receipts: true, extra: ["qr_path"] },
       { primary: true, receipts: true, extra: [] }, { primary: false, receipts: false, extra: [] }];
     let row, lastErr;
-    for (const o of attempts) {
+    // mỗi bước thử trước với bảng cost_shares (db/035) + cost_lines (db/036); chưa chạy migration nào thì bỏ dần bảng đó
+    for (const o of attempts.flatMap(a => [{ ...a, shares: true, lines: true }, { ...a, shares: true }, a])) {
       try { row = (await rest(cfg, "trips", q(o), fetchFn))[0]; break; }
       catch (e) { lastErr = e; }
     }

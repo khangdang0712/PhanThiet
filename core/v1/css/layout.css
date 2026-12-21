@@ -11,7 +11,7 @@ header .wrap { padding-bottom: 0; }
 .eyebrow { font-size: var(--fs-sm); letter-spacing: .08em; text-transform: uppercase; opacity: .85; margin: 0 0 22px; }
 /* trang chuyến: link "Các chuyến đi" bên trái, nút 🎨 đẩy sát bên phải (cạnh nút tài khoản) trên cùng một hàng */
 .eyebrow:has(.acct-btn) { display: flex; align-items: center; gap: 4px; }   /* 🎨 và nút tài khoản dính sát nhau thành một nhóm */
-.eyebrow:has(.acct-btn) .palette-open { margin-left: auto; }   /* 🎨 và nút tài khoản dồn về bên phải, sát nhau */
+.eyebrow:has(.acct-btn) .reload-btn { margin-left: auto; }   /* ⟳, 🎨 và nút tài khoản dồn về bên phải, sát nhau */
 h1 { font-size: var(--fs-xl); line-height: 1.25; margin: 0 0 14px; }
 h1 span { white-space: nowrap; }
 /* tên chuyến và thông tin (số người, số đêm, ngày) nằm cùng một hàng, xuống dòng khi hết chỗ */

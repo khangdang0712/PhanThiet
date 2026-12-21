@@ -1018,7 +1018,7 @@ async function initLive() {
   const id = await sbFetch("/rest/v1/rpc/my_member_id", { method: "POST", body: JSON.stringify({ tid: TRIP.tripId }) }).catch(() => null);
   myMemberId = typeof id === "string" ? id : null;
   if (!myMemberId) { window.TripLive?.stop(); return; }
-  liveLoading ||= loadScript(new URL("live.js?v=1", CORE_URL)).catch(e => { liveLoading = null; console.warn("Không tải được phần chia sẻ vị trí:", e); });
+  liveLoading ||= loadScript(new URL("live.js?v=2", CORE_URL)).catch(e => { liveLoading = null; console.warn("Không tải được phần chia sẻ vị trí:", e); });
   await liveLoading;
   window.TripLive?.start();
 }
@@ -1139,12 +1139,21 @@ function costItems(mode = costMode) {
   const items = COSTS.items.map(i => ({ ...i, day: 0 }));
   ITINERARY.forEach((day, di) => day.slots.forEach(sl => {
     if (sl.amount) items.push({ group: (sl.costGroup || COSTS.itineraryGroup || "Theo lịch trình") + " · " + day.day, label: sl.time + " " + sl.title,
-      amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer, exclude: sl.exclude, receipts: sl.receipts, day: di + 1 });
+      amount: sl.amount, optional: !!sl.optional, split: sl.split, payer: sl.payer, exclude: sl.exclude, shares: sl.shares, receipts: sl.receipts, ids: sl.costIds, day: di + 1 });
   }));
   return items;
 }
 const sumOf = arr => arr.reduce((t, i) => t + i.amount, 0);
-const shortLabel = i => i.label.replace(/^\d{1,2}:\d{2}\s+/, "").split(" (")[0];
+// hiển thị tên khoản: "ngày N" ở cuối thành "(Ngày N)" — "Ăn vặt Kem dừa 86 ngày 1" → "Ăn vặt Kem dừa 86 (Ngày 1)".
+// Chỉ đổi lúc hiện; database vẫn lưu "… ngày N" (form sửa dựa vào đó)
+const dayTag = s => String(s || "").replace(/\s+ngày (\d+)$/i, " (Ngày $1)");
+// tên ngắn cho tiêu đề cột: bỏ giờ ở đầu và phần trong ngoặc ("ETC (phí cao tốc) xe Hồ" → "ETC") nhưng giữ "(Ngày N)" để 2 ngày cùng quán không trùng tên
+const shortLabel = i => {
+  const s = dayTag(i.label.replace(/^\d{1,2}:\d{2}\s+/, "")), day = s.match(/ \(Ngày \d+\)$/)?.[0] || "";
+  return s.slice(0, s.length - day.length).split(" (")[0] + day;
+};
+// tên đầy đủ (chỉ bỏ giờ ở đầu), cho danh sách trong popup: "ETC (phí cao tốc) xe Hồ" không bị cắt thành "ETC"
+const fullLabel = i => dayTag(i.label.replace(/^\d{1,2}:\d{2}\s+/, ""));
 
 let formulaRows = [], formulaHolder = null;   // dòng quyết toán và người giữ tiền đang hiện — cho popup công thức
 let formulaCtx = null;                         // số liệu chung của bảng quyết toán (các khoản chung, dự phòng, khoản riêng) — popup công thức từng cột
@@ -1158,6 +1167,42 @@ function openExempt(m) {
   dlg.innerHTML = `<div class="cost-cfm">
     <h3>${esc(m)} không góp</h3>
     <ul class="settle-list">${list.map(i => `<li><span>${esc(i.label)}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}</ul>
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
+  addCloseX(dlg); dlg.showModal();
+}
+// popup: các khoản chung chia đều cả nhóm (bấm tiêu đề cột "Chi phí chung")
+// ghi chú (db/038) của các khoản gốc làm nên một mục chi phí (khoản thường: 1 khoản; khung giờ: mọi khoản trong khung)
+const costRowsOf = i => (i.ids || []).map(id => (TRIP.costRows || []).find(r => r.id === id)).filter(Boolean);
+const costNotes = i => costRowsOf(i).map(r => r.note).filter(Boolean);
+let colItems = [];   // các cột khoản riêng của bảng quyết toán đang hiện — cho popup ghi chú khi bấm tiêu đề cột
+// popup ghi chú của một cột: chế độ xem chỉ đọc; chế độ sửa (canEdit) có ô sửa từ edit.js
+function openColNote(k) {
+  const i = colItems[k]; if (!i) return;
+  const rows = costRowsOf(i), edit = canEdit() && rows.length;
+  let dlg = $("colnote-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="colnote-dlg" class="cost-dlg"></dialog>`); dlg = $("colnote-dlg"); }
+  const body = !rows.length ? `<p class="how-ex">Khoản này chưa có ghi chú.</p>`
+    : edit ? noteEditHtml(rows)
+    : rows.map(r => `${rows.length > 1 ? `<h4 class="col-note-h">${esc(dayTag(r.label))}</h4>` : ""}${r.note ? `<p class="col-note-txt">${esc(r.note)}</p>` : `<p class="how-ex">Chưa có ghi chú.</p>`}`).join("");
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>${esc(fullLabel(i))}</h3>
+    <p class="how-ex">Số tiền: <b>${fmtVnd(i.amount)}</b>${i.payer ? ` · ${esc(i.payer)} chi` : ""}</p>
+    ${body}
+    <div class="cost-dlg-btns"><span class="grow"></span>${edit ? `<button type="button" class="spent-close">Huỷ</button><button type="button" class="note-save cost-dlg-save">Lưu</button>` : `<button type="button" class="spent-close">Đóng</button>`}</div></div>`;
+  addCloseX(dlg); dlg.showModal();
+  if (edit) refreshNoteForm(dlg);
+}
+function openCommon() {
+  const c = formulaCtx; if (!c) return;
+  let dlg = $("common-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="common-dlg" class="cost-dlg"></dialog>`); dlg = $("common-dlg"); }
+  dlg.innerHTML = `<div class="cost-cfm">
+    <h3>Chi phí chung (${c.commonItems.length} khoản)</h3>
+    <ul class="settle-list">${c.commonItems.map(i => `<li><span>${esc(i.label)}${i.note ? `<small class="col-note-txt">${esc(i.note)}</small>` : ""}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
+      ${c.reserve ? `<li><span>Dự phòng ${c.pct}%</span><b class="amt">${fmtVnd(c.reserve)}</b></li>` : ""}
+      <li class="spent-total"><span>Tổng</span><b class="amt">${fmtVnd(c.common + c.reserve)}</b></li>
+      <li class="spent-total"><span>Mỗi người (÷ ${c.n})</span><b class="amt">${fmtVnd(c.commonEach)}</b></li></ul>
+    ${c.partial.length ? `<p class="how-ex">Không gồm ${c.partial.length} khoản có người không góp hoặc chia riêng (cột riêng trong bảng).</p>` : ""}
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
@@ -1232,17 +1277,21 @@ function openColFormula(col, m, k) {
   } else if (col === "part") {
     const p = c.partial[k]; if (!p) return;
     title = p.label;
-    if (p.payers.includes(m)) {
+    if (p.shares && p.shares[m] > 0) {
+      formula = `${p.label} = Số tiền riêng của ${m}`;
+      steps = `<b>${numVn(p.shares[m])}</b>`;
+    } else if (!p.shares && p.payers.includes(m)) {
       formula = `${p.label} = Số tiền ÷ Số người góp`;
       steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
     } else { formula = `${m} được miễn khoản này`; steps = `<b>0</b>`; }
     parts = [li("Số tiền", p.amount), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`];
+    if (p.shares) note = "Khoản chia theo số tiền từng người (không chia đều).";
   } else {
     const mine = c.partial.map((p, i) => ({ ...p, v: r.s[i] })).filter(p => p.v), exempt = c.partial.filter((p, i) => !r.s[i]);
     title = `${m}: Tổng/người`;
     formula = `Tổng/người = ${["Chi phí chung", ...mine.map(p => p.label)].join(" + ")} − Tiền đã cọc`;
     steps = `${[c.commonEach, ...mine.map(p => p.v)].map(numVn).join(" + ")} − ${numVn(r.dep)} = <b>${numVn(r.after)}</b>`;
-    parts = [li("Chi phí chung", c.commonEach), ...mine.map(p => li(`${p.label} (${numVn(p.amount)} ÷ ${p.payers.length} người)`, p.v)), li("Tiền đã cọc", r.dep)];
+    parts = [li("Chi phí chung", c.commonEach), ...mine.map(p => li(p.shares ? `${p.label} (số tiền riêng)` : `${p.label} (${numVn(p.amount)} ÷ ${p.payers.length} người)`, p.v)), li("Tiền đã cọc", r.dep)];
     const notes = [];
     if (exempt.length) notes.push(`${m} được miễn: ${exempt.map(p => p.label).join(", ")}.`);
     note = notes.join(" ");
@@ -1267,8 +1316,10 @@ function exampleNote(rows, holderM) {
 function memberTables(items, members) {
   const n = members.length, reserve = sumOf(items) * (COSTS.reserve || 0), pct = Math.round((COSTS.reserve || 0) * 100);
   const key = s => s.trim().toLowerCase();
-  const payers = i => members.filter(m => !(i.exclude || []).some(x => key(x) === key(m)));
-  const partial = items.filter(i => i.exclude?.length && payers(i).length < n);
+  // khoản chia theo số tiền từng người (db/035): phần của m, không có thì 0
+  const shareOf = (i, m) => { const k = Object.keys(i.shares || {}).find(x => key(x) === key(m)); return k === undefined ? 0 : Number(i.shares[k]) || 0; };
+  const payers = i => members.filter(m => i.shares ? shareOf(i, m) > 0 : !(i.exclude || []).some(x => key(x) === key(m)));
+  const partial = items.filter(i => i.shares || (i.exclude?.length && payers(i).length < n));
   const common = sumOf(items.filter(i => !partial.includes(i)));
   const total = common + sumOf(partial) + reserve;
   // 2. từng thành viên — Tổng/người − Ứng trước: tổng các dòng = 0 khi mọi khoản đều có người chi (kiểm tra cân).
@@ -1288,7 +1339,7 @@ function memberTables(items, members) {
   const depEach = members.every(m => (deposits[m] || 0) === (deposits[members[0]] || 0)) ? deposits[members[0]] || 0 : 0;   // mọi người cọc bằng nhau
   const ROUND = 1000;
   const rows = members.map(m => {
-    const s = partial.map(i => (payers(i).includes(m) ? i.amount / payers(i).length : 0));
+    const s = partial.map(i => (i.shares ? shareOf(i, m) : payers(i).includes(m) ? i.amount / payers(i).length : 0));
     return { m, s, due: commonEach + s.reduce((a, b) => a + b, 0), dep: deposits[m] || 0, spent: paidBy(m) };
   });
   // left = Tổng/người − Ứng trước (chỉ dùng kiểm tra cân); Cần phải đóng = Tổng/người − Ứng trước − Đã cọc (âm = hoàn lại).
@@ -1300,8 +1351,13 @@ function memberTables(items, members) {
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
   const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Xem cho"
   formulaRows = rows; formulaHolder = holderM;   // cho popup công thức (bấm ô có công thức)
+  colItems = partial;
   formulaCtx = { common, reserve, n, pct, commonEach, commonCount: items.length - partial.length,
-    partial: partial.map(i => ({ label: shortLabel(i), amount: i.amount, payers: payers(i) })) };
+    // xếp theo tên A→Z kiểu tiếng Việt (Ă, Â, Đ… đúng chỗ; "ngày 2" trước "ngày 10")
+    commonItems: items.filter(i => !partial.includes(i)).map(i => ({ label: fullLabel(i), amount: i.amount, note: costNotes(i).join(" · ") }))
+      .sort((a, b) => a.label.localeCompare(b.label, "vi", { numeric: true, sensitivity: "base" })),
+    partial: partial.map(i => ({ label: shortLabel(i), amount: i.amount, payers: payers(i),
+      shares: i.shares ? Object.fromEntries(members.map(m => [m, shareOf(i, m)])) : null })) };
   const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
   const d = settle ? " detail" : "";
   const holder = TRIP.fundHolder ? esc(TRIP.fundHolder) : "";
@@ -1315,8 +1371,8 @@ function memberTables(items, members) {
   // cột Chi phí chung: luôn hiện khi quyết toán (thứ tự người dùng chọn: Thành viên, Chi phí chung, Tiền đã cọc, Tổng/người, Ứng trước, Cần phải đóng);
   // chưa quyết toán thì chỉ hiện khi có khoản miễn cho ai đó (không có thì Chi phí chung = Tổng)
   const showCommon = settle || partial.length > 0;
-  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th>${showCommon ? `<th class="num${d}">Chi phí chung${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
-    ${partial.map(i => `<th class="num${d}">${esc(shortLabel(i))}</th>`).join("")}
+  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th>${showCommon ? `<th class="num${d}"><button type="button" class="common-more" title="Xem các khoản chung">Chi phí chung</button>${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
+    ${partial.map((i, k) => `<th class="num${d}"><button type="button" class="col-note-open" data-k="${k}" title="Xem ghi chú khoản này">${esc(shortLabel(i))}${costNotes(i).length ? " 📝" : ""}</button></th>`).join("")}
     ${settle ? `<th class="num">Tiền đã cọc</th><th class="num">Tổng/người</th><th class="num">Ứng trước</th><th class="num">Cần phải đóng</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${shown.map(r => `<tr><td>${esc(r.m)}${exemptBtn(r.m)}</td>
       ${showCommon ? `<td class="num${d} f-cell" data-f="common" data-m="${esc(r.m)}" title="Xem cách tính">${num(commonEach)}</td>` : ""}${r.s.map((v, k) => `<td class="num${d}${v ? "" : " zero"} f-cell" data-f="part" data-k="${k}" data-m="${esc(r.m)}" title="Xem cách tính">${num(v)}</td>`).join("")}
@@ -1430,14 +1486,14 @@ function renderCosts() {
       <button type="button" role="tab" data-cost-mode="est" aria-selected="${mode === "est"}">Chi phí ước tính</button>
       <button type="button" role="tab" data-cost-mode="act" aria-selected="${mode === "act"}">Thực tế</button></div>`;
   const badges = i => (i.optional ? ` <span class="badge opt">Tuỳ chọn</span>` : "") +
-    (i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
+    (i.shares ? ` <span class="badge opt">chia theo từng người</span>` : i.exclude?.length ? ` <span class="badge opt">trừ ${esc(i.exclude.join(", "))}</span>` : i.split > 0 && i.split < TRIP.people ? ` <span class="badge opt">chia ${i.split}</span>` : "") +
     (i.payer ? `<small class="payer">${PERSON_ICO} ${esc(i.payer)} chi tiền</small>` : "");
   const groupHtml = [...new Set(items.map(i => i.group))].map(g => {
     const list = items.filter(i => i.group === g);
     return `<details class="cost-group" data-key="g:${esc(g)}"${foldAttr("g:" + g, false)}>
       <summary><span class="cg-name">${esc(g)}</span><span class="cg-sum">${fmtVnd(sumOf(list))}</span></summary>
       <table class="costtable"><tbody>${list.map(i => `
-        <tr class="${i.optional ? "opt" : ""}"><td>${esc(i.label)}${i.receipts?.length ? ` <button type="button" class="rc-open" data-src="${esc(JSON.stringify(i.receipts))}" aria-label="Xem hoá đơn">📎 ${i.receipts.length}</button>` : ""}${badges(i)}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
+        <tr class="${i.optional ? "opt" : ""}"><td>${esc(dayTag(i.label))}${i.receipts?.length ? ` <button type="button" class="rc-open" data-src="${esc(JSON.stringify(i.receipts))}" aria-label="Xem hoá đơn">📷 ${i.receipts.length} ảnh</button>` : ""}${badges(i)}</td><td class="num">${fmtVnd(i.amount)}</td></tr>`).join("")}
       </tbody></table>
     </details>`;
   }).join("");
@@ -1465,7 +1521,7 @@ function renderCosts() {
 // ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
 function summaryPick(members) {
   const all = viewMember === "__all__";
-  return `<div class="sum-pick"><label><span class="sel"><select id="sum-member" aria-label="Xem cho">
+  return `<div class="sum-pick"><label><span class="sel"><select id="sum-member" data-clear aria-label="Xem cho">
       <option value="__all__" ${all ? "selected" : ""}>Tất cả</option>
       ${members.map(m => `<option ${m === viewMember ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></span></label></div>`;
 }
@@ -1497,7 +1553,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=12", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=25", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1509,8 +1565,33 @@ function captureSessionFromHash() {
   saveSession({ access_token: access, refresh_token: h.get("refresh_token"), expires_at: Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600) });
   history.replaceState(null, "", location.pathname + location.search + "#chiphi");
 }
-// gọi REST / Auth của Supabase với token người dùng (hoặc khoá publishable nếu chưa đăng nhập)
+/* ---------- Đang xử lý: khi thêm / sửa / xoá đang gửi lên Supabase ----------
+   thanh chạy mỏng trên cùng (html.is-saving) + vòng quay trên nút vừa bấm (.is-busy, không bấm lại được) cho tới khi xong cả lúc tải lại dữ liệu.
+   Gọi qua busyStart() / busyEnd() (đếm lồng nhau); nút chỉ đánh dấu nếu vừa được bấm trong 1,5 giây trước đó */
+let busyN = 0, busyBtn = null, busyAt = 0, busyMark = null, busyOff = 0;
+document.addEventListener("click", e => { const b = e.target.closest?.("button"); if (b) { busyBtn = b; busyAt = Date.now(); } }, true);
+function busyStart() {
+  if (busyN++) return;
+  clearTimeout(busyOff);
+  document.documentElement.classList.add("is-saving");
+  if (!busyMark && busyBtn?.isConnected && Date.now() - busyAt < 1500) { busyMark = busyBtn; busyMark.classList.add("is-busy"); busyMark.setAttribute("aria-busy", "true"); }
+}
+function busyEnd() {
+  if (--busyN > 0) return;
+  busyN = 0;
+  // chờ một nhịp: các yêu cầu nối tiếp nhau (lưu khoản → xoá người miễn → …) không làm thanh nhấp nháy
+  busyOff = setTimeout(() => {
+    document.documentElement.classList.remove("is-saving");
+    busyMark?.classList.remove("is-busy"); busyMark?.removeAttribute("aria-busy"); busyMark = null;
+  }, 250);
+}
+const trackBusy = p => { busyStart(); return Promise.resolve(p).finally(busyEnd); };
+// gọi REST / Auth của Supabase với token người dùng (hoặc khoá publishable nếu chưa đăng nhập).
+// Ghi (POST / PATCH / DELETE, trừ /rpc/ chỉ đọc) thì hiện "đang xử lý"; opts.quiet: ghi chạy ngầm (vd vị trí chia sẻ) không hiện
 async function sbFetch(path, opts = {}) {
+  const { quiet, ...o } = opts;
+  if (o.method && o.method !== "GET" && !quiet && !path.includes("/rpc/")) return trackBusy(sbFetch(path, { ...o, quiet: true }));
+  opts = o;
   const cfg = TRIP.supabase;
   if (opts.method && opts.method !== "GET" && !session) throw new Error("chưa đăng nhập — đăng nhập lại rồi thử lưu");
   const res = await fetch(cfg.url + path, { ...opts, headers: { apikey: cfg.anonKey, Authorization: "Bearer " + (session?.access_token || cfg.anonKey),
@@ -1519,12 +1600,31 @@ async function sbFetch(path, opts = {}) {
   if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 160)}`);
   return text ? JSON.parse(text) : null;
 }
-async function refreshSession() {
-  if (!session || session.expires_at - Date.now() / 1000 > 60) return;
-  const cfg = TRIP.supabase;
-  const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST",
-    headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
-  if (!res.ok) return saveSession(null);
+// làm mới phiên đăng nhập khi sắp hết hạn. Supabase đổi mã làm mới mỗi lần dùng (mã cũ hết hiệu lực), nên:
+//  • đọc lại phiên đã lưu trước: tab khác có thể vừa làm mới rồi → dùng luôn, không gửi mã cũ
+//  • không gửi 2 yêu cầu làm mới cùng lúc trong một tab
+//  • chỉ đăng xuất khi Supabase từ chối mã (400 / 401) VÀ không tab nào lưu phiên mới hơn; lỗi mạng / máy chủ thì giữ phiên, thử lại lần sau
+const storedSession = () => store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null);
+let refreshing = null;
+function refreshSession() { return (refreshing ||= doRefreshSession().finally(() => { refreshing = null; })); }
+async function doRefreshSession() {
+  const fresh = s => s && s.expires_at - Date.now() / 1000 > 60;
+  const saved = storedSession();
+  if (saved?.access_token && saved.access_token !== session?.access_token) session = saved;   // tab khác đã đổi phiên
+  if (!session || fresh(session)) return;
+  const cfg = TRIP.supabase, used = session.refresh_token;
+  let res;
+  try {
+    res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST",
+      headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: used }) });
+  } catch (e) { console.warn("Không làm mới được phiên đăng nhập (mạng):", e); return; }
+  if (!res.ok) {
+    const now = storedSession();
+    if (now?.refresh_token && now.refresh_token !== used) { session = now; return; }   // tab khác làm mới trước → dùng phiên đó
+    if (res.status === 400 || res.status === 401) saveSession(null);                  // mã hỏng / hết hạn thật → đăng nhập lại
+    else console.warn("Không làm mới được phiên đăng nhập: HTTP " + res.status);
+    return;
+  }
   const j = await res.json();
   saveSession({ ...session, access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at });
 }
@@ -1781,6 +1881,8 @@ let grpAdding = false;   // đang mở ô nhập tên nhóm mới
 const GRP_MAX = 40;      // độ dài tối đa tên nhóm
 // danh sách khoản chia theo nhóm (A, B, C…), mỗi khoản đánh số 1, 2, 3…, kèm tổng
 // edit = true: "Sửa khoản" (bấm để sửa, có nút nhân bản / xoá); edit = false: "Chi tiết từng khoản" (chỉ xem)
+// nút "📷 n ảnh" mở ảnh hoá đơn của khoản ngay tại chỗ (không phải sang tab Ảnh)
+const rcBtn = (r, cls = "") => `<button type="button" class="${cls}rc-open" data-src="${esc(JSON.stringify(r.receipts.map(x => x.url)))}" data-title="${esc(dayTag(r.label))}" aria-label="Xem ${r.receipts.length} ảnh hoá đơn của ${esc(r.label)}" title="Xem hoá đơn">📷 ${r.receipts.length} ảnh</button>`;
 function costGroupsHtml(rows, edit) {
   const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
   // trong nhóm sắp theo ngày (Chung trước) rồi theo giờ; khoản không có giờ xuống cuối
@@ -1794,10 +1896,11 @@ function costGroupsHtml(rows, edit) {
     const whoHtml = who ? `${PERSON_ICO} ${esc(who)} chi tiền` : `<em class="ed-bad">chưa có người chi</em>`;
     const per = r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
     const inner = `<span class="ed-no">${i + 1}</span>
-          <span class="ed-main"><span class="ed-title">${esc(r.label)}${r.receipts?.length ? ` <small>📎 ${r.receipts.length}</small>` : ""}</span>
+          <span class="ed-main"><span class="ed-title">${esc(dayTag(r.label))}${r.receipts?.length && !edit ? ` ${rcBtn(r)}` : ""}</span>
           <span class="ed-sub">${sub}<span class="ed-who-m">${sub ? " · " : ""}${whoHtml}</span></span>${per}</span>
           <b>${fmtVnd(r.amount_vnd)}</b><span class="ed-who">${whoHtml}</span>`;
-    return edit ? `<li><button type="button" class="cost-edit ed-item" data-id="${esc(r.id)}">${inner}</button>${actBtns(r)}</li>`
+    // Sửa khoản: dòng là một nút nên nút xem hoá đơn đặt cạnh (không lồng nút trong nút)
+    return edit ? `<li><button type="button" class="cost-edit ed-item" data-id="${esc(r.id)}">${inner}</button>${r.receipts?.length ? rcBtn(r, "ed-act ") : ""}${actBtns(r)}</li>`
       : `<li><div class="ed-item">${inner}</div></li>`;
   };
   const groupHtml = (g, gi) => {
@@ -1972,7 +2075,7 @@ function collectReceiptGroups() {
     if (!c.receipts?.length) return;
     const g = c.group_name || "Khác";
     if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: c.label })));
+    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: dayTag(c.label) })));
   });
   return [...groups].map(([name, list]) => ({ name, list }));
 }
@@ -2089,6 +2192,9 @@ function openLightbox(list, start, title) {
   };
   track.onscroll = () => requestAnimationFrame(sync);
   thumbs.onclick = e => { const b = e.target.closest("button"); if (b) { resetZoom(); track.scrollTo({ left: track.clientWidth * b.dataset.i, behavior: "smooth" }); } };
+  // đang mở hộp thoại (vd form sửa khoản): đặt trình xem ảnh vào trong hộp đó để hiện đè lên trên (hộp thoại nằm ở lớp trên cùng)
+  const host = [...document.querySelectorAll("dialog[open]")].pop();
+  if (host && lb.parentElement !== host) host.append(lb);
   lb.hidden = false;
   document.body.style.overflow = "hidden";
   requestAnimationFrame(() => { track.scrollLeft = track.clientWidth * start; sync(); });
@@ -2145,10 +2251,15 @@ function pinRotated(inner) {
   return measure;
 }
 function closeLightbox() {
+  const lb = $("lightbox"); if (!lb) return;
   resetZoom();
-  $("lightbox").hidden = true;
+  lb.hidden = true;
+  if (lb.parentElement !== document.body) document.body.append(lb);   // trả về chỗ cũ (hộp thoại dựng lại nội dung sẽ xoá mất)
   document.body.style.overflow = "";
 }
+// Esc khi đang xem ảnh trong hộp thoại: chỉ đóng trình xem ảnh, không đóng hộp thoại; hộp thoại đóng thì đóng luôn trình xem ảnh
+document.addEventListener("cancel", e => { if (!$("lightbox")?.hidden && e.target.contains($("lightbox"))) { e.preventDefault(); closeLightbox(); } }, true);
+document.addEventListener("close", e => { if (e.target.contains?.($("lightbox"))) closeLightbox(); }, true);
 
 /* ---------- Tabs ---------- */
 const TABS = { homnay: "tab-homnay", lichtrinh: "tab-lichtrinh", chiphi: "tab-chiphi", phong: "tab-phong", anh: "tab-anh", thanhvien: "tab-thanhvien" };
@@ -2169,7 +2280,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=158` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=159` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2197,6 +2308,12 @@ const tabFromHash = h => (TABS[h] ? h : placeIds.has(h) ? "phong" : null);
 /* ---------- Sự kiện: một bộ xử lý click cho cả trang, khớp selector đầu tiên theo thứ tự ---------- */
 const CLICKS = [
   [".vis-toggle", () => { visOpen = !visOpen; renderVisBar(); }],
+  [".line-add", el => EDIT_CLICK[".line-add"](el)],
+  [".line-del", el => EDIT_CLICK[".line-del"](el)],
+  [".line-sum", el => EDIT_CLICK[".line-sum"](el)],
+  [".line-done", el => EDIT_CLICK[".line-done"](el)],
+  [".line-toggle", el => EDIT_CLICK[".line-toggle"](el)],
+  [".share-rest", el => EDIT_CLICK[".share-rest"](el)],
   [".money-chip", el => { const inp = el.parentElement.parentElement.querySelector(".money-input"); if (inp) setMoney(inp, +el.dataset.v); }],
   [".money-clear", el => { const inp = el.closest(".money-box").querySelector(".money-input"); setMoney(inp, 0); inp.focus(); }],
   [".tab", el => { showTab(el.id.replace("tabbtn-", ""), true); window.scrollTo({ top: 0 }); }],
@@ -2304,6 +2421,10 @@ const CLICKS = [
   [".pick-opt", el => { const box = el.closest(".pick"); box.querySelector(".pick-input").value = el.dataset.v; el.parentElement.hidden = true; if (box.querySelector(".pick-input").name === "group") syncLabelOptions(); }],
   [".spent-more", el => openSpent(el.dataset.m)],
   [".exempt-more", el => openExempt(el.dataset.m)],
+  [".common-more", () => openCommon()],
+  [".col-note-open", b => openColNote(+b.dataset.k)],
+  [".note-save", b => EDIT_CLICK[".note-save"](b)],
+  [".reload-btn", () => location.reload()],   // ⟳ trên thanh trên cùng: trình duyệt trong Zalo / Messenger không có nút F5
   [".left-cell", el => openFormula(el.dataset.m)],
   [".f-cell", el => openColFormula(el.dataset.f, el.dataset.m, +el.dataset.k)],
   [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); renderToday(); }],
@@ -2334,7 +2455,9 @@ const CLICKS = [
   [".lb-del", () => askReceiptDelete()],
   [".rc-confirm-no", () => $("rc-confirm").close()],
   [".rc-confirm-yes", () => deleteReceipt()],
-  [".rc-open", el => openLightbox(JSON.parse(el.dataset.src).map(src => ({ src, alt: "Hoá đơn" })), 0, "Hoá đơn")],
+  [".rc-open", el => openLightbox(JSON.parse(el.dataset.src).map(src => ({ src, alt: "Hoá đơn" })), 0, el.dataset.title ? `🧾 ${el.dataset.title}` : "Hoá đơn")],
+  // ảnh hoá đơn trong form thêm / sửa khoản: bấm ảnh là xem to (cả ảnh đã lưu lẫn ảnh mới chọn chưa tải lên)
+  [".rc-thumb img", el => { const imgs = [...el.closest(".rc-thumbs").querySelectorAll("img")]; openLightbox(imgs.map(x => ({ src: x.src, alt: x.alt })), imgs.indexOf(el), "🧾 Ảnh hoá đơn"); }],
   [".rc-del", el => { const r = (editing?.receipts || []).find(x => x.id === el.dataset.id); if (r) rcRemoved.push(r); renderRcThumbs(); refreshCostForm(); }],
   [".rc-undo", el => { const [p] = rcPending.splice(+el.dataset.i, 1); if (p) URL.revokeObjectURL(p.preview); renderRcThumbs(); }],
   [".spent-close", el => el.closest("dialog").close()],
@@ -2397,7 +2520,8 @@ document.addEventListener("click", e => {
   for (const [sel, fn] of CLICKS) { const el = e.target.closest(sel); if (el) { fn(el); return; } }
 });
 document.querySelector("#lightbox .lb-close").addEventListener("click", closeLightbox);
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
+// Esc: đang xem ảnh thì chỉ đóng trình xem ảnh (chặn mặc định để hộp thoại phía dưới, vd form sửa khoản, không đóng theo)
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("lightbox")?.hidden) { e.preventDefault(); closeLightbox(); } });
 window.addEventListener("hashchange", () => { const tab = tabFromHash(location.hash.slice(1)); if (tab) showTab(tab, false); });
 
 
@@ -2414,24 +2538,39 @@ function wrapClearable(root = document) {
     w.appendChild(el);
     w.insertAdjacentHTML("beforeend", `<button type="button" class="clr-x" aria-label="Xoá nội dung" tabindex="-1">✕</button>`);
     el.classList.add("clr-has");
-    w.classList.toggle("has", !!el.value);
+    if (!el.placeholder) el.placeholder = " ";   // ✕ hiện theo :placeholder-shown (base.css) nên ô nào cũng cần placeholder
   });
 }
-new MutationObserver(() => wrapClearable()).observe(document.body, { childList: true, subtree: true });
-document.addEventListener("input", e => {
-  const w = e.target.closest?.(".clr-wrap"); if (w) w.classList.toggle("has", !!e.target.value);
-}, true);
+// ô chọn (select): nút ✕ đưa về lựa chọn mặc định (dòng đầu: "— chọn —", "Ngày", "Tất cả"…), hiện thay mũi tên khi đang chọn khác mặc định.
+// Chỉ ô có lựa chọn trống đầu danh sách (value "") hoặc có data-clear; ô như Giờ, Loại, Người chi chính không có "bỏ chọn" nên không gắn
+const selDefault = el => el.options[0]?.value ?? "";
+const selState = el => el.closest(".sel")?.classList.toggle("has", el.value !== selDefault(el));
+function wrapClearSelects(root = document) {
+  root.querySelectorAll(".sel > select").forEach(el => {
+    const box = el.parentElement;
+    if (!(el.hasAttribute("data-clear") || el.options[0]?.value === "")) return;
+    if (!box.querySelector(".clr-x")) box.insertAdjacentHTML("beforeend", `<button type="button" class="clr-x" aria-label="Bỏ chọn" tabindex="-1">✕</button>`);
+    selState(el);
+  });
+}
+new MutationObserver(() => { wrapClearable(); wrapClearSelects(); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("change", e => { if (e.target.matches?.(".sel > select")) selState(e.target); }, true);
 document.addEventListener("click", e => {
   const b = e.target.closest?.(".clr-x"); if (!b) return;
+  const sel = b.parentElement.querySelector("select");
+  if (sel) {   // ô chọn: về lựa chọn mặc định, báo "change" để form / bộ lọc cập nhật
+    sel.value = selDefault(sel); selState(sel);
+    sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
   const el = b.parentElement.querySelector("input, textarea");
   el.value = "";
-  b.parentElement.classList.remove("has");
   el.dispatchEvent(new Event("input", { bubbles: true }));   // để các ô phụ thuộc (gợi ý, bộ tính) cập nhật theo
   el.focus();
 });
 
 /* ---------- Khởi động ---------- */
-wrapClearable();
+wrapClearable(); wrapClearSelects();
 renderHeader();
 renderFooter();
 renderRooms();

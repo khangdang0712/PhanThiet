@@ -155,8 +155,12 @@ dialog:modal { position: fixed; inset: 0; margin: auto; }
 .clr-wrap { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
 .clr-wrap > .clr-has { flex: 1 1 auto; width: 100%; min-width: 0; padding-right: 34px !important; }
 .clr-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font: inherit; font-size: var(--fs-xs); line-height: 1; cursor: pointer; }
-.clr-wrap.has > .clr-x { display: flex; }
+/* hiện ✕ khi ô có chữ — theo :placeholder-shown nên đúng cả khi code tự điền (chọn gợi ý, mở form sửa), không cần sự kiện input */
+.clr-wrap > .clr-has:not(:placeholder-shown) ~ .clr-x { display: flex; }
 .clr-wrap > textarea.clr-has + .clr-x { top: 10px; transform: none; }
+/* ô chọn (select) đang khác mặc định: nút ✕ thay chỗ mũi tên */
+.sel.has::after { display: none; }
+.sel.has > .clr-x { display: flex; right: 5px; }
 
 /* nội dung tab đang tải */
 .tab-loading { padding: 24px 0; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
@@ -173,3 +177,15 @@ b, strong { font-weight: var(--fw-bold); }
 .sorting > .dragging { transition: none; position: relative; z-index: 5; background: var(--surface-2); box-shadow: var(--shadow); border-radius: var(--r-sm); scale: 1.02; }
 .sorting > .dragging .drag-handle { cursor: grabbing; color: var(--text); }
 .sorting > .dropping { position: relative; z-index: 5; transition: transform .15s ease; }
+
+/* ---------- Đang xử lý (thêm / sửa / xoá đang gửi lên): thanh chạy trên cùng + vòng quay trên nút vừa bấm (app.js busyStart) ---------- */
+html.is-saving::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 2000; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--act), transparent) no-repeat; background-size: 40% 100%; animation: busy-bar 1s linear infinite; }
+@keyframes busy-bar { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+/* nút giữ nguyên kích thước: ẩn chữ (text-fill trong suốt, màu chữ vẫn dùng cho vòng quay), vòng quay nằm giữa nút */
+button.is-busy { position: relative; pointer-events: none; -webkit-text-fill-color: transparent; }
+button.is-busy * { visibility: hidden; }
+button.is-busy::after { content: ""; position: absolute; top: 50%; left: 50%; width: 1em; height: 1em; margin: -.5em 0 0 -.5em; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: busy-spin .7s linear infinite; }
+@keyframes busy-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html.is-saving::before, button.is-busy::after { animation-duration: 2.5s; } }

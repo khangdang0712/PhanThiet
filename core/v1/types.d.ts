@@ -163,6 +163,8 @@ interface Slot extends ItineraryItem {
   payer?: string;
   /** Thành viên không góp khoản tiền của khung giờ này. */
   exclude?: string[];
+  /** Số tiền từng người (theo tên) khi khung có khoản chia riêng (db/035); có thì không chia đều. */
+  shares?: Record<string, number>;
   choices?: Choice[];
 }
 
@@ -180,7 +182,7 @@ interface Day {
   slots: Slot[];
 }
 
-interface CostItem { group: string; label: string; amount: number; optional?: boolean; /** Số người góp khoản này (vd xăng chia 6); trống = cả nhóm. */ split?: number; /** Ai trả khoản này. */ payer?: string; /** Thành viên không góp khoản này (vd xăng: ["Hồ"]). */ exclude?: string[] }
+interface CostItem { group: string; label: string; amount: number; optional?: boolean; /** Số người góp khoản này (vd xăng chia 6); trống = cả nhóm. */ split?: number; /** Ai trả khoản này. */ payer?: string; /** Thành viên không góp khoản này (vd xăng: ["Hồ"]). */ exclude?: string[]; /** Số tiền từng người theo tên (db/035, khoản không chia đều). */ shares?: Record<string, number> }
 
 interface Costs {
   intro?: string;

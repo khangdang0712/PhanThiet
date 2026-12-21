@@ -31,7 +31,7 @@
     if (!force && Date.now() - st.sentAt < SEND_EVERY && !(st.sentPos && dist(st.sentPos, p.ll) >= MOVE_M && Date.now() - st.sentAt > 5000)) return;
     st.sentAt = Date.now(); st.sentPos = p.ll;
     try {
-      await sbFetch("/rest/v1/live_locations?on_conflict=member_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      await sbFetch("/rest/v1/live_locations?on_conflict=member_id", { quiet: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ member_id: myMemberId, trip_id: TRIP.tripId, lat: p.ll[0], lng: p.ll[1],
           accuracy_m: p.acc != null ? Math.min(100000, Math.round(p.acc)) : null, heading: p.head, expires_at: new Date(st.until).toISOString() }) });
       setMsg("");
@@ -66,7 +66,7 @@
     st.until = 0; st.last = null; watchOff(); clearTimeout(st.endTimer);
     store(() => localStorage.removeItem(KEY));
     paintButtons();
-    if (del && was && myMemberId) await sbFetch(`/rest/v1/live_locations?member_id=eq.${myMemberId}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {});
+    if (del && was && myMemberId) await sbFetch(`/rest/v1/live_locations?member_id=eq.${myMemberId}`, { quiet: true, method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {});
   }
 
   /* ---------- Vị trí bạn bè ---------- */

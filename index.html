@@ -9,17 +9,17 @@
 <title>Các chuyến đi</title>
 <link rel="stylesheet" href="core/v1/css/tokens.css?v=11">
 <script src="core/v1/palette.js?v=7"></script>
-<link rel="stylesheet" href="core/v1/css/base.css?v=13">
+<link rel="stylesheet" href="core/v1/css/base.css?v=18">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=3">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=5">
-<link rel="stylesheet" href="core/v1/css/popups.css?v=66">
+<link rel="stylesheet" href="core/v1/css/popups.css?v=75">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=3">
 <link rel="stylesheet" href="core/v1/css/home.css?v=29">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình <button type="button" class="palette-open">🎨 Màu</button><button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
+    <p class="eyebrow">Nhóm mình <button type="button" class="reload-btn" aria-label="Tải lại trang" title="Tải lại trang (như F5)">⟳</button><button type="button" class="palette-open">🎨 Màu</button><button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
     <h1>🧳 Các chuyến đi</h1>
   </div>
   <div class="acct-menu" id="acct-menu" hidden>
@@ -270,6 +270,8 @@
   form.elements.email.innerHTML = SITE_EDITORS.map(e => `<option value="${esc(e.email)}">${esc(e.name || e.email)}</option>`).join("");
   const acctMenu = document.getElementById("acct-menu");
   let acctEmail = "";
+  // nút ⟳ tải lại trang: trình duyệt trong Zalo / Messenger không có nút F5
+  document.querySelector(".reload-btn").addEventListener("click", () => location.reload());
   btn.addEventListener("click", () => {
     if (session) { acctMenu.hidden = !acctMenu.hidden; return; }
     document.getElementById("login-msg").textContent = "";

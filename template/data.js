@@ -30,7 +30,7 @@ const TRIP = {
   // nhóm chi phí → gợi ý tên khoản. Thứ tự nhóm = thứ tự A, B, C… trong danh sách "Sửa khoản" theo nhóm.
   // Nhóm editor tự tạo trên web (gõ tên mới ở ô Nhóm) không cần khai báo ở đây: ô Nhóm tự gợi ý các nhóm chuyến đã dùng.
   costSuggest: {
-    "Phòng": ["Tiền phòng", "Phí dọn phòng"],
+    "Phòng": ["Tiền phòng", "Tiền cọc phòng", "Phí dọn phòng", "Phụ thu thêm người", "Phụ thu nhận phòng sớm / trả phòng muộn", "Minibar / đồ uống trong phòng", "Đền bù hư hỏng", "Phát sinh khác"],
     "Thuê xe": ["Thuê xe", "Tiền thuê xe"],
     "Xăng và ETC": ["Xăng đi và về", "Xăng đi", "Xăng về", "ETC (phí cao tốc)"],
     "Ăn uống": ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn vặt", "Cà phê"],

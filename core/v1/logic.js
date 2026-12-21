@@ -7,7 +7,6 @@
      Gõ số: tự thêm dấu chấm hàng nghìn (1000000 → 1.000.000). Gõ tắt: "150k", "1,5tr", "2tr5", "1.5 triệu" → đổi thành số khi rời ô,
      trong lúc gõ có dòng "= 1.500.000đ". Đọc số tiền luôn qua moneyValue() (không tự bỏ chữ: "1,5tr" không thành 15). */
   const MONEY_PRESETS = {
-    cost:    [50000, 100000, 200000, 500000, 1000000],       // Thành tiền (khoản chi)
     slot:    [20000, 50000, 100000, 200000, 500000],         // Chi phí phát sinh (khung giờ)
     deposit: [200000, 500000, 1000000, 2000000],             // Tiền cọc (thành viên mới)
     stay:    [1000000, 2000000, 3000000, 5000000, 10000000], // Tổng tiền chỗ ở cả chuyến
@@ -53,7 +52,32 @@
     return Array.from({ length: n }, (_, i) => share + (i < extra ? 1 : 0));
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven };
+  // chia đều một khoản cho các người được chọn, trả về phần từng người theo tên / id (db/035 dùng khi trộn với khoản chia riêng).
+  // vd evenShares(100000, ["A", "B", "C"]) → { A: 33334, B: 33333, C: 33333 }; keys rỗng → {}
+  function evenShares(total, keys) {
+    const sh = splitEven(total, keys.length), out = {};
+    keys.forEach((k, i) => { out[k] = sh[i]; });
+    return out;
+  }
+
+  // chênh lệch giữa số tiền khoản và tổng các phần nhập tay: > 0 còn thiếu, < 0 đang thừa, 0 khớp
+  function shareGap(total, shares) {
+    return total - Object.values(shares || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+  }
+
+  // dòng món trên hoá đơn (db/036) → phần từng người: mỗi dòng chia đều cho người dùng món, cộng dồn theo người.
+  // keys: thứ tự thành viên (phần lẻ đồng của một dòng cộng cho người đứng trước); trả về { key: số tiền } đủ mọi key.
+  // vd linesToShares([{ amount: 350000, members: [a..g] }, { amount: 60000, members: [a] }], [a..i])
+  function linesToShares(lines, keys) {
+    const out = Object.fromEntries(keys.map(k => [k, 0]));
+    for (const l of lines || []) {
+      const who = keys.filter(k => (l.members || []).includes(k));
+      splitEven(Number(l.amount) || 0, who.length).forEach((v, i) => { out[who[i]] += v; });
+    }
+    return out;
+  }
+
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, shareGap, linesToShares };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
