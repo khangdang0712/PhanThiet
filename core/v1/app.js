@@ -1184,10 +1184,15 @@ function openColNote(k) {
   const body = !rows.length ? `<p class="how-ex">Khoản này chưa có ghi chú.</p>`
     : edit ? noteEditHtml(rows)
     : rows.map(r => `${rows.length > 1 ? `<h4 class="col-note-h">${esc(dayTag(r.label))}</h4>` : ""}${r.note ? `<p class="col-note-txt">${esc(r.note)}</p>` : `<p class="how-ex">Chưa có ghi chú.</p>`}`).join("");
+  // cột gộp nhiều khoản cùng nhóm: danh sách từng khoản + số tiền + ghi chú, dòng Tổng; ai góp
+  const mergedList = i.merged ? `<ul class="settle-list">${i.merged.map(x => { const note = costNotes(x).join(" · ");
+      return `<li><span>${esc(fullLabel(x))}${x.payer ? `<small class="col-note-txt">${esc(x.payer)} chi</small>` : ""}${!edit && note ? `<small class="col-note-txt">📝 ${esc(note)}</small>` : ""}</span><b class="amt">${fmtVnd(x.amount)}</b></li>`; }).join("")}
+      <li class="spent-total common-total"><span>Tổng</span><b class="amt">${fmtVnd(i.amount)}</b></li></ul>
+    <p class="how-ex">Người góp (${(formulaCtx?.partial[k]?.payers || []).length}): ${esc((formulaCtx?.partial[k]?.payers || []).join(", "))}</p>` : "";
   dlg.innerHTML = `<div class="cost-cfm">
-    <h3>${esc(fullLabel(i))}</h3>
-    <p class="how-ex">Số tiền: <b>${fmtVnd(i.amount)}</b>${i.payer ? ` · ${esc(i.payer)} chi` : ""}</p>
-    ${body}
+    <h3>${esc(fullLabel(i))}${i.merged ? ` (${i.merged.length} khoản)` : ""}</h3>
+    ${i.merged ? mergedList : `<p class="how-ex">Số tiền: <b>${fmtVnd(i.amount)}</b>${i.payer ? ` · ${esc(i.payer)} chi` : ""}</p>`}
+    ${i.merged && !edit ? "" : body}
     <div class="cost-dlg-btns"><span class="grow"></span>${edit ? `<button type="button" class="spent-close">Huỷ</button><button type="button" class="note-save cost-dlg-save">Lưu</button>` : `<button type="button" class="spent-close">Đóng</button>`}</div></div>`;
   addCloseX(dlg); dlg.showModal();
   if (edit) refreshNoteForm(dlg);
@@ -1306,12 +1311,17 @@ function openColFormula(col, m, k) {
     } else if (p.shares && p.shares[m] > 0) {
       formula = `${p.label} = Số tiền riêng của ${m}`;
       steps = `<b>${numVn(p.shares[m])}</b>`;
+    } else if (!p.shares && p.payers.includes(m) && p.merged) {
+      formula = `${p.label} = (Tổng ${p.merged.length} khoản) ÷ Số người góp`;
+      steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
     } else if (!p.shares && p.payers.includes(m)) {
       formula = `${p.label} = Số tiền ÷ Số người góp`;
       steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
     } else { formula = `${m} được miễn khoản này`; steps = `<b>0</b>`; }
     parts = bd && bd.used.length
       ? [...bd.used.map(x => li(x.text, x.part).replace("<li>", `<li class="fp-line">`)), ...(bd.round ? [li("Làm tròn / chỉnh tay", bd.round).replace("<li>", `<li class="fp-line">`)] : []), li("Tổng hoá đơn", p.amount).replace("<li>", `<li class="fp-total">`)]
+      : p.merged ? [...p.merged.map(x => li(`${x.label} (${numVn(x.amount)} ÷ ${p.payers.length})`, x.amount / p.payers.length).replace("<li>", `<li class="fp-line">`)),
+          li("Tổng các khoản", p.amount).replace("<li>", `<li class="fp-total">`), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`]
       : [li("Số tiền", p.amount), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`];
     if (bd && bd.used.length) note = bd.unused.length ? `${m} không dùng: ${bd.unused.join("; ")}.` : "";
     else if (p.shares) note = "Khoản chia theo số tiền từng người (không chia đều).";
@@ -1350,9 +1360,18 @@ function memberTables(items, members) {
   const payers = i => members.filter(m => i.shares ? shareOf(i, m) > 0 : !(i.exclude || []).some(x => key(x) === key(m)));
   // cột khoản riêng: theo thứ tự đã kéo (TRIP.colOrder, db/039); cột chưa có trong danh sách đứng sau, giữ thứ tự cũ
   const colPos = i => { const k = (TRIP.colOrder || []).indexOf(i.ids?.[0]); return k < 0 ? 1e9 : k; };
-  const partial = items.filter(i => i.shares || (i.exclude?.length && payers(i).length < n))
-    .map((i, k) => [i, k]).sort((a, b) => colPos(a[0]) - colPos(b[0]) || a[1] - b[1]).map(x => x[0]);
-  const common = sumOf(items.filter(i => !partial.includes(i)));
+  const partRaw = items.filter(i => i.shares || (i.exclude?.length && payers(i).length < n));
+  // gộp cột: các khoản cùng nhóm, cùng đúng những người góp (chia đều, không chia riêng) → một cột tên nhóm, tổng tiền; bấm tiêu đề xem từng khoản
+  //   (vd "Thiệt hại xe": 4 khoản, đều 4 người góp). Phần mỗi người không đổi: tổng ÷ số người góp = cộng phần từng khoản.
+  const mergeKey = i => i.shares ? null : `${i.group}|${payers(i).join("|")}`;
+  const byKey = new Map(); partRaw.forEach(i => { const k = mergeKey(i); if (k) byKey.set(k, [...(byKey.get(k) || []), i]); });
+  const partial = partRaw.flatMap(i => {
+    const list = byKey.get(mergeKey(i)); if (!list || list.length < 2) return [i];
+    if (list[0] !== i) return [];
+    return [{ group: i.group, label: String(i.group).split(" · ")[0], amount: sumOf(list), exclude: i.exclude, merged: list,
+      ids: list.flatMap(x => x.ids || []), receipts: list.flatMap(x => x.receipts || []) }];
+  }).map((i, k) => [i, k]).sort((a, b) => colPos(a[0]) - colPos(b[0]) || a[1] - b[1]).map(x => x[0]);
+  const common = sumOf(items.filter(i => !partRaw.includes(i)));
   const total = common + sumOf(partial) + reserve;
   // 2. từng thành viên — Tổng/người − Ứng trước: tổng các dòng = 0 khi mọi khoản đều có người chi (kiểm tra cân).
   //    Cần phải đóng = Tổng/người − Ứng trước − Đã cọc (tính ở rows); người giữ tiền (TRIP.fundHolder) trả lại tiền cọc khi quyết toán.
@@ -1384,11 +1403,12 @@ function memberTables(items, members) {
   const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Xem cho"
   formulaRows = rows; formulaHolder = holderM;   // cho popup công thức (bấm ô có công thức)
   colItems = partial;
-  formulaCtx = { common, reserve, n, pct, commonEach, commonCount: items.length - partial.length,
+  formulaCtx = { common, reserve, n, pct, commonEach, commonCount: items.length - partRaw.length,
     // xếp theo tên A→Z kiểu tiếng Việt (Ă, Â, Đ… đúng chỗ; "ngày 2" trước "ngày 10")
-    commonItems: items.filter(i => !partial.includes(i)).map(i => ({ label: fullLabel(i), amount: i.amount, note: costNotes(i).join(" · ") }))
+    commonItems: items.filter(i => !partRaw.includes(i)).map(i => ({ label: fullLabel(i), amount: i.amount, note: costNotes(i).join(" · ") }))
       .sort((a, b) => a.label.localeCompare(b.label, "vi", { numeric: true, sensitivity: "base" })),
     partial: partial.map(i => ({ label: shortLabel(i), amount: i.amount, payers: payers(i), ids: i.ids,
+      merged: i.merged ? i.merged.map(x => ({ label: fullLabel(x), amount: x.amount })) : null,
       shares: i.shares ? Object.fromEntries(members.map(m => [m, shareOf(i, m)])) : null })) };
   const settle = tot("paid") > 0;              // đã có người cọc / ứng trước → hiện cột góp + còn lại
   const d = settle ? " detail" : "";
@@ -1404,7 +1424,7 @@ function memberTables(items, members) {
   // chưa quyết toán thì chỉ hiện khi có khoản miễn cho ai đó (không có thì Chi phí chung = Tổng)
   const showCommon = settle || partial.length > 0;
   const people = `<table class="split-table members${settle ? " wide" : ""}${canEdit() && partial.length > 1 ? " col-sortable" : ""}"><thead><tr><th>Thành viên</th>${showCommon ? `<th class="num${d}"><button type="button" class="common-more" title="Xem các khoản chung">Chi phí chung</button>${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
-    ${partial.map((i, k) => `<th class="num${d}"${i.ids?.[0] ? ` data-col="${esc(i.ids[0])}"` : ""}><button type="button" class="col-note-open" data-k="${k}" title="Xem ghi chú khoản này">${esc(shortLabel(i))}${costNotes(i).length ? " 📝" : ""}</button></th>`).join("")}
+    ${partial.map((i, k) => `<th class="num${d}"${i.ids?.[0] ? ` data-col="${esc(i.ids[0])}"` : ""}><button type="button" class="col-note-open" data-k="${k}" title="${i.merged ? "Xem các khoản trong cột này" : "Xem ghi chú khoản này"}">${esc(shortLabel(i))}${costNotes(i).length ? " 📝" : ""}</button>${i.merged ? `<small>${i.merged.length} khoản</small>` : ""}</th>`).join("")}
     ${settle ? `<th class="num">Tiền đã cọc</th><th class="num">Tổng/người</th><th class="num">Ứng trước</th><th class="num">Cần phải đóng</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${shown.map(r => `<tr><td>${esc(r.m)}${exemptBtn(r.m)}</td>
       ${showCommon ? `<td class="num${d} f-cell" data-f="common" data-m="${esc(r.m)}" title="Xem cách tính">${num(commonEach)}</td>` : ""}${r.s.map((v, k) => `<td class="num${d}${v ? "" : " zero"} f-cell" data-f="part" data-k="${k}" data-m="${esc(r.m)}" title="Xem cách tính">${num(v)}</td>`).join("")}
