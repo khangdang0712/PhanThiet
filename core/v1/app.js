@@ -2075,7 +2075,8 @@ function collectReceiptGroups() {
     if (!c.receipts?.length) return;
     const g = c.group_name || "Khác";
     if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: dayTag(c.label) })));
+    // mỗi ảnh ghi rõ thuộc khoản nào (tên khoản, số tiền, ước tính / thực tế) để không nhầm bill này với bill khác
+    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: dayTag(c.label), amount: c.amount_vnd, kind: c.kind })));
   });
   return [...groups].map(([name, list]) => ({ name, list }));
 }
@@ -2096,7 +2097,8 @@ function renderPhotos() {
     ${receiptGroups.map((g, gi) => `<section class="rc-group">
       <h3 class="rc-group-title">🧾 ${esc(g.name)} <small>${g.list.length} ảnh</small></h3>
       <div class="rc-grid">${g.list.map((r, i) => `<button type="button" class="rc-cell" data-group="${gi}" data-i="${i}" aria-label="Hoá đơn ${esc(r.label)}">
-        <img src="${esc(r.src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div></section>`).join("")}
+        <img src="${esc(r.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <span class="rc-cap"><b>${esc(r.label)}</b>${r.amount ? `<small>${fmtVnd(r.amount)}${r.kind === "estimate" ? " · ước tính" : ""}</small>` : ""}</span></button>`).join("")}</div></section>`).join("")}
     ${PHOTO_LIST.length ? `<div class="photo-grid">${PHOTO_LIST.map((p, i) => `
       <button type="button" class="pg-item" data-photo="${i}" aria-label="${esc(p.caption || "Ảnh " + (i + 1))}">
         <img src="${esc(p.thumb || p.src)}" alt="${esc(p.caption || "")}" loading="lazy">
@@ -2280,7 +2282,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=159` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=160` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2451,7 +2453,8 @@ const CLICKS = [
   [".day-save", () => saveDay()],
   [".vis-chip", el => setTabVisible(el.dataset.k, !storedTab(el.dataset.k))],
   [".formula-close", () => $("formula-dlg").close()],
-  [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r })), +el.dataset.i, `🧾 ${g.name}`); }],
+  // tiêu đề theo từng ảnh (tên khoản), đổi theo khi vuốt sang ảnh khác
+  [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r, title: `🧾 ${r.label}` })), +el.dataset.i, `🧾 ${g.list[+el.dataset.i].label}`); }],
   [".lb-del", () => askReceiptDelete()],
   [".rc-confirm-no", () => $("rc-confirm").close()],
   [".rc-confirm-yes", () => deleteReceipt()],
