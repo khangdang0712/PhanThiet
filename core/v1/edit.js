@@ -1400,6 +1400,84 @@ document.addEventListener("click", e => { if (dragJustEnded) { e.stopPropagation
 // đang kéo thì chặn cuộn trang bằng ngón tay (cần passive: false) và chặn menu khi giữ lâu
 document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
 document.addEventListener("contextmenu", e => { if (drag || sortOf(e.target)[0]) e.preventDefault(); });
+/* ---------- Kéo thả ngang tiêu đề cột khoản riêng ở bảng quyết toán (db/039) ----------
+   Giữ yên tiêu đề ~0,35 giây (chuột hoặc ngón tay) rồi kéo sang trái / phải: cả cột đi theo, các cột khác trượt nhường chỗ.
+   Nhả tay → lưu cost_settings.col_order (id khoản của từng cột, trái sang phải) rồi vẽ lại; lỗi thì hoàn lại. */
+let colDrag = null, colPress = null;
+function colCells(table, idx) { return [...table.rows].map(tr => tr.cells[idx]).filter(Boolean); }
+function colDragStart(th, x) {
+  const table = th.closest("table"), ths = [...th.parentNode.children].filter(c => c.dataset.col);
+  const from = ths.indexOf(th); if (ths.length < 2 || from < 0) return;
+  const wrap = table.closest(".table-wrap");
+  colDrag = { th, table, wrap, ths, from, to: from, startX: x, x, scroll0: wrap?.scrollLeft || 0,
+    mids: ths.map(c => { const b = c.getBoundingClientRect(); return b.left + (wrap?.scrollLeft || 0) + b.width / 2; }),
+    cols: ths.map(c => colCells(table, c.cellIndex)), w: th.getBoundingClientRect().width };
+  table.classList.add("col-sorting"); colDrag.cols[from].forEach(c => c.classList.add("col-dragging"));
+  navigator.vibrate?.(15);
+  colLoop();
+}
+function colMove(x) {
+  const d = colDrag; if (!d) return; d.x = x;
+  const dx = x - d.startX + (d.wrap?.scrollLeft || 0) - d.scroll0;
+  d.cols[d.from].forEach(c => c.style.transform = `translateX(${dx}px)`);
+  const c = d.mids[d.from] + dx;
+  let to = d.from;
+  while (to < d.ths.length - 1 && c > d.mids[to + 1]) to++;
+  while (to > 0 && c < d.mids[to - 1]) to--;
+  if (to === d.to) return; d.to = to;
+  d.cols.forEach((cells, k) => { if (k === d.from) return;
+    const t = k > d.from && k <= to ? `translateX(${-d.w}px)` : k < d.from && k >= to ? `translateX(${d.w}px)` : "";
+    cells.forEach(cell => cell.style.transform = t); });
+}
+function colLoop() {   // kéo gần mép khung bảng thì bảng tự cuộn ngang
+  const d = colDrag; if (!d) return;
+  if (d.wrap) { const b = d.wrap.getBoundingClientRect(), edge = 50;
+    const v = d.x < b.left + edge ? -(b.left + edge - d.x) / 4 : d.x > b.right - edge ? (d.x - b.right + edge) / 4 : 0;
+    if (v) { d.wrap.scrollLeft += v; colMove(d.x); } }
+  requestAnimationFrame(colLoop);
+}
+function colDragEnd() {
+  const d = colDrag; if (!d) return; colDrag = null;
+  dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 50);   // nhả tay không mở popup ghi chú
+  d.table.classList.remove("col-sorting");
+  d.cols.flat().forEach(c => { c.style.transform = ""; c.classList.remove("col-dragging"); });
+  if (d.to === d.from) return;
+  const order = d.ths.map(c => c.dataset.col), [m] = order.splice(d.from, 1); order.splice(d.to, 0, m);
+  setColOrder(order);
+}
+async function setColOrder(order) {
+  const old = TRIP.colOrder || [];
+  TRIP.colOrder = [...order, ...old.filter(id => !order.includes(id))];   // giữ vị trí các cột của chế độ còn lại (Ước tính / Thực tế)
+  renderCosts();
+  try {
+    await sbFetch(`/rest/v1/cost_settings?on_conflict=trip_id`, { method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ trip_id: TRIP.tripId, col_order: TRIP.colOrder }) });
+  } catch (e) {
+    TRIP.colOrder = old; renderCosts();
+    const msg = $("col-order-msg");
+    if (msg) msg.textContent = /col_order/.test(String(e && e.message)) ? "Cần chạy db/039_cost_col_order.sql trên Supabase trước." : `Không đổi được thứ tự cột (${(e && e.message) || "lỗi mạng"}).`;
+  }
+}
+document.addEventListener("pointerdown", e => {
+  if (colDrag || drag || e.button > 0 || !canEdit()) return;
+  const th = e.target.closest?.(".split-table.members th[data-col]"); if (!th) return;
+  clearTimeout(colPress?.t);
+  // chuột: kéo ngang là kéo ngay (không cần giữ); cảm ứng: giữ yên ~0,35 giây rồi kéo (vuốt nhanh vẫn cuộn trang)
+  colPress = { th, mouse: e.pointerType === "mouse", x: e.clientX, y: e.clientY, t: setTimeout(() => { colPress = null; colDragStart(th, e.clientX); }, 350) };
+});
+document.addEventListener("pointermove", e => {
+  if (colDrag) { colMove(e.clientX); return; }
+  if (!colPress) return;
+  const dx = Math.abs(e.clientX - colPress.x), dy = Math.abs(e.clientY - colPress.y);
+  if (colPress.mouse && dx > 6 && dx > dy) { const p = colPress; clearTimeout(p.t); colPress = null; colDragStart(p.th, p.x); colMove(e.clientX); return; }
+  if (Math.hypot(dx, dy) > 8) { clearTimeout(colPress.t); colPress = null; }   // vuốt = cuộn
+});
+const colPressEnd = () => { if (colPress) { clearTimeout(colPress.t); colPress = null; } colDragEnd(); };
+document.addEventListener("pointerup", colPressEnd);
+document.addEventListener("pointercancel", colPressEnd);
+document.addEventListener("touchmove", e => { if (colDrag) e.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", e => { if (colDrag || (canEdit() && e.target.closest?.(".split-table.members th[data-col]"))) e.preventDefault(); });
+
 /* ---------- Ghi chú khoản chi (db/038): sửa trong popup khi bấm tiêu đề cột ở bảng quyết toán ---------- */
 const NOTE_MAX = 1000;
 // làm sạch ghi chú: NFC, bỏ ký tự điều khiển / vô hình nhưng giữ xuống dòng, bỏ khoảng trắng cuối dòng, tối đa 2 dòng trống liền nhau

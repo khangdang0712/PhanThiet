@@ -111,6 +111,16 @@ button.ed-item { cursor: pointer; }
 .ed-hint { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
 #cost-order-msg { margin: 0 0 6px; color: var(--bad); font-size: var(--fs-sm); }
 #cost-order-msg:empty { display: none; }
+/* bảng quyết toán: kéo thả ngang tiêu đề cột khoản riêng (edit.js colDragStart) */
+.col-hint { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
+.col-order-msg { margin: 0 0 6px; color: var(--bad); font-size: var(--fs-sm); }
+.col-order-msg:empty { display: none; }
+.split-table.members th[data-col] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* chế độ sửa: vuốt ngang ở tiêu đề cột dành cho kéo thả (không cuộn bảng), vuốt dọc vẫn cuộn trang */
+.col-sortable th[data-col] { touch-action: pan-y; cursor: grab; }
+.col-sorting { -webkit-user-select: none; user-select: none; }
+.col-sorting th, .col-sorting td { transition: transform .18s ease; }
+.col-sorting .col-dragging { transition: none; position: relative; z-index: 3; background: var(--surface-2); box-shadow: var(--shadow); }
 /* nút 📷 n ảnh: xem ảnh hoá đơn của khoản ngay tại chỗ */
 .ed-act.rc-open { width: auto; padding: 0 6px; color: var(--sea); font-size: var(--fs-xs); font-weight: var(--fw-bold); white-space: nowrap; }
 /* Sửa khoản: số tiền nằm ngoài nội dung, ngay trước ⧉ 🗑 → thẳng một cột (ảnh đứng trước số tiền) */

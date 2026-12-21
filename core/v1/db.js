@@ -137,7 +137,8 @@
       // để trang sửa được: id chuyến, id thành viên theo tên, và từng dòng chi phí gốc (có id)
       tripId: trip.id, budget: trip.budget_vnd ?? null, qrPath: trip.qr_path || null, tabVisibility: trip.tab_visibility || {}, stays: trip.stays === undefined ? undefined : trip.stays || null,   // stays: chỗ ở cho tab Phòng (db/015)
       memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
-      costGroups: Array.isArray(cs.cost_groups) ? cs.cost_groups : [],   // nhóm tự tạo (db/023), có thể chưa có khoản
+      costGroups: Array.isArray(cs.cost_groups) ? cs.cost_groups : [],
+      colOrder: Array.isArray(cs.col_order) ? cs.col_order : [],   // thứ tự cột khoản riêng ở bảng quyết toán (db/039)   // nhóm tự tạo (db/023), có thể chưa có khoản
       costRows: costs.map(c => ({ id: c.id, kind: c.kind, position: c.position ?? 0, day_number: c.day_number, time_label: c.time_label,
         group_name: c.group_name, label: c.label, place: c.place ?? null, note: c.note ?? null, amount_vnd: amountOf(c), per_person_vnd: c.per_person_vnd ?? null, payer_member_id: c.payer_member_id,
         is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean),

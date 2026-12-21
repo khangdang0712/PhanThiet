@@ -1348,7 +1348,10 @@ function memberTables(items, members) {
   // khoản chia theo số tiền từng người (db/035): phần của m, không có thì 0
   const shareOf = (i, m) => { const k = Object.keys(i.shares || {}).find(x => key(x) === key(m)); return k === undefined ? 0 : Number(i.shares[k]) || 0; };
   const payers = i => members.filter(m => i.shares ? shareOf(i, m) > 0 : !(i.exclude || []).some(x => key(x) === key(m)));
-  const partial = items.filter(i => i.shares || (i.exclude?.length && payers(i).length < n));
+  // cột khoản riêng: theo thứ tự đã kéo (TRIP.colOrder, db/039); cột chưa có trong danh sách đứng sau, giữ thứ tự cũ
+  const colPos = i => { const k = (TRIP.colOrder || []).indexOf(i.ids?.[0]); return k < 0 ? 1e9 : k; };
+  const partial = items.filter(i => i.shares || (i.exclude?.length && payers(i).length < n))
+    .map((i, k) => [i, k]).sort((a, b) => colPos(a[0]) - colPos(b[0]) || a[1] - b[1]).map(x => x[0]);
   const common = sumOf(items.filter(i => !partial.includes(i)));
   const total = common + sumOf(partial) + reserve;
   // 2. từng thành viên — Tổng/người − Ứng trước: tổng các dòng = 0 khi mọi khoản đều có người chi (kiểm tra cân).
@@ -1400,8 +1403,8 @@ function memberTables(items, members) {
   // cột Chi phí chung: luôn hiện khi quyết toán (thứ tự người dùng chọn: Thành viên, Chi phí chung, Tiền đã cọc, Tổng/người, Ứng trước, Cần phải đóng);
   // chưa quyết toán thì chỉ hiện khi có khoản miễn cho ai đó (không có thì Chi phí chung = Tổng)
   const showCommon = settle || partial.length > 0;
-  const people = `<table class="split-table members${settle ? " wide" : ""}"><thead><tr><th>Thành viên</th>${showCommon ? `<th class="num${d}"><button type="button" class="common-more" title="Xem các khoản chung">Chi phí chung</button>${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
-    ${partial.map((i, k) => `<th class="num${d}"><button type="button" class="col-note-open" data-k="${k}" title="Xem ghi chú khoản này">${esc(shortLabel(i))}${costNotes(i).length ? " 📝" : ""}</button></th>`).join("")}
+  const people = `<table class="split-table members${settle ? " wide" : ""}${canEdit() && partial.length > 1 ? " col-sortable" : ""}"><thead><tr><th>Thành viên</th>${showCommon ? `<th class="num${d}"><button type="button" class="common-more" title="Xem các khoản chung">Chi phí chung</button>${reserve ? "<small>+ dự phòng</small>" : ""}</th>` : ""}
+    ${partial.map((i, k) => `<th class="num${d}"${i.ids?.[0] ? ` data-col="${esc(i.ids[0])}"` : ""}><button type="button" class="col-note-open" data-k="${k}" title="Xem ghi chú khoản này">${esc(shortLabel(i))}${costNotes(i).length ? " 📝" : ""}</button></th>`).join("")}
     ${settle ? `<th class="num">Tiền đã cọc</th><th class="num">Tổng/người</th><th class="num">Ứng trước</th><th class="num">Cần phải đóng</th>` : `<th class="num">Tổng</th>`}</tr></thead><tbody>
     ${shown.map(r => `<tr><td>${esc(r.m)}${exemptBtn(r.m)}</td>
       ${showCommon ? `<td class="num${d} f-cell" data-f="common" data-m="${esc(r.m)}" title="Xem cách tính">${num(commonEach)}</td>` : ""}${r.s.map((v, k) => `<td class="num${d}${v ? "" : " zero"} f-cell" data-f="part" data-k="${k}" data-m="${esc(r.m)}" title="Xem cách tính">${num(v)}</td>`).join("")}
@@ -1466,6 +1469,7 @@ function memberTables(items, members) {
         <li><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</li>
       </ul>
       ${exampleNote(rows, holderM)}</div></details>` : ""}
+    ${canEdit() && partial.length > 1 ? `<p class="col-hint">Kéo tiêu đề cột khoản sang trái / phải để đổi thứ tự cột (điện thoại: giữ yên tiêu đề một chút rồi kéo).</p><p class="col-order-msg" id="col-order-msg" role="alert"></p>` : ""}
     <div class="table-wrap desk">${people}</div>
     <div class="settle-cards">${shown.map(r => {
       const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần phải đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
@@ -1585,7 +1589,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=26", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=28", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -2323,7 +2327,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=168` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=170` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
