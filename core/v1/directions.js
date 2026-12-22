@@ -189,7 +189,8 @@
     if (dlg) return;
     dlg = document.createElement("dialog");
     dlg.className = "dir-dlg"; dlg.setAttribute("aria-label", "Chỉ đường");
-    dlg.innerHTML = `<div class="dir-head"><h3>🧭 Chỉ đường</h3><p class="dir-to"></p></div>
+    // nút "📍 Google Maps" ngay đầu hộp (người dùng yêu cầu 22/12): khỏi phải đóng hộp rồi chọn lại; có tuyến thì mở đúng tuyến
+    dlg.innerHTML = `<div class="dir-head"><h3>🧭 Chỉ đường</h3><p class="dir-to"></p><a class="dir-gg" target="_blank" rel="noopener">📍 Google Maps</a></div>
       <div class="dir-nav" hidden><span class="dir-nav-ico" aria-hidden="true"></span><div><b class="dir-nav-dist"></b><p class="dir-nav-text"></p></div></div>
       <div class="dir-scroll">
         <div class="dir-opts">
@@ -225,6 +226,8 @@
   }
   function renderOpts() {
     q(".dir-to").textContent = "Tới: " + st.to.name + (st.to.approx ? " (vị trí gần đúng)" : "");
+    // chưa có tuyến: Google Maps tìm điểm đến (toạ độ, hoặc tên / địa chỉ)
+    q(".dir-gg").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(st.to.ll ? st.to.ll.join(",") : st.to.q || st.to.name);
     const row = q('[data-row="from"]');
     row.querySelectorAll(".dir-chip").forEach(b => b.remove());
     row.insertAdjacentHTML("beforeend", st.opts.map(o => `<button type="button" class="dir-chip" data-dir-from="${esc(o.key)}">${esc(o.label)}</button>`).join(""));
@@ -256,6 +259,7 @@
     const gm = r ? `https://www.google.com/maps/dir/?api=1${st.fromKey === "me" ? "" : `&origin=${r.from[0]},${r.from[1]}`}&destination=${r.to[0]},${r.to[1]}` +
       `&travelmode=${st.mode === "walk" ? "walking" : st.mode === "motorcycle" ? "two-wheeler" : "driving"}` : "";
     q(".dir-foot").innerHTML = r ? `Dữ liệu đường: ${esc(r.src)}, © OpenStreetMap. Thời gian là ước tính lúc đường vắng.${gm ? ` · ${extLink(gm, "Mở bằng Google Maps")}` : ""}` : "";
+    if (gm) q(".dir-gg").href = gm;   // có tuyến: nút đầu hộp mở đúng tuyến (điểm đi, phương tiện) trên Google Maps
     q(".dir-start").hidden = !r;
   }
   async function targetLL() {

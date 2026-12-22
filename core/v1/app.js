@@ -262,6 +262,16 @@ function placeTarget(sl, di, si) {
   return st ? { ...st, name: st.name } : null;
 }
 // bấm Bản đồ: mở thẳng hộp Chỉ đường (có bản đồ + đường đi) tới điểm của khung; không có điểm nào thì hộp bản đồ nhỏ như cũ
+// bấm Bản đồ: hỏi mở Google Maps hay xem ngay trên web (hộp #map-choose) (người dùng yêu cầu 22/12). Google Maps là link thường (tab mới / app Maps)
+function openMapPick(di, si) {
+  const sl = ITINERARY[di].slots[si], t = placeTarget(sl, di, si);
+  const gg = t ? pointUrl(t) : gmapsSearch(withArea(sl.map || sl.title));
+  let dlg = $("map-choose");   // id riêng: "map-pick" đã là khung "Chọn vài điểm mở trên Google Maps" dưới bản đồ
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="map-choose" class="cost-dlg map-choose"></dialog>`); dlg = $("map-choose"); }
+  dlg.innerHTML = `<h3>Bản đồ</h3><p class="hint">${esc(t?.name || sl.title)}</p>
+    <div class="map-choose-btns"><button type="button" class="mp-web" data-d="${di}" data-s="${si}">🧭 Xem trên web</button>${extLink(gg, "📍 Mở Google Maps", "mp-gg")}</div>`;
+  addCloseX(dlg); dlg.showModal();
+}
 function openPlaceDir(el, di, si) {
   const t = placeTarget(ITINERARY[di].slots[si], di, si), html = t && btnDir(t, { d: di, s: si });
   if (!html) return openPlaceMap(di, si);
@@ -677,17 +687,17 @@ function loadPlannerConfig() {
   return plannerConfReady;
 }
 function loadPlanner() {
-  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=12", CORE_URL)));
+  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=13", CORE_URL)));
   plannerReady.catch(() => { plannerReady = null; });
   return plannerReady;
 }
 function loadDirections() {
   if (!directionsReady) {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=5", CORE_URL);
+    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=6", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
-    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), ensureTab("lichtrinh"), loadScript(new URL("directions.js?v=9", CORE_URL))]);   // tab Lịch trình: CSS chấm vị trí
+    directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), ensureTab("lichtrinh"), loadScript(new URL("directions.js?v=10", CORE_URL))]);   // tab Lịch trình: CSS chấm vị trí
     directionsReady.catch(() => { directionsReady = null; css.remove(); });
   }
   return directionsReady;
@@ -1619,7 +1629,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=35", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=36", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -2633,8 +2643,10 @@ const CLICKS = [
   [".place-close", el => el.closest("dialog").close()],
   [".sim-apply", () => { const d = $("sim-date").value, t = $("sim-time").value; if (d) setSimNow(d + "T" + (t || "12:00")); }],
   [".sim-reset", () => setSimNow(null)],   // nút Đóng nhỏ dưới cùng hộp bản đồ
-  [".tl-map", el => openPlaceDir(el, el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
-  [".map-go", el => openPlaceDir(el, +el.dataset.d, +el.dataset.s)],   // 🗺 Bản đồ = mở thẳng Chỉ đường
+  [".tl-map", el => openMapPick(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
+  [".map-go", el => openMapPick(+el.dataset.d, +el.dataset.s)],
+  [".mp-web", el => { el.closest("dialog").close(); openPlaceDir(el, +el.dataset.d, +el.dataset.s); }],   // chọn "Xem trên web" trong hộp Bản đồ
+  [".mp-gg", el => el.closest("dialog").close()],   // mở Google Maps (link mở tab mới) rồi đóng hộp   // 🗺 Bản đồ = mở thẳng Chỉ đường
   [".tl-pics", el => {
     const si = +el.dataset.s, sl = ITINERARY[el.dataset.d != null ? +el.dataset.d : currentDay].slots[si];
     openLightbox((sl.images || []).map(im => ({ src: im.src, alt: im.caption || im.label || sl.title })), 0, `${sl.time} · ${sl.title}`);

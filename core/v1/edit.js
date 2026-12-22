@@ -1288,11 +1288,12 @@ async function findStaySuggest() {
     if (!center) { msg.textContent = "Tìm trung tâm…"; center = (await P.geocode(TRIP.title, cfg)).ll; }
     msg.textContent = "Tìm chỗ ở…";
     const have = new Set(PLACES.map(p => fold(p.name)));
-    stayHits = (await P.findStays(center, refs, cfg))
-      .filter(h => !have.has(fold(h.name)))
-      .map(h => ({ ...h, price: cfg.stayTiers[h.tier].price }))
-      .filter(h => (!v.pmin || h.price >= v.pmin) && (!v.pmax || h.price <= v.pmax))
+    const found = (await P.findStays(center, refs, cfg)).filter(h => !have.has(fold(h.name))).map(h => ({ ...h, price: cfg.stayTiers[h.tier].price }));
+    stayHits = found.filter(h => (!v.pmin || h.price >= v.pmin) && (!v.pmax || h.price <= v.pmax))
       .sort((a, b) => a.avgKm - b.avgKm).slice(0, 10);
+    // nguồn dữ liệu (Geoapify trên trang chính; OpenStreetMap khi khoá bị từ chối, vd localhost) — để hiểu vì sao kết quả mỗi lần khác nhau
+    const srcs = [...new Set(found.map(h => h.src).filter(Boolean))].join(", ");
+    const range = [v.pmin ? fmtVnd(v.pmin) : "", v.pmax ? fmtVnd(v.pmax) : ""].filter(Boolean).join(" – ");
     const kmT = k => (k < 1 ? Math.round(k * 1000) + " m" : k.toFixed(1).replace(".", ",") + " km");
     box.innerHTML = stayHits.length ? stayHits.map((h, i) => `<div class="sug-item">
         <div class="sug-main"><b>${esc(h.name)}</b>
@@ -1302,8 +1303,11 @@ async function findStaySuggest() {
         <div class="sug-acts">${extLink(bookingUrl(h.name, v.ci, v.co, v.people, v.rooms), "🔎 Xem giá thật", "btn-link")}
           ${extLink(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(h.name + ", " + TRIP.title)}`, "📷 Ảnh", "btn-link")}
           <button type="button" class="st-add" data-i="${i}">＋ Thêm vào danh sách</button></div></div>`).join("")
-      : `<p class="hint">Không có chỗ ở nào hợp tầm giá quanh đây. Thử nới khoảng giá hoặc đổi "Tìm quanh".</p>`;
-    info = stayHits.length ? `${stayHits.length} chỗ gợi ý, giá cho ${v.rooms} phòng × ${v.nights} đêm. Giá ước tính theo loại chỗ ở (nhà nghỉ, khách sạn mấy sao), không phải giá thật.` : "";
+      : found.length
+        ? `<p class="hint">Tìm thấy ${found.length} chỗ quanh đây nhưng không chỗ nào trong khoảng giá ${esc(range)} (giá ước tính theo loại chỗ ở: nhà nghỉ, khách sạn mấy sao). Thử nới khoảng giá.</p>`
+        : `<p class="hint">Không tìm thấy chỗ ở nào quanh đây. Thử đổi "Tìm quanh".</p>`;
+    info = (stayHits.length ? `${stayHits.length} chỗ gợi ý, giá cho ${v.rooms} phòng × ${v.nights} đêm. Giá ước tính theo loại chỗ ở (nhà nghỉ, khách sạn mấy sao), không phải giá thật.` : "") +
+      (srcs ? `${stayHits.length ? " " : ""}Nguồn: ${srcs}${srcs.includes("OpenStreetMap") ? " (ít thông tin hơn, kết quả có thể khác mỗi lần)" : ""}.` : "");
   } catch (e) { info = "Không tìm được: " + (window.TripPlanner?.errText(e) || e.message); }
   finally { busyEnd(); }
   refreshSuggest();                                     // mở lại nút Tìm; báo lỗi nhập nếu có

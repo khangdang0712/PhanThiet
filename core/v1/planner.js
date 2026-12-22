@@ -232,7 +232,8 @@
         } catch (e) { /* thử máy chủ tiếp theo */ }
       }
     }
-    return [];
+    // mọi máy chủ đều lỗi: báo lỗi (503) thay vì trả danh sách rỗng — để người dùng không tưởng là "quanh đây không có chỗ nào"
+    throw Object.assign(new Error("Không tải được dữ liệu OpenStreetMap"), { status: 503 });
   }
   // mức chỗ ở ước đoán từ loại và số sao (không có giá thật)
   function stayTierOf(h) {
@@ -245,7 +246,7 @@
   // câu báo lỗi dễ hiểu cho người dùng (thay "HTTP 401")
   function errText(e) {
     if (e?.status === 401 || e?.status === 403) return "khoá tìm địa điểm chỉ dùng được trên trang chính (khangdang0712.github.io), không chạy trên máy thử (localhost).";
-    if (e?.status === 429) return "dịch vụ tìm địa điểm đang quá tải, thử lại sau ít phút.";
+    if ([429, 502, 503, 504].includes(e?.status)) return "dịch vụ tìm địa điểm đang quá tải, thử lại sau ít phút.";
     if (e?.name === "AbortError") return "mạng chậm, quá thời gian chờ. Thử lại.";
     return e?.message || "lỗi không rõ.";
   }

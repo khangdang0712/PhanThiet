@@ -12,6 +12,8 @@ dialog.dir-dlg::backdrop { background: var(--scrim); }
 /* Đầu hộp: tên điểm đến */
 .dir-head { position: relative; flex: none; padding: 12px 52px 10px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .dir-head h3 { margin: 0; font-size: var(--fs-lg); }
+/* nút mở Google Maps ở đầu hộp Chỉ đường */
+.dir-gg { display: inline-block; margin-top: 6px; padding: 4px 10px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font-size: var(--fs-xs); font-weight: var(--fw-bold); text-decoration: none; }
 .dir-to { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); }
 
 /* Dải hướng dẫn lớn khi đang đi */
