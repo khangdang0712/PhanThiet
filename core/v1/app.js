@@ -590,7 +590,8 @@ function applyItinerary(d, src, at) {
     TRIP.base = !ch ? b0 : b0 && fold(b0.name) === fold(ch.name) ? b0 : ch.ll ? { name: ch.name, ll: ch.ll, map: mapQ } : { name: ch.name, map: mapQ };
   }
   TRIP.budget = d.budget ?? null;   // ngân sách chuyến (db/021), null = chưa đặt
-  TRIP.tabVisibility = d.tabVisibility || {};   // tab nào hiện cho người xem (cột tab_visibility, db/009)   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
+  TRIP.tabVisibility = d.tabVisibility || {};
+  tripReadyDone?.();   // tab nào hiện cho người xem (cột tab_visibility, db/009)   // ảnh QR đã tải lên (bucket qr); trống thì dùng TRIP.qr trong data.js
   TRIP.tripId = d.tripId; TRIP.memberIds = d.memberIds || {}; TRIP.costRows = d.costRows || []; TRIP.costGroups = d.costGroups || []; TRIP.primaryId = d.primaryId || null;   // id để sửa (chỉ có khi đọc từ Supabase)
   if (d.deposits) TRIP.deposits = d.deposits;        // số tiền mỗi người đã cọc
   if (d.fundHolder) TRIP.fundHolder = d.fundHolder;  // người giữ quỹ (tiền cọc)
@@ -2466,6 +2467,9 @@ function ensureTab(key) {
 // khách chưa đăng nhập mở tab Chi phí lần đầu (mỗi lần tải trang): xem người nhảy 3 giây rồi mới thấy nội dung (người dùng yêu cầu 21/12).
 // Luôn là người nhảy, không theo lựa chọn "Hiệu ứng khi lưu". 3 giây tính từ lúc ảnh hiện; ảnh lỗi thì vẫn chờ 3 giây với vòng xoay
 let costGateDone = false;
+// đã biết cài đặt của chuyến chưa (tab hiển thị, công tắc chờ 3 giây): xong lần áp dữ liệu đầu tiên (bản lưu trên máy hoặc Supabase),
+// hoặc tải thất bại. Khách mở thẳng tab Chi phí trước lúc đó thì chờ biết công tắc rồi mới quyết có hiện 3 giây chờ không
+let tripReadyDone; const tripReady = new Promise(r => { tripReadyDone = r; });
 function costGate() {
   costGateDone = true;
   const g = Object.assign(document.createElement("div"), { id: "cost-gate", className: "cost-gate" });
@@ -2483,7 +2487,14 @@ function costGate() {
 }
 function showTab(name, push) {
   // đọc cả phiên đã lưu trên máy: lần showTab đầu tiên chạy trước loadSession()
-  if (name === "chiphi" && !costGateDone && costGateOn() && !(session?.access_token || storedSession()?.access_token)) costGate();
+  if (name === "chiphi" && !costGateDone && !(session?.access_token || storedSession()?.access_token)) {
+    if (TRIP.tabVisibility) { if (costGateOn()) costGate(); }
+    else {   // chưa tải xong cài đặt: tạm ẩn nội dung Chi phí, biết công tắc rồi mới hiện người nhảy hoặc mở luôn
+      costGateDone = true;
+      const panel = $(TABS.chiphi); panel?.classList.add("cost-wait");
+      tripReady.then(() => { if (costGateOn()) costGate(); else panel?.classList.remove("cost-wait"); });
+    }
+  }
   if (push) autoTabDone = true;   // người dùng đã tự chọn tab: không tự chuyển tab mặc định nữa (vd tab Lịch trình tải xong sau)
   ensureTab(name);
   Object.entries(TABS).forEach(([key, id]) => {
@@ -2777,7 +2788,8 @@ renderRooms();
 renderPhotos();
 showTab(tabFromHash(location.hash.slice(1)) || "lichtrinh", false);
 captureSessionFromHash(); loadSession();
-loadItinerary().finally(async () => {     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
+loadItinerary().finally(async () => {
+  tripReadyDone();   // tải lỗi hẳn (không có dữ liệu nào): coi như đã biết, dùng mặc định     // lịch trình, bản đồ, chi phí đều phụ thuộc ITINERARY
   await checkEditor();
   initLive();                              // không chờ: chia sẻ vị trí chỉ tải cho thành viên chuyến
   updateAcctBtn();
