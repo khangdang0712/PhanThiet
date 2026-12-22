@@ -100,6 +100,7 @@ core/v1/provinces.js          gợi ý tỉnh thành (63 cũ / 34 mới) + đi�
 core/v1/datepick.js           chọn ngày đi (3 ô Ngày / Tháng / Năm) + "Đi mấy ngày" + dòng tóm tắt; dùng ở trang chủ (Chuyến mới, Sửa chuyến) và plan-ui.js
 core/v1/live.js               chia sẻ vị trí với nhóm (db/026): chỉ tải khi người đăng nhập là thành viên chuyến (initLive trong app.js); nút 📡 + vị trí bạn bè trên mọi bản đồ
 core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
+manifest.webmanifest, sw.js   PWA: cài ra màn hình chính, service worker (cache file tĩnh, xem khi mất mạng); icon trong core/v1/media/icons/
 planner-config.js             cấu hình planner: khoá Geoapify, đơn giá giả định, tỷ lệ ngân sách, từ khoá lọc điểm tham quan
 trips/<slug>/photos.js        ảnh sau chuyến (tools/add_photos.py sinh ra)
 trips/<slug>/routes.js        đường xe chạy thật từng chặng (tools/build_routes.py sinh ra — không sửa tay)
@@ -155,7 +156,7 @@ template/                     khung để tạo chuyến mới
 - **Vị trí người dùng:** chỉ gửi khi chính người đó bấm "Chia sẻ vị trí" (có hạn, dừng được bất cứ lúc nào); chỉ thành viên chuyến đã đăng nhập đọc được (RLS trong db/026).
   Email thành viên nằm ở bảng `member_accounts` (không đọc công khai), không thêm cột email vào `members`. Không bao giờ lấy vị trí ngầm.
 - **Dữ liệu ảnh hoá đơn:** file trong bucket `receipts`, nén JPEG ~1600px trước khi tải; bảng `cost_receipts` lưu đường dẫn.
-- **Đường dự phòng:** nếu Supabase lỗi thì dùng Google Sheet (`TRIP.sheet`), rồi bản lưu trên máy, rồi `data.js`. Khi thêm cột/bảng mới, bộ đọc phải chịu được trường hợp chưa chạy SQL (thử truy vấn đầy đủ, lỗi thì thử bản đơn giản).
+- **Đường dự phòng:** nếu Supabase lỗi thì dùng Google Sheet (`TRIP.sheet`, nếu chuyến có), rồi bản lưu trên máy, rồi `data.js`. Chuyến có mã xem (db/043) không để Sheet công khai hay số tiền / tên người chi trong `data.js` (Phan Thiết đã bỏ `TRIP.sheet` và `COSTS` cũ 22/12). Khi thêm cột/bảng mới, bộ đọc phải chịu được trường hợp chưa chạy SQL (thử truy vấn đầy đủ, lỗi thì thử bản đơn giản).
 - **Giới hạn đã biết:** chưa có nhật ký sửa đổi; kiểm tra nghiệp vụ chủ yếu ở trình duyệt; gói miễn phí tạm dừng sau 1 tuần không dùng; email đăng nhập bị giới hạn nếu chưa cấu hình SMTP riêng.
 
 ## Dữ liệu và ảnh

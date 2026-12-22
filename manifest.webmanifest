@@ -1,0 +1,17 @@
+{
+  "name": "Chuyến đi",
+  "short_name": "Chuyến đi",
+  "description": "Lịch trình, bản đồ, chi phí, chỗ ở, ảnh của chuyến đi nhóm",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f3f1",
+  "theme_color": "#7a2a3a",
+  "icons": [
+    { "src": "core/v1/media/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "core/v1/media/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "core/v1/media/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

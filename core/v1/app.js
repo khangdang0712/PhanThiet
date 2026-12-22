@@ -17,6 +17,8 @@ const fmtMin = m => (m >= 60 ? Math.floor(m / 60) + " giờ " + (m % 60 ? (m % 6
 const letter = i => String.fromCharCode(65 + i);                  // 0 → A, 1 → B...
 const extLink = (href, html, cls) => `<a${cls ? ` class="${cls}"` : ""} href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
 const CORE_URL = new URL(".", document.currentScript.src);   // …/core/v1/ — để nạp file khi cần (directions.js)
+// PWA: đăng ký service worker ở gốc site (sw.js, ../../ tính từ core/v1/) sau khi trang tải xong; trình duyệt không hỗ trợ thì bỏ qua
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register(new URL("../../sw.js", CORE_URL)).catch(() => {}));
 const store = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };   // localStorage có thể bị chặn
 const scrollToEl = (el, offset) => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset), behavior: "smooth" });
 const PHOTO_LIST = typeof PHOTOS !== "undefined" ? PHOTOS : [];
@@ -608,6 +610,7 @@ async function fetchTrip() {
     try { return { d: await Promise.race([TripDb.load(cfg), timeout(8000)]), src: "supabase" }; }
     catch (e) { console.warn("Không tải được Supabase:", e); }
   }
+  if (!TRIP.sheet) throw new Error("không tải được Supabase");   // chuyến không có Sheet dự phòng: dùng bản lưu trên máy / data.js
   if (typeof TripSheet === "undefined") await loadScript(new URL("sheet.js?v=12", CORE_URL));   // dự phòng: chỉ tải khi cần
   return { d: await Promise.race([TripSheet.load(TRIP.sheet), timeout(8000)]), src: "sheet" };
 }

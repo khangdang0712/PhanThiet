@@ -22,7 +22,6 @@ const TRIP = {
   "author": "",
   "footerNote": "Giá lấy từ Booking.com, Trip.com và báo giá trực tiếp — có thể thay đổi theo thời điểm đặt.",
   "albumUrl": "",
-  "sheet": "1Y15rwh_Nh6lEwjJWeNHU1Ddy1sdu32kzIAROVyf4Z9k",
   supabase: { url: "https://rjwtmbokpucqsjwzolnn.supabase.co", anonKey: "sb_publishable_1QYLaHTnobNc7U0dDyzouA_h7lxOKL3", slug: "phan-thiet-2026" },
   editors: [{ email: "baokhangdang712@gmail.com", name: "Khang" }, { email: "quynhphuongd123@gmail.com", name: "Quỳnh" }],
   // gợi ý tên khoản theo nhóm (hộp Thêm khoản); chỉ là gợi ý, vẫn gõ tên khác được
@@ -1159,38 +1158,5 @@ const ITINERARY = [
 ];
 
 /** @type {Costs} */
-const COSTS = {
-  "intro": "Ước tính cho 7 người, 2 đêm. Giá xăng 20.000đ/lít, jeep 1 xe. Các khoản ăn uống lấy từ lịch trình.",
-  "reserve": 0,
-  "items": [
-    {
-      "group": "Phòng & di chuyển",
-      "label": "Phòng Hiệp Hòa Resort (2 phòng 4 người)",
-      "amount": 3800000
-    },
-    {
-      "group": "Phòng & di chuyển",
-      "label": "Xăng đi và về (~45 lít × 20.000đ)",
-      "amount": 900000,
-      "payer": "Siu phính",
-      "exclude": ["Hồ"]
-    },
-    {
-      "group": "Phòng & di chuyển",
-      "label": "Phí cao tốc hai chiều",
-      "amount": 350000
-    },
-    {
-      "group": "Tham quan",
-      "label": "Vé tham quan (ước tính)",
-      "amount": 250000
-    },
-    {
-      "group": "Tuỳ chọn",
-      "label": "Jeep Đồi Cát Trắng, 1 xe",
-      "amount": 800000
-    }
-  ],
-  "itineraryGroup": "Ăn uống",
-  "note": "Chưa tính tiền cọc, vì Hiệp Hòa không cần trả trước."
-};
+// Chi phí nằm trên Supabase, chỉ người có mã xem / editor đọc được (db/043). Không để số tiền, tên người chi trong file công khai này.
+const COSTS = { items: [] };

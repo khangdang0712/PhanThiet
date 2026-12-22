@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- PWA: cài ra màn hình chính (manifest + sw.js ở gốc site); màu thanh trên = --act của bảng màu mặc định -->
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#7a2a3a">
+<link rel="apple-touch-icon" href="../core/v1/media/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../core/v1/media/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chuyến đi">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://rjwtmbokpucqsjwzolnn.supabase.co" crossorigin>   <!-- mở kết nối Supabase sớm, song song với tải JS -->
@@ -104,6 +112,6 @@ const PLACES = [], ITINERARY = [], COSTS = { items: [] };
 </script>
 <script src="../core/v1/db.js?v=28"></script>
 <script src="../core/v1/logic.js?v=8"></script>
-<script src="../core/v1/app.js?v=621"></script>
+<script src="../core/v1/app.js?v=623"></script>
 </body>
 </html>
