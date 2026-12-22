@@ -188,6 +188,38 @@ b, strong { font-weight: var(--fw-bold); }
 #busy-spin.has-clip::after { display: none; }
 #busy-spin.has-clip img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px var(--text)) drop-shadow(0 4px 10px var(--scrim)); }
 #busy-spin[hidden] { display: none; }
+/* kiểu loading vẽ (app.js BUSY_ART, chọn trong 🎨): không khung tròn, không vòng xoay dự phòng; màu theo bảng màu */
+#busy-spin.bs { width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 0; background: none; border: 0; box-shadow: none; }
+#busy-spin.bs::after, #busy-spin.bs img { display: none; }
+#busy-spin .bs-art { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 2px 6px var(--scrim)); }
+/* ba chấm nảy */
+.bs-dots { display: flex; gap: 10px; }
+.bs-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--sea); animation: bs-dot .9s ease-in-out infinite; }
+.bs-dots i:nth-child(2) { animation-delay: .15s; } .bs-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes bs-dot { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-14px); opacity: 1; } }
+/* vòng nét co giãn */
+.bs-ring { width: 56px; height: 56px; animation: busy-spin 1.4s linear infinite; }
+.bs-ring circle { fill: none; stroke: var(--sea); stroke-width: 4.5; stroke-linecap: round; animation: bs-dash 1.4s ease-in-out infinite; }
+@keyframes bs-dash { 0% { stroke-dasharray: 1 150; stroke-dashoffset: 0; } 50% { stroke-dasharray: 90 150; stroke-dashoffset: -35; } 100% { stroke-dasharray: 90 150; stroke-dashoffset: -124; } }
+/* bé mochi nhảy: thân màu nhạt viền màu nhấn, mắt chớp, bóng dưới chân co giãn */
+.bs-mochi { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.bs-mochi svg { width: 72px; height: 62px; animation: bs-hop 1s ease-in-out infinite; transform-origin: 50% 100%; }
+.bs-mochi .m-body { fill: var(--sea-soft); stroke: var(--sea); stroke-width: 2; }
+.bs-mochi .m-eyes { fill: var(--text); animation: bs-blink 3s infinite; transform-origin: 28px 26px; }
+.bs-mochi .m-cheek { fill: var(--sea); opacity: .45; }
+.bs-mochi .m-mouth { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.bs-shadow { width: 44px; height: 7px; border-radius: 50%; background: var(--text); animation: bs-shd 1s ease-in-out infinite; }
+@keyframes bs-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 10% { transform: translateY(0) scale(1.12, .86); } 45% { transform: translateY(-18px) scale(.94, 1.06); } 80% { transform: translateY(0) scale(1.06, .94); } }
+@keyframes bs-shd { 0%, 100% { transform: scaleX(1); opacity: .25; } 45% { transform: scaleX(.6); opacity: .1; } }
+@keyframes bs-blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+/* mèo vẫy đuôi */
+.bs-cat { width: 88px; height: 76px; }
+.bs-cat .c-body { fill: var(--sea); }
+.bs-cat .c-tail { fill: none; stroke: var(--sea); stroke-width: 6; stroke-linecap: round; animation: bs-tail .8s ease-in-out infinite; transform-origin: 50px 44px; }
+.bs-cat .c-eyes { fill: var(--on-accent); animation: bs-blink 3.2s infinite; transform-origin: 24px 26px; }
+.bs-cat .c-mouth { fill: none; stroke: var(--on-accent); stroke-width: 1.6; stroke-linecap: round; }
+@keyframes bs-tail { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) { #busy-spin .bs-art * { animation-duration: 3s !important; } }
 /* chờ 3 giây khi khách (chưa đăng nhập) mở tab Chi phí: người nhảy giữa màn hình như loading lúc lưu (không phủ trang), nội dung tab ẩn tạm */
 .cost-gate { position: fixed; top: 50%; left: 50%; z-index: 2000; width: 124px; height: 203px; margin: -102px 0 0 -62px; pointer-events: none; display: flex; align-items: center; justify-content: center; }
 .cost-gate img { display: none; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px var(--text)) drop-shadow(0 4px 10px var(--scrim)); }

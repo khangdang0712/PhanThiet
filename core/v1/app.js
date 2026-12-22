@@ -486,7 +486,7 @@ let planUiReady = null;
 async function openPlanUi() {
   try {
     planUiReady ||= Promise.all([loadPlanner(), loadScript(new URL("provinces.js?v=1", CORE_URL)), loadScript(new URL("datepick.js?v=1", CORE_URL))])
-      .then(() => loadScript(new URL("plan-ui.js?v=20", CORE_URL)));
+      .then(() => loadScript(new URL("plan-ui.js?v=22", CORE_URL)));
     await planUiReady;
     window.TripPlanUI.open();
   } catch (e) {
@@ -677,7 +677,7 @@ function loadPlannerConfig() {
   return plannerConfReady;
 }
 function loadPlanner() {
-  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=10", CORE_URL)));
+  plannerReady ||= loadPlannerConfig().then(() => loadScript(new URL("planner.js?v=12", CORE_URL)));
   plannerReady.catch(() => { plannerReady = null; });
   return plannerReady;
 }
@@ -1619,7 +1619,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=33", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=35", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1636,6 +1636,15 @@ function captureSessionFromHash() {
    Gọi qua busyStart() / busyEnd() (đếm lồng nhau); nút chỉ đánh dấu nếu vừa được bấm trong 1,5 giây trước đó */
 let busyN = 0, busyBtn = null, busyAt = 0, busyMark = null, busyOff = 0;
 document.addEventListener("click", e => { const b = e.target.closest?.("button"); if (b) { busyBtn = b; busyAt = Date.now(); } }, true);
+// các kiểu loading vẽ bằng SVG / CSS (chọn trong popup 🎨, người dùng chọn 22/12); màu lấy theo bảng màu (base.css, class bs-*)
+const BUSY_ART = {
+  dots: `<span class="bs-dots"><i></i><i></i><i></i></span>`,
+  ring: `<svg class="bs-ring" viewBox="0 0 50 50"><circle cx="25" cy="25" r="20"/></svg>`,
+  mochi: `<span class="bs-mochi"><svg viewBox="0 0 56 48"><path class="m-body" d="M4 44 Q4 6 28 6 Q52 6 52 44 Z"/><g class="m-eyes"><circle cx="20" cy="26" r="3"/><circle cx="36" cy="26" r="3"/></g>
+    <ellipse class="m-cheek" cx="14" cy="32" rx="4" ry="2.5"/><ellipse class="m-cheek" cx="42" cy="32" rx="4" ry="2.5"/><path class="m-mouth" d="M25 31 Q28 34 31 31"/></svg><i class="bs-shadow"></i></span>`,
+  cat: `<svg class="bs-cat" viewBox="0 0 70 60"><path class="c-tail" d="M50 44 Q66 40 62 22"/><ellipse class="c-body" cx="34" cy="44" rx="20" ry="12"/><circle class="c-body" cx="24" cy="26" r="14"/>
+    <path class="c-body" d="M12 18 L14 6 L22 14 Z M26 14 L34 6 L36 18 Z"/><g class="c-eyes"><circle cx="19" cy="26" r="2.2"/><circle cx="29" cy="26" r="2.2"/></g><path class="c-mouth" d="M22 31 Q24 33 26 31"/></svg>`,
+};
 function busyStart() {
   if (busyN++) return;
   clearTimeout(busyOff);
@@ -1645,8 +1654,13 @@ function busyStart() {
     // chỉ tải lần đầu có thao tác lưu. Ảnh chưa tải xong / lỗi thì vẫn thấy vòng xoay
     sp = Object.assign(document.createElement("div"), { id: "busy-spin" }); sp.setAttribute("role", "status"); sp.setAttribute("aria-label", "Đang xử lý…");
   }
-  // chọn trong popup 🎨 (palette.js, localStorage "busy-style"): "spin" = chỉ vòng xoay, không tải ảnh người nhảy
-  const wantClip = store(() => localStorage.getItem("busy-style"), null) !== "spin", im = sp.querySelector("img");
+  // chọn trong popup 🎨 (palette.js, localStorage "busy-style"): "" = người nhảy (mặc định), "spin" = vòng xoay,
+  // dots / ring / mochi / cat = kiểu vẽ trong BUSY_ART (không tải ảnh người nhảy)
+  const style = store(() => localStorage.getItem("busy-style"), null) || "", art = BUSY_ART[style];
+  const wantClip = !style, im = sp.querySelector("img");
+  sp.classList.toggle("bs", !!art);
+  if (art && sp.dataset.art !== style) { sp.querySelector(".bs-art")?.remove(); sp.insertAdjacentHTML("beforeend", `<span class="bs-art">${art}</span>`); sp.dataset.art = style; }
+  if (!art && sp.dataset.art) { sp.querySelector(".bs-art")?.remove(); delete sp.dataset.art; }
   if (wantClip && !im && !sp.dataset.clipFailed) {
     const img = Object.assign(document.createElement("img"), { alt: "", decoding: "async", src: new URL("media/loading.webp?v=2", CORE_URL).href });
     img.addEventListener("load", () => sp.classList.add("has-clip"));

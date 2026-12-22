@@ -121,7 +121,7 @@
     const timer = ctl && setTimeout(() => ctl.abort(), ms);
     try {
       const res = await fetch(url, { ...opts, signal: ctl?.signal });
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) throw Object.assign(new Error("HTTP " + res.status), { status: res.status });
       return await res.json();
     } finally { if (timer) clearTimeout(timer); }
   }
@@ -196,16 +196,18 @@
   const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;   // bỏ tên chỉ có chữ Nga, Trung, Hàn... (khách Việt khó tìm)
   async function places(kind, center, radiusKm, cfg) {
     const m = Math.round(radiusKm * 1000);
-    if (cfg.geoapifyKey) {
+    // khoá Geoapify bị từ chối (401 / 403 — vd mở trên localhost, khoá chỉ cho phép trang chính): dùng OpenStreetMap bên dưới
+    let keyOk = !!cfg.geoapifyKey;
+    if (keyOk) {
       // lỗi mạng / quá giờ thì thử lại Geoapify một lần nữa trước khi báo không tải được
       const url = `https://api.geoapify.com/v2/places?categories=${GEO_CATS[kind]}&filter=circle:${center[1]},${center[0]},${m}` +
         `&bias=proximity:${center[1]},${center[0]}&limit=80&lang=vi&apiKey=${encodeURIComponent(cfg.geoapifyKey)}`;
       let j = null;
-      for (let t = 0; t < 2 && !j; t++) {
+      for (let t = 0; t < 2 && !j && keyOk; t++) {
         try { j = await getJson(url); }
-        catch (e) { if (t === 1) throw e; await new Promise(r => setTimeout(r, 800)); }
+        catch (e) { if (e.status === 401 || e.status === 403) keyOk = false; else if (t === 1) throw e; else await new Promise(r => setTimeout(r, 800)); }
       }
-      return (j.features || []).map(f => {
+      if (j) return (j.features || []).map(f => {
         const p = f.properties, raw = p.datasource?.raw || {};
         // địa chỉ ngắn: số nhà + tên đường (address_line2 kèm phường, tỉnh, mã bưu chính — quá dài trên điện thoại)
         const addr = [p.housenumber, p.street].filter(Boolean).join(" ") || String(p.address_line2 || "").split(",")[0];
@@ -215,16 +217,20 @@
       }).filter(x => x.name && LATIN.test(x.name));
     }
     const q = `[out:json][timeout:20];${OSM_Q[kind]}(around:${m},${center[0]},${center[1]});out center tags 150;`;
-    for (const u of OVERPASS) {
-      try {
-        const j = await getJson(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 25000);
-        return (j.elements || []).map(e => {
-          const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
-          return { name: t.name, ll: [lat, lng], addr: [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), hours: t.opening_hours || "",
-            stars: Number(t.stars) || 0, type: t.tourism || t.amenity || "", src: "OpenStreetMap",
-            website: t.website || t["contact:website"] || "", phone: t.phone || t["contact:phone"] || "" };
-        }).filter(x => x.name && LATIN.test(x.name) && x.ll[0] != null);
-      } catch (e) { /* thử máy chủ tiếp theo */ }
+    // Overpass hay trả 502 / 504 lúc đông: thử lần lượt các máy chủ, hết vòng thì chờ 1,5 giây thử thêm một vòng
+    for (let round = 0; round < 2; round++) {
+      if (round) await new Promise(r => setTimeout(r, 1500));
+      for (const u of OVERPASS) {
+        try {
+          const j = await getJson(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 25000);
+          return (j.elements || []).map(e => {
+            const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
+            return { name: t.name, ll: [lat, lng], addr: [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), hours: t.opening_hours || "",
+              stars: Number(t.stars) || 0, type: t.tourism || t.amenity || "", src: "OpenStreetMap",
+              website: t.website || t["contact:website"] || "", phone: t.phone || t["contact:phone"] || "" };
+          }).filter(x => x.name && LATIN.test(x.name) && x.ll[0] != null);
+        } catch (e) { /* thử máy chủ tiếp theo */ }
+      }
     }
     return [];
   }
@@ -234,6 +240,14 @@
     if (h.stars >= 4) return 3;
     if (h.stars === 3) return 2;
     return 1;
+  }
+
+  // câu báo lỗi dễ hiểu cho người dùng (thay "HTTP 401")
+  function errText(e) {
+    if (e?.status === 401 || e?.status === 403) return "khoá tìm địa điểm chỉ dùng được trên trang chính (khangdang0712.github.io), không chạy trên máy thử (localhost).";
+    if (e?.status === 429) return "dịch vụ tìm địa điểm đang quá tải, thử lại sau ít phút.";
+    if (e?.name === "AbortError") return "mạng chậm, quá thời gian chờ. Thử lại.";
+    return e?.message || "lỗi không rõ.";
   }
 
   /* ================= Chỗ ở cho tab Phòng ================= */
@@ -509,7 +523,7 @@
   }
 
   const api = { budgetPlan, counts, prepare, build, geocode, drive, wikiSights, places, nearestOrder, km, vnd,
-    findStays, pickStays, stayPlaces, sightsCenter, bookingUrl, STAY_TYPE };
+    findStays, pickStays, stayPlaces, sightsCenter, bookingUrl, STAY_TYPE, errText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripPlanner = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

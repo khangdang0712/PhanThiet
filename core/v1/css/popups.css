@@ -302,9 +302,20 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 .pal-sw + b { margin-left: 4px; }
 /* popup 🎨: tiêu đề nhóm "Hiệu ứng khi lưu" (người nhảy / vòng xoay) */
 .pal-h { margin: 14px 0 6px; font-size: var(--fs-sm); color: var(--muted); }
+/* popup 🎨: 2 tab Bảng màu | Hiệu ứng (palette.js) */
+/* tiêu đề + 2 tab dính trên đầu popup khi cuộn danh sách */
+form.cost-form > .pal-head { position: sticky; top: 0; z-index: 2; margin: 0; padding: 18px 18px 2px; background: var(--surface); }
+.pal-head > h3 { margin: 0; padding-right: 36px; }
+.pal-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; margin: 10px 0 8px; border-radius: var(--r-sm); background: var(--surface-2); }
+.pal-tab { padding: 7px 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.pal-tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px var(--scrim); }
+.pal-pane[hidden] { display: none; }
 /* cả khung bảng màu là nút: bấm vào khung là chọn */
 .sug-item.pal-use { display: grid; grid-template-columns: 1fr; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); cursor: pointer; }
 .sug-item.pal-use:hover { background: var(--sea-soft); }
+/* tab Hiệu ứng: các dòng chọn loading và công tắc chờ 3 giây cũng là nút bấm — con trỏ bàn tay, nền nhấn khi rê chuột */
+.sug-item.busy-use, .sug-item.gate-use { cursor: pointer; }
+.sug-item.busy-use:hover, .sug-item.gate-use:hover { background: var(--sea-soft); color: var(--text); }
 .sug-item.pal-use:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 /* Hộp bản đồ của một khung giờ (nút "Bản đồ" ở Lịch trình / Hôm nay): toàn màn hình trên điện thoại, khung giữa trên máy tính */

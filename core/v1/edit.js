@@ -932,11 +932,13 @@ async function findCoords() {
   const q = (f.elements.map.value || f.elements.title.value || "").trim();
   if (!q) { msg.textContent = "Nhập tên địa điểm trước (ô Tìm trên Google Maps)."; return; }
   msg.textContent = "Đang tìm toạ độ…";
+  busyStart();
   try {
     const hit = (await searchPlaces(q, 1))[0];
     if (!hit?.lat) { msg.textContent = "Không tìm thấy. Chọn một gợi ý hoặc dán link Google Maps."; return; }
     pickPlace(hit);
   } catch (e) { msg.textContent = "Không tìm được toạ độ: " + e.message; }
+  finally { busyEnd(); }
 }
 
 // điền địa điểm đã chọn (từ gợi ý hoặc kết quả tìm) vào form
@@ -1275,6 +1277,7 @@ async function findStaySuggest() {
   const v = sugValues(), msg = $("sug-msg"), box = $("sug-list"), btn = $("sug-dlg").querySelector(".st-find");
   btn.disabled = true; msg.textContent = "Đang tìm…"; box.innerHTML = "";
   let info = "";
+  busyStart();   // loading giữa màn hình trong lúc tìm (người dùng yêu cầu 22/12)
   try {
     await loadPlanner();
     const cfg = PLANNER_CONFIG, P = TripPlanner;
@@ -1301,7 +1304,8 @@ async function findStaySuggest() {
           <button type="button" class="st-add" data-i="${i}">＋ Thêm vào danh sách</button></div></div>`).join("")
       : `<p class="hint">Không có chỗ ở nào hợp tầm giá quanh đây. Thử nới khoảng giá hoặc đổi "Tìm quanh".</p>`;
     info = stayHits.length ? `${stayHits.length} chỗ gợi ý, giá cho ${v.rooms} phòng × ${v.nights} đêm. Giá ước tính theo loại chỗ ở (nhà nghỉ, khách sạn mấy sao), không phải giá thật.` : "";
-  } catch (e) { info = "Không tìm được: " + e.message; }
+  } catch (e) { info = "Không tìm được: " + (window.TripPlanner?.errText(e) || e.message); }
+  finally { busyEnd(); }
   refreshSuggest();                                     // mở lại nút Tìm; báo lỗi nhập nếu có
   if (!$("sug-msg").textContent) $("sug-msg").textContent = info;
 }

@@ -176,11 +176,12 @@
     refresh();
   }
   const say = (t, err) => { msgEl.classList.toggle("err", !!err); msgEl.textContent = t; };
-  const fail = (e, what) => { busy = false; refresh(); say(what + e.message, true); };
+  const fail = (e, what) => { busy = false; refresh(); say(what + (window.TripPlanner?.errText(e) || e.message), true); };
 
   // ---- bước 1 → 2: tìm điểm tham quan và chỗ ở ----
   async function runPrepare() {
     busy = true; prep = draft = null; refresh(); say("Đang tìm…");
+    busyStart();   // loading giữa màn hình trong lúc tìm / xếp lịch (busyStart / busyEnd của app.js)
     try {
       await loadPlanner();
       prep = await TripPlanner.prepare(values(), PLANNER_CONFIG, step => say(step));
@@ -190,11 +191,13 @@
       busy = false; refresh();
       say(prep.ok ? "Chọn chỗ ở rồi bấm Xếp lịch." : "");
     } catch (e) { return fail(e, "Không tìm được: "); }
+    finally { busyEnd(); }
     preview.scrollIntoView({ block: "nearest" });
   }
   // ---- bước 2 → 3: xếp lịch quanh chỗ ở đã chọn ----
   async function runBuild() {
     busy = true; draft = null; refresh(); say("Đang xếp lịch…");
+    busyStart();
     try {
       const hotel = pickList[pickIdx] || null, real = money(form.elements.stayreal?.value);
       const others = pickList.filter(h => h !== hotel).slice(0, 5);   // vào tab Phòng làm lựa chọn khác
@@ -203,6 +206,7 @@
       busy = false; refresh();
       say(draft.ok ? "Xem lại kế hoạch rồi bấm Áp dụng." : "");
     } catch (e) { return fail(e, "Không xếp được lịch: "); }
+    finally { busyEnd(); }
     preview.scrollIntoView({ block: "nearest" });
   }
   function back() {
