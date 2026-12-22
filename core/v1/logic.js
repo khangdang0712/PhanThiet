@@ -87,7 +87,31 @@
     });
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, shareGap, linesToShares, lineParts };
+  // VAT / phí phục vụ tính riêng trên hoá đơn (db/042, người dùng yêu cầu 22/12): a = { vat, service, flat } theo %.
+  // Mặc định VAT tính trên cả phí phục vụ (nhân chồng); flat = true thì cộng thẳng hai phần trăm trên giá món.
+  // vd adjustFactor({ vat: 5, service: 5 }) → 1.1025; adjustFactor({ vat: 5, service: 5, flat: true }) → 1.1
+  function adjustFactor(a) {
+    a = a || {};
+    const v = (Number(a.vat) || 0) / 100, s = (Number(a.service) || 0) / 100;
+    return a.flat ? 1 + v + s : (1 + s) * (1 + v);
+  }
+  // phần từng người trước phụ thu → sau phụ thu, đồng chẵn; tổng = làm tròn (tổng trước × hệ số), tiền lẻ cho người có phần lẻ lớn nhất.
+  // vd adjustShares({ A: 300000, B: 900000 }, { vat: 10 }) → { A: 330000, B: 990000 }
+  function adjustShares(base, a) {
+    const f = adjustFactor(a), keys = Object.keys(base || {}), out = {}, frac = [];
+    const total = Math.round(keys.reduce((t, k) => t + (Number(base[k]) || 0), 0) * f);
+    let used = 0;
+    keys.forEach(k => { const x = (Number(base[k]) || 0) * f, fl = Math.floor(x); out[k] = fl; used += fl; if (base[k] > 0) frac.push([x - fl, k]); });
+    frac.sort((p, q) => q[0] - p[0]).slice(0, Math.max(0, total - used)).forEach(([, k]) => { out[k] += 1; });
+    return out;
+  }
+  // chữ ngắn cho phần phụ thu: "phí phục vụ 5% · VAT 10%"; không có gì → ""
+  function adjustText(a) {
+    a = a || {};
+    return [a.service > 0 && `phí phục vụ ${a.service}%`, a.vat > 0 && `VAT ${a.vat}%`].filter(Boolean).join(" · ");
+  }
+
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

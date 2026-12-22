@@ -59,6 +59,8 @@
   }
   async function open() {
     const mine = ls.get("palette"), cur = effective(), admin = await isEditor();
+    // công tắc chờ 3 giây ở tab Chi phí: chỉ trên trang chuyến (app.js đặt window.CostGate) và chỉ editor của chuyến
+    const gate = root.CostGate?.allowed() ? root.CostGate : null;
     let dlg = document.getElementById("palette-dlg");
     if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "palette-dlg"; dlg.className = "cost-dlg"; document.body.appendChild(dlg); }
     // cả khung là nút: bấm vào khung là đổi màu
@@ -72,7 +74,8 @@
         <button type="button" class="sug-item pal-use" data-p="__site"><span class="sug-main"><b>Theo mặc định chung</b>${mine === null ? ` <small>· đang dùng</small>` : ""}</span></button>
         ${PALETTES.map(row).join("")}</div>
       <h4 class="pal-h">Hiệu ứng khi lưu</h4>
-      <div class="sug-list">${BUSY.map(x => `<button type="button" class="sug-item busy-use" data-b="${esc(x.b)}"><span class="sug-main"><b>${esc(x.name)}</b>${x.b === busyStyle() ? ` <small>· đang dùng</small>` : ""}</span></button>`).join("")}</div>
+      <div class="sug-list">${BUSY.map(x => `<button type="button" class="sug-item busy-use" data-b="${esc(x.b)}"><span class="sug-main"><b>${esc(x.name)}</b>${x.b === busyStyle() ? ` <small>· đang dùng</small>` : ""}</span></button>`).join("")}
+        ${gate ? `<button type="button" class="sug-item gate-use" aria-pressed="${gate.on()}"><span class="sug-main"><b>Chờ 3 giây khi khách mở Chi phí</b> <small>· ${gate.on() ? "đang bật — bấm để tắt" : "đang tắt — bấm để bật"}</small></span></button><small class="hint" id="gate-msg"></small>` : ""}</div>
       <div class="cost-dlg-btns"><span class="grow"></span>${admin ? `<button type="button" class="pal-site" data-p="${esc(cur)}">Đặt làm mặc định cho cả trang</button>` : ""}<button type="button" class="pal-close">Đóng</button></div></form>`;
     dlg.showModal();
   }
@@ -86,6 +89,13 @@
     }
     const bu = e.target.closest?.(".busy-use");
     if (bu) { if (bu.dataset.b) ls.set("busy-style", bu.dataset.b); else ls.del("busy-style"); bu.closest("dialog").close(); return; }
+    const gt = e.target.closest?.(".gate-use");
+    if (gt) {
+      gt.disabled = true;
+      try { await root.CostGate.set(!root.CostGate.on()); gt.closest("dialog").close(); open(); }   // vẽ lại popup với trạng thái mới
+      catch (err) { gt.disabled = false; const m = document.getElementById("gate-msg"); if (m) m.textContent = "Không lưu được: " + err.message; }
+      return;
+    }
     const site = e.target.closest?.(".pal-site");
     if (site) {
       site.disabled = true;

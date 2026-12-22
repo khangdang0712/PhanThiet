@@ -143,6 +143,7 @@
         group_name: c.group_name, label: c.label, place: c.place ?? null, note: c.note ?? null, amount_vnd: amountOf(c), per_person_vnd: c.per_person_vnd ?? null, payer_member_id: c.payer_member_id,
         is_fund_payment: c.is_fund_payment, is_optional: c.is_optional, excluded: excluded(c).map(n => members.find(m => m.name === n)?.id).filter(Boolean),
         shares: (c.cost_shares || []).length ? Object.fromEntries(c.cost_shares.map(x => [x.member_id, Number(x.amount_vnd) || 0])) : null,   // theo id, cho form sửa
+        adjust: c.adjust && typeof c.adjust === "object" ? c.adjust : null,   // VAT / phí phục vụ / giảm giá + số trước phụ thu (db/042)
         // dòng món trên hoá đơn (db/036), theo thứ tự; bỏ id người đã bị xoá khỏi chuyến
         lines: (c.cost_lines || []).length ? c.cost_lines.slice().sort(bySort("position")).map(l => ({ label: l.label, amount: Number(l.amount_vnd) || 0,
           members: (l.member_ids || []).filter(id => members.some(m => m.id === id)) })) : null,

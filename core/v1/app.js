@@ -1271,6 +1271,8 @@ function openFormula(m) {
 // tách phần của người m trong một cột chia riêng theo từng món (db/036) — dùng TripLogic.lineParts.
 // Khung giờ có nhiều khoản: khoản có dòng món thì tách theo món, khoản chia tay theo số tiền riêng, khoản thường chia đều.
 // round: phần chênh giữa tổng các món và số đã lưu (làm tròn hoặc sửa tay sau khi chia)
+// phụ thu của một khoản theo cách người dùng quen ghi trên tên món: "10% VAT", "5% phí phục vụ + 10% VAT"; không có → ""
+const adjTag = a => a ? [a.service > 0 && `${a.service}% phí phục vụ`, a.vat > 0 && `${a.vat}% VAT`].filter(Boolean).join(" + ") : "";
 function shareBreakdown(p, m) {
   const ids = TRIP.memberIds || {}, keys = Object.values(ids), me = ids[m], nameOf = id => Object.keys(ids).find(n => ids[n] === id) || "?";
   const rows = (p.ids || []).map(id => (TRIP.costRows || []).find(r => r.id === id)).filter(Boolean);
@@ -1278,12 +1280,16 @@ function shareBreakdown(p, m) {
   const used = [], unused = [], who = w => w.length === keys.length ? "cả nhóm" : w.length === 1 ? `chỉ ${nameOf(w[0])}` : `${w.length} người`;
   for (const r of rows) {
     const pre = rows.length > 1 ? `${dayTag(r.label)}: ` : "";
+    const mark = used.length;
+    // VAT / phí phục vụ (db/042): món nhập trước phụ thu → hiện tên kèm "+ 10% VAT", số tiền món và phần đã cộng phụ thu
+    const fx = r.adjust ? TripLogic.adjustFactor(r.adjust) : 1, tag = adjTag(r.adjust);
+    const named = l => { const n = l || "Món"; return tag && !/VAT|phục vụ/i.test(n) ? `${n} + ${tag}` : n; };   // tên cũ đã ghi tay "+ 10% VAT" thì giữ nguyên
     if (r.lines?.length) TripLogic.lineParts(r.lines, keys, me).forEach(x => {
-      // "(64.900 ÷ 2 người)", "(388.300 ÷ 9 người · cả nhóm)", "(393.800 · chỉ Tường Oanh)"
-      const n = x.who.length, t = `${pre}${x.label || "Món"} (${numVn(x.amount)}${n > 1 ? ` ÷ ${n} người${n === keys.length ? " · cả nhóm" : ""}` : ` · ${who(x.who)}`})`;
-      if (x.part) used.push({ text: t, part: x.part }); else unused.push(`${x.label || "Món"} (${who(x.who)})`);
+      // "(64.900 ÷ 2)", "(388.300 ÷ 9)", "(393.800 · chỉ Tường Oanh)"
+      const n = x.who.length, t = `${pre}${named(x.label)} (${numVn(Math.round(x.amount * fx))}${n > 1 ? ` ÷ ${n}` : ` · ${who(x.who)}`})`;
+      if (x.part) used.push({ text: t, part: Math.round(x.part * fx) }); else unused.push(`${named(x.label)} (${who(x.who)})`);
     });
-    else if (r.shares) { if (r.shares[me] > 0) used.push({ text: `${pre}số tiền riêng`, part: r.shares[me] }); }
+    else if (r.shares) { if (r.shares[me] > 0) used.push({ text: `${pre}số tiền riêng${tag ? ` + ${tag}` : ""}`, part: r.shares[me] }); }
     else if (!(r.excluded || []).includes(me)) { const n = keys.filter(k => !(r.excluded || []).includes(k)).length; used.push({ text: `${pre}${numVn(r.amount_vnd)} ÷ ${n} người`, part: Math.round(r.amount_vnd / n) }); }
   }
   const round = Math.round(p.shares[m] - used.reduce((t, x) => t + x.part, 0));
@@ -1293,7 +1299,10 @@ function shareBreakdown(p, m) {
 function openColFormula(col, m, k) {
   const c = formulaCtx, r = formulaRows.find(x => x.m === m); if (!c || !r) return;
   const li = (label, v) => `<li><span>${esc(label)}</span><b>${numVn(v)}</b></li>`;
-  let title, formula, steps, parts = [], note = "";
+  // tên món (phần trước dấu "(") tô màu nhấn cho dễ nhìn: "Heineken Bottle + 10% VAT (64.900 ÷ 2)"
+  const nameHtml = t => { const i = t.lastIndexOf(" ("); return i > 0 ? `<span class="fp-name">${esc(t.slice(0, i))}</span>${esc(t.slice(i))}` : esc(t); };
+  const liItem = (t, v) => `<li class="fp-line"><span>${nameHtml(t)}</span><b>${numVn(v)}</b></li>`;
+  let title, formula, steps, parts = [], note = "", noteList = [];
   if (col === "common") {
     title = "Chi phí chung (mỗi người)";
     formula = c.reserve ? "Chi phí chung = (Các khoản chung + Dự phòng) ÷ Số người" : "Chi phí chung = Các khoản chung ÷ Số người";
@@ -1319,11 +1328,11 @@ function openColFormula(col, m, k) {
       steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
     } else { formula = `${m} được miễn khoản này`; steps = `<b>0</b>`; }
     parts = bd && bd.used.length
-      ? [...bd.used.map(x => li(x.text, x.part).replace("<li>", `<li class="fp-line">`)), ...(bd.round ? [li("Làm tròn / chỉnh tay", bd.round).replace("<li>", `<li class="fp-line">`)] : []), li("Tổng hoá đơn", p.amount).replace("<li>", `<li class="fp-total">`)]
+      ? [...bd.used.map(x => liItem(x.text, x.part)), ...(bd.round ? [li("Làm tròn / chỉnh tay", bd.round).replace("<li>", `<li class="fp-line">`)] : [])]
       : p.merged ? [...p.merged.map(x => li(`${x.label} (${numVn(x.amount)} ÷ ${p.payers.length})`, x.amount / p.payers.length).replace("<li>", `<li class="fp-line">`)),
           li("Tổng các khoản", p.amount).replace("<li>", `<li class="fp-total">`), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`]
       : [li("Số tiền", p.amount), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`];
-    if (bd && bd.used.length) note = bd.unused.length ? `${m} không dùng: ${bd.unused.join("; ")}.` : "";
+    if (bd && bd.used.length && bd.unused.length) { note = `${m} không dùng:`; noteList = bd.unused; }   // dạng danh sách, mỗi món một dòng
     else if (p.shares) note = "Khoản chia theo số tiền từng người (không chia đều).";
   } else {
     const mine = c.partial.map((p, i) => ({ ...p, v: r.s[i] })).filter(p => p.v), exempt = c.partial.filter((p, i) => !r.s[i]);
@@ -1343,6 +1352,7 @@ function openColFormula(col, m, k) {
     <p class="formula-steps">${steps}</p>
     <ul class="formula-parts">${parts.join("")}</ul>
     ${note ? `<p class="formula-dep">${esc(note)}</p>` : ""}
+    ${noteList.length ? `<ul class="formula-unused">${noteList.map(x => `<li>${nameHtml(x)}</li>`).join("")}</ul>` : ""}
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
   addCloseX(dlg); dlg.showModal();
 }
@@ -1609,7 +1619,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=28", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=33", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1889,6 +1899,18 @@ function renderVisBar() {
     `<button type="button" class="vis-chip${storedTab(k) ? " on" : ""}" data-k="${k}" aria-pressed="${!!storedTab(k)}">${TAB_LABEL[k]}</button>`).join("") +
     `<small class="vis-msg" id="vis-msg"></small></div>`;
 }
+// công tắc "chờ 3 giây với người nhảy khi khách mở tab Chi phí" (người dùng yêu cầu 22/12): nút nằm trong popup 🎨 (palette.js,
+// phần "Hiệu ứng khi lưu", chỉ hiện cho editor). Lưu chung cột trips.tab_visibility dưới khoá costGate (không phải tên tab;
+// storedTab chỉ đọc các khoá trong TAB_DEFAULT). Chưa lưu = bật như trước
+const costGateOn = () => TRIP.tabVisibility?.costGate !== false;
+async function setCostGate(on) {
+  await checkEditor();
+  if (!isEditorNow || !TRIP.tripId) throw new Error("Chưa có quyền sửa");
+  const map = { ...(TRIP.tabVisibility || {}), costGate: on };
+  await sbFetch(`/rest/v1/trips?id=eq.${TRIP.tripId}`, { method: "PATCH", body: JSON.stringify({ tab_visibility: map }), headers: { Prefer: "return=minimal" } });
+  TRIP.tabVisibility = map;
+}
+window.CostGate = { on: costGateOn, set: setCostGate, allowed: () => isEditorNow && !!TRIP.tripId };
 async function setTabVisible(k, on) {
   // tab mặc định của giai đoạn hiện tại (trước: Lịch trình; trong: Hôm nay; sau: Chi phí) không được ẩn
   const defaultNow = { before: "lichtrinh", during: "homnay", after: "chiphi" }[tripPhase()];
@@ -2359,7 +2381,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=170` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=172` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2390,7 +2412,7 @@ function costGate() {
 }
 function showTab(name, push) {
   // đọc cả phiên đã lưu trên máy: lần showTab đầu tiên chạy trước loadSession()
-  if (name === "chiphi" && !costGateDone && !(session?.access_token || storedSession()?.access_token)) costGate();
+  if (name === "chiphi" && !costGateDone && costGateOn() && !(session?.access_token || storedSession()?.access_token)) costGate();
   if (push) autoTabDone = true;   // người dùng đã tự chọn tab: không tự chuyển tab mặc định nữa (vd tab Lịch trình tải xong sau)
   ensureTab(name);
   Object.entries(TABS).forEach(([key, id]) => {

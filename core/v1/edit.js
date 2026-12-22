@@ -346,6 +346,7 @@ function openCostDialog(row, copy) {
   const r = src || { group_name: "", label: "", amount_vnd: "", payer_member_id: TRIP.primaryId || null, is_fund_payment: false, is_optional: false, excluded: [] };
   const ids = TRIP.memberIds || {}, names = TRIP.members || [];
   const payer = r.payer_member_id || "";
+  const adj = r.adjust || {}, rawSh = adj.base || r.shares;   // có VAT / phí phục vụ (db/042): ô từng người là số trước phụ thu
 
   costDialog().innerHTML = `<form method="dialog" class="cost-form" data-kind="${kind}"${copy?.time_label ? ` data-time="${esc(copy.time_label)}" data-day0="${copy.day_number || 0}"` : ""}>
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
@@ -373,6 +374,14 @@ function openCostDialog(row, copy) {
         <label><input type="radio" name="sharemode" value="lines" ${r.lines?.length ? "checked" : ""}><span>Theo món</span></label>
         <label><input type="radio" name="sharemode" value="people" ${r.lines?.length ? "" : "checked"}><span>Theo người</span></label>
       </div>
+      <details class="adj-box"${adj.vat || adj.service ? " open" : ""}><summary>VAT, phí phục vụ (%)</summary>
+        <small class="share-note">Nhập số tiền trước VAT, web tự cộng.</small>
+        <div class="adj-grid">
+          ${[["vat", "VAT"], ["service", "Phí phục vụ"]].map(([k, lab]) => `<label class="adj-row"><span>${lab}</span>
+            <span class="adj-in"><input type="text" name="adj-${k}" inputmode="decimal" maxlength="5" placeholder="0" value="${adj[k] ? esc(String(adj[k])) : ""}" aria-label="${lab} (%)"><i>%</i></span></label>`).join("")}
+        </div>
+        <label class="chk adj-chain"><input type="checkbox" name="adj-chain" ${adj.flat ? "" : "checked"}> VAT tính trên cả phí phục vụ</label>
+      </details>
       <div class="line-box">
         <div class="line-list">${(r.lines || []).map(l => lineHtml(l)).join("")}</div>
         <button type="button" class="line-add">＋ Thêm món</button>
@@ -380,7 +389,7 @@ function openCostDialog(row, copy) {
       </div>
       <div class="people-box">
         <small class="share-note">Ghi 0 nếu người đó không góp; để trống thì nút "Chia đều phần còn lại" chia cho người đó.</small>
-        ${names.map(n => { const v = r.shares?.[ids[n]]; return `<div class="share-row"><span class="share-name">${esc(n)}</span>${moneyField(`name="share" data-id="${esc(ids[n])}" placeholder="trống" aria-label="Phần của ${esc(n)}"`, r.shares ? Number(v || 0).toLocaleString("vi-VN") : "", [])}</div>`; }).join("")}
+        ${names.map(n => { const v = rawSh?.[ids[n]]; return `<div class="share-row"><span class="share-name">${esc(n)}</span>${moneyField(`name="share" data-id="${esc(ids[n])}" placeholder="trống" aria-label="Phần của ${esc(n)}"`, rawSh ? Number(v || 0).toLocaleString("vi-VN") : "", [])}<small class="share-adj"></small></div>`; }).join("")}
       </div>
       <button type="button" class="share-rest" hidden></button>
     </div>
@@ -405,7 +414,8 @@ function dupCostRow(row) {
   if (!row) return;
   openCostDialog(null, { kind: row.kind, group_name: row.group_name, label: row.label, amount_vnd: row.amount_vnd, day_number: row.day_number,
     time_label: row.time_label, place: row.place, payer_member_id: row.payer_member_id, is_optional: row.is_optional, excluded: [...(row.excluded || [])],
-    shares: row.shares ? { ...row.shares } : null, lines: row.lines ? row.lines.map(l => ({ ...l, members: [...l.members] })) : null });
+    shares: row.shares ? { ...row.shares } : null, adjust: row.adjust ? JSON.parse(JSON.stringify(row.adjust)) : null,
+    lines: row.lines ? row.lines.map(l => ({ ...l, members: [...l.members] })) : null });
 }
 
 // nhân bản trong form sửa: lấy giá trị đang có trong form (kể cả vừa sửa)
@@ -415,7 +425,7 @@ function dupCost() {
   openCostDialog(null, { kind: editing.kind, time_label: editing.time_label, group_name: val("group"), label: val("label"), place: val("place"), amount_vnd: amt ?? "",
     day_number: f.elements.day.value === "" ? undefined : Number(f.elements.day.value) || null,
     payer_member_id: val("payer") || null, is_optional: !!f.elements.optional?.checked,
-    excluded: exMembers(f), shares: shareMapOf(f), lines: linesOf(f).map(({ label, amount, members }) => ({ label, amount, members })) });
+    excluded: exMembers(f), shares: shareMapOf(f), adjust: adjustOf(f), lines: linesOf(f).map(({ label, amount, members }) => ({ label, amount, members })) });
 }
 
 async function reloadAfterEdit() {
@@ -454,8 +464,35 @@ const byShare = f => !!f.querySelector('input[name="byshare"]')?.checked;
 // cách nhập khi chia riêng: "lines" = theo dòng món trên hoá đơn, "people" = gõ số từng người
 const shareMode = f => f.querySelector('input[name="sharemode"]:checked')?.value || "people";
 const shareInputs = f => [...f.querySelectorAll('input[name="share"]')];
-// { id thành viên: số tiền } khi đang chia riêng, không thì null (ô trống = 0)
-const shareMapOf = f => byShare(f) ? Object.fromEntries(shareInputs(f).map(x => [x.dataset.id, moneyValue(x.value) || 0])) : null;
+// { id thành viên: số tiền } như đã nhập (trước VAT / phụ thu) khi đang chia riêng, không thì null (ô trống = 0)
+const rawShareMapOf = f => byShare(f) ? Object.fromEntries(shareInputs(f).map(x => [x.dataset.id, moneyValue(x.value) || 0])) : null;
+// phần trăm VAT / phí phục vụ đang nhập (db/042): số 0–100, nhận dấu phẩy; ô trống = 0
+const ADJ_KEYS = ["vat", "service"];
+const adjRaw = (f, k) => (f.elements[`adj-${k}`]?.value || "").trim().replace(",", ".");
+const adjPct = (f, k) => { const v = adjRaw(f, k); return /^\d{1,3}(\.\d{1,2})?$/.test(v) ? Number(v) : 0; };
+// { vat, service, base } để lưu cột costs.adjust; không chia riêng hoặc toàn 0 → null
+function adjustOf(f) {
+  if (!byShare(f)) return null;
+  const a = Object.fromEntries(ADJ_KEYS.map(k => [k, adjPct(f, k)]).filter(([, v]) => v > 0));
+  if (!Object.keys(a).length) return null;
+  if (a.vat && a.service && !f.elements["adj-chain"]?.checked) a.flat = true;   // bỏ tick: cộng thẳng hai phần trăm
+  a.base = Object.fromEntries(Object.entries(rawShareMapOf(f)).filter(([, v]) => v > 0));
+  return a;
+}
+// lỗi ô phần trăm: không phải số, quá 100 (dòng đỏ, khoá Lưu)
+function adjProblem(f) {
+  if (!byShare(f)) return "";
+  const lab = { vat: "VAT", service: "Phí phục vụ" };
+  for (const k of ADJ_KEYS) {
+    const v = adjRaw(f, k);
+    if (!v) continue;
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(v)) return `${lab[k]}: chỉ nhập số phần trăm, vd 10 hoặc 8,5.`;
+    if (Number(v) > 100) return `${lab[k]}: phần trăm phải từ 0 đến 100.`;
+  }
+  return "";
+}
+// phần từng người sẽ lưu (sau VAT / phụ thu nếu có) — quyết toán đọc số này
+const shareMapOf = f => { const raw = rawShareMapOf(f), a = adjustOf(f); return raw && a ? TripLogic.adjustShares(raw, a) : raw; };
 // người không góp: chia riêng → người 0đ; chia đều → người được tick "Ai không góp"
 function exMembers(f) {
   const sh = shareMapOf(f);
@@ -515,6 +552,7 @@ function applyLines(f) {
 // lỗi của phần chia riêng (dòng đỏ, khoá Lưu): dòng món sai, số tiền không hiểu, tổng lệch Thành tiền
 function shareProblem(f) {
   if (!byShare(f)) return "";
+  const ap = adjProblem(f); if (ap) return ap;
   for (const l of linesOf(f)) {
     const n = `Dòng món ${l.i + 1}${l.label ? ` (${l.label})` : ""}`;
     if (l.raw.trim() && moneyValue(l.raw) == null) return `${n}: chưa hiểu số tiền — vd 150.000, 150k.`;
@@ -522,7 +560,7 @@ function shareProblem(f) {
     if (!l.members.length) return `${n}: chưa chọn ai dùng.`;
   }
   if (shareMode(f) === "lines" && !lineItems(f).length) return "";
-  const bad = shareMode(f) === "people" && shareInputs(f).find(x => x.value.trim() && moneyValue(x.value) == null);
+  const bad = shareMode(f) === "people" && shareInputs(f).find(x => x.value.trim() && moneyValue(x.value) == null);   // (theo người)
   if (bad) return `Chưa hiểu số tiền của ${bad.closest(".share-row").querySelector(".share-name").textContent} — vd 150.000, 150k.`;
   const total = moneyValue(f.elements.amount.value), sh = shareMapOf(f);
   if (!total || !Object.values(sh).some(v => v > 0)) return "";
@@ -539,7 +577,8 @@ function prefillShares(f) {
   if (!total) return;
   f.dataset.prefilled = "1";
   const out = new Set([...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value));
-  const even = TripLogic.evenShares(total, inputs.map(x => x.dataset.id).filter(id => !out.has(id)));
+  const a = adjustOf(f), base = a ? Math.round(total / TripLogic.adjustFactor(a)) : total;   // có VAT: điền số trước VAT
+  const even = TripLogic.evenShares(base, inputs.map(x => x.dataset.id).filter(id => !out.has(id)));
   inputs.forEach(x => { x.value = (even[x.dataset.id] || 0).toLocaleString("vi-VN"); syncMoney(x); });
 }
 
@@ -578,7 +617,11 @@ function refreshCostForm() {
   f.querySelector(".line-box").hidden = mode !== "lines";
   f.querySelector(".people-box").hidden = mode !== "people";
   // theo món: bảng gọn phần từng người (người 0đ gộp một dòng "Không góp")
-  const names = TRIP.members || [], ids = TRIP.memberIds || {}, cur = Object.fromEntries(shareInputs(f).map(x => [x.dataset.id, moneyValue(x.value) || 0]));
+  const names = TRIP.members || [], ids = TRIP.memberIds || {}, cur = shareMapOf(f) || {}, adjNow = adjustOf(f);
+  // ô tick "VAT tính trên cả phí phục vụ" chỉ có nghĩa khi có cả hai phần trăm
+  const chain = f.querySelector(".adj-chain"); if (chain) chain.hidden = !(adjPct(f, "vat") > 0 && adjPct(f, "service") > 0);
+  // có VAT / phụ thu: dưới mỗi ô theo người hiện số sau phụ thu ("= 330.000đ")
+  shareInputs(f).forEach(x => { const s = x.closest(".share-row")?.querySelector(".share-adj"); if (s) s.textContent = adjNow && cur[x.dataset.id] > 0 ? `= ${fmtVnd(cur[x.dataset.id])}` : ""; });
   const zero = names.filter(n => !(cur[ids[n]] > 0));
   f.querySelector(".share-sum").innerHTML = byLines && lineItems(f).length ? names.filter(n => cur[ids[n]] > 0)
     .map(n => `<li><span>${esc(n)}</span><b>${fmtVnd(cur[ids[n]])}</b></li>`).join("") + (zero.length ? `<li class="sum-none">Không góp: ${esc(zero.join(", "))}</li>` : "") : "";
@@ -588,7 +631,9 @@ function refreshCostForm() {
   msg.textContent = miss.length ? `Còn thiếu: ${miss.join(", ")}.` : sp;
   msg.classList.toggle("err", miss.length > 0 || !!sp);
   const sh = byLines && !lineItems(f).length ? null : shareMapOf(f), tot = moneyValue(f.elements.amount.value);   // theo món chưa có dòng: chưa tính
-  $("share-hint").textContent = sh && tot ? `Đã chia ${fmtVnd(tot - TripLogic.shareGap(tot, sh))} / ${fmtVnd(tot)} cho ${Object.values(sh).filter(v => v > 0).length} người` : "";
+  const rawSum = Object.values(rawShareMapOf(f) || {}).reduce((t, v) => t + v, 0);
+  $("share-hint").textContent = (sh && tot ? `Đã chia ${fmtVnd(tot - TripLogic.shareGap(tot, sh))} / ${fmtVnd(tot)} cho ${Object.values(sh).filter(v => v > 0).length} người` : "") +
+    (adjNow && rawSum ? `${sh && tot ? " · " : ""}Trước phụ thu ${fmtVnd(rawSum)}, ${TripLogic.adjustText(adjNow)} → ${fmtVnd(Object.values(sh || {}).reduce((t, v) => t + v, 0))}` : "");
   // nút "Chia đều phần còn lại": chỉ khi còn thiếu và không có lỗi khác
   const gap = sh && tot ? TripLogic.shareGap(tot, sh) : 0, rest = f.querySelector(".share-rest");
   rest.hidden = !(sharing && gap > 0 && (!sp || sp.startsWith("Tổng từng người còn thiếu")));
@@ -632,12 +677,18 @@ async function saveCost() {
   applyLines(f);   // số từng người mới nhất từ dòng món
   const excluded = exMembers(f), shares = shareMapOf(f), lines = linesOf(f).filter(l => l.amount > 0 && l.members.length);
   if (shares) body.per_person_vnd = null;   // chia riêng thì bỏ đơn giá mỗi người (db/018)
+  // VAT / phí phục vụ (db/042): chỉ gửi cột khi đang có hoặc đã từng có, để khoản thường vẫn lưu được khi chưa chạy 042
+  const adjust = adjustOf(f);
+  if (adjust || editing?.adjust) body.adjust = adjust;
   try {
     let id = editing?.id;
     // chưa chạy db/037 (chưa có cột place): lưu lại không kèm địa điểm — tên đầy đủ vẫn nằm trong label
     const saveCost = b => editing ? sbFetch(`/rest/v1/costs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(b), headers: { Prefer: "return=minimal" } })
       : sbFetch(`/rest/v1/costs?select=id`, { method: "POST", body: JSON.stringify(b), headers: { Prefer: "return=representation" } }).then(r => { id = r[0].id; });
-    await saveCost(body).catch(e => { if (!/place/.test(e.message)) throw e; const { place, ...rest } = body; return saveCost(rest); });
+    await saveCost(body).catch(e => {
+      if (/adjust/.test(e.message)) throw new Error("Chưa chạy db/042_cost_adjust.sql nên chưa lưu được VAT / phí phục vụ.");
+      if (!/place/.test(e.message)) throw e; const { place, ...rest } = body; return saveCost(rest);
+    });
     await sbFetch(`/rest/v1/cost_excluded_members?cost_id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     if (excluded.length) await sbFetch(`/rest/v1/cost_excluded_members`, { method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify(excluded.map(m => ({ cost_id: id, member_id: m }))) });
@@ -1537,7 +1588,8 @@ const EDIT_CLICK = {
     boxes.forEach(x => { x.checked = on; }); refreshCostForm();
   },
   ".share-rest": el => {
-    const f = el.closest("form"), tot = moneyValue(f.elements.amount.value), gap = tot ? TripLogic.shareGap(tot, shareMapOf(f)) : 0;
+    const f = el.closest("form"), tot = moneyValue(f.elements.amount.value), a = adjustOf(f);
+    const gap = tot ? Math.round(TripLogic.shareGap(tot, shareMapOf(f)) / (a ? TripLogic.adjustFactor(a) : 1)) : 0;   // có VAT: phần còn lại tính theo số trước VAT
     if (!(gap > 0)) return;
     if (shareMode(f) === "lines") { f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml({ label: "Phần còn lại", amount: gap })); openLine(f, lineItems(f).at(-1)); }
     else {

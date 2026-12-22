@@ -333,10 +333,14 @@ button.ed-item { cursor: pointer; }
 .formula-parts b { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 /* từng món của khoản chia theo món: chữ nhỏ hơn cho gọn (tên món + VAT thường dài) */
 .formula-parts li.fp-line { font-size: var(--fs-sm); line-height: 1.35; }
-/* dòng "Tổng hoá đơn": nổi bật (nền nhạt + chữ màu nhấn) để tách khỏi danh sách món */
+/* dòng tổng (vd "Tổng các khoản"): nổi bật (nền nhạt + chữ màu nhấn) để tách khỏi danh sách món */
 .formula-parts li.fp-total { margin-top: 4px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); font-weight: var(--fw-bold); }
 .formula-parts li.fp-total b { color: var(--sea); }
 .formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+/* "… không dùng:" — danh sách món người này không dùng, mỗi món một dòng */
+.formula-unused { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+/* tên món (phần trước dấu ngoặc) trong popup cách tính: màu nhấn, đậm */
+.formula-parts .fp-name, .formula-unused .fp-name { color: var(--sea); font-weight: var(--fw-bold); }
 
 
 /* icon người chi: tô theo màu chữ bên cạnh */
