@@ -139,3 +139,10 @@
 #members-tab .mt-row { gap: 4px; flex-wrap: nowrap; }
 #members-tab .mt-row .mt-who { flex: 1; min-width: 0; }
 #members-tab button.mem-drag { margin-left: -8px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-xl); }   /* không viền, to cho dễ chạm */
+
+/* khung "🔒 Mã xem" (chế độ Sửa, edit.js viewKeyCardHtml, db/043): mã to dễ đọc, link mời xuống dòng được, hàng nút */
+.vk-card .vk-key { margin: 0; font-size: var(--fs-base); }
+.vk-card .vk-key b { font-size: var(--fs-lg); letter-spacing: .1em; color: var(--sea); }
+.vk-card .vk-link { margin: 0; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.vk-card .vk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+#members-tab .vk-card button.sure { color: var(--bad); border-color: var(--bad); }

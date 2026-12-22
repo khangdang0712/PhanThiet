@@ -15,7 +15,8 @@
   // cfg.token: token editor đã đăng nhập (để đọc chuyến riêng tư); token hỏng / hết hạn thì đọc lại bằng khoá khách
   async function rest(cfg, table, query, fetchFn = fetch) {
     const get = token => fetchFn(`${cfg.url}/rest/v1/${table}?${query}`, {
-      headers: { apikey: cfg.anonKey, Authorization: "Bearer " + token }, cache: "no-store",
+      // x-trip-key: mã xem phần riêng tư (db/043) — có thì gửi kèm để đọc được thành viên, chi phí
+      headers: { apikey: cfg.anonKey, Authorization: "Bearer " + token, ...(cfg.viewKey ? { "x-trip-key": cfg.viewKey } : {}) }, cache: "no-store",
     });
     let res = await get(cfg.token || cfg.anonKey);
     if (cfg.token && res.status === 401) res = await get(cfg.anonKey);
@@ -134,6 +135,7 @@
       members: members.map(m => m.name), deposits,
       fundHolder: (members.find(m => m.is_primary) || {}).name || nameOf(trip.fund_holder_id), errors: [],
       primaryId: (members.find(m => m.is_primary) || {}).id || null, people: members.length,
+      viewOk: trip.view_ok ?? null,   // false = chuyến có mã xem mà người đang xem chưa có mã đúng (db/043)
       // để trang sửa được: id chuyến, id thành viên theo tên, và từng dòng chi phí gốc (có id)
       tripId: trip.id, budget: trip.budget_vnd ?? null, qrPath: trip.qr_path || null, tabVisibility: trip.tab_visibility || {}, stays: trip.stays === undefined ? undefined : trip.stays || null,   // stays: chỗ ở cho tab Phòng (db/015)
       memberIds: Object.fromEntries(members.map(m => [m.name, m.id])),
@@ -162,7 +164,9 @@
   async function load(cfg, fetchFn = fetch) {
     const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;
     // thử từ đầy đủ đến đơn giản: thiếu cột/bảng nào (chưa chạy migration) thì bỏ phần đó
-    const attempts = [{ primary: true, receipts: true, position: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] },
+    // view_ok (db/043): cột tính cho biết người đang xem có thấy chi phí / thành viên không (chuyến có mã xem)
+    const attempts = [{ primary: true, receipts: true, position: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd", "view_ok"] },
+      { primary: true, receipts: true, position: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] },
       { primary: true, receipts: true, extra: ["qr_path", "tab_visibility", "stays", "budget_vnd"] }, { primary: true, receipts: true, extra: ["qr_path", "tab_visibility"] }, { primary: true, receipts: true, extra: ["qr_path"] },
       { primary: true, receipts: true, extra: [] }, { primary: false, receipts: false, extra: [] }];
     let row, lastErr;
@@ -177,7 +181,7 @@
     // thứ tự thành viên theo cột position (db/027); chưa có số thì đứng cuối, giữ thứ tự cũ
     const members = (row.members || []).map((m, i) => [m, i]).sort((a, b) => (a[0].position ?? 1e9) - (b[0].position ?? 1e9) || a[1] - b[1]).map(x => x[0]);
     const settings = Array.isArray(cost_settings) ? cost_settings[0] : cost_settings;
-    const trip = { id: row.id, budget_vnd: row.budget_vnd, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id, nights: row.nights, qr_path: row.qr_path, tab_visibility: row.tab_visibility, stays: row.stays };
+    const trip = { id: row.id, budget_vnd: row.budget_vnd, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id, nights: row.nights, qr_path: row.qr_path, tab_visibility: row.tab_visibility, stays: row.stays, view_ok: row.view_ok };
     return toItinerary({ trip, members, days, costs, settings, url: cfg.url });
   }
 

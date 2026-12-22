@@ -1579,7 +1579,89 @@ async function saveNotes(btn) {
   }
 }
 
+/* ---------- Mã xem phần riêng tư (db/043): khung trong tab Thành viên, chế độ Sửa ----------
+   Bật mã: chi phí, thành viên chỉ hiện với người có mã / link mời; tắt mã: công khai như trước. Đổi mã: mã cũ hết tác dụng. */
+let vkState = { loaded: false, loading: false, key: null, err: "" };
+const VK_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // bỏ O, 0, I, 1 cho khỏi nhầm khi đọc
+const newViewKey = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => VK_ABC[b % VK_ABC.length]).join("");
+const inviteLink = k => `${location.origin}${location.pathname}?ma=${k}`;
+async function loadViewKey() {
+  if (vkState.loading) return;
+  vkState.loading = true;
+  try { const r = await sbFetch(`/rest/v1/trip_keys?trip_id=eq.${TRIP.tripId}&select=view_key`); vkState = { loaded: true, loading: false, key: r?.[0]?.view_key || null, err: "" }; }
+  catch (e) { vkState = { loaded: true, loading: false, key: null, err: /trip_keys/.test(e.message) ? "Chưa chạy db/043_trip_view_key.sql." : "Không tải được mã: " + e.message }; }
+  renderMembersTab();
+}
+// bật (tạo mã mới) / tắt mã xem — dùng chung cho khung tab Thành viên và công tắc trong hộp tài khoản
+async function setViewKey(on) {
+  if (on) {
+    const k = newViewKey();
+    await sbFetch(`/rest/v1/trip_keys?on_conflict=trip_id`, { method: "POST", body: JSON.stringify({ trip_id: TRIP.tripId, view_key: k, updated_at: new Date().toISOString() }),
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+    store(() => localStorage.setItem(VIEW_KEY_STORE, k));   // máy này dùng luôn mã mới
+    vkState = { loaded: true, loading: false, key: k, err: "" };
+  } else {
+    await sbFetch(`/rest/v1/trip_keys?trip_id=eq.${TRIP.tripId}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    vkState = { loaded: true, loading: false, key: null, err: "" };
+  }
+}
+// công tắc trong hộp tài khoản (nút tên người đăng nhập ▾), người dùng yêu cầu 22/12
+function acctViewKeyHtml() {
+  if (!TRIP.tripId) return "";
+  if (!vkState.loaded) { loadViewKey().then(() => { if ($("acct-dlg")?.open) openAcct(); }); return `<p class="acct-vk-row">🔒 Mã xem chi phí: đang tải…</p>`; }
+  if (vkState.err) return `<p class="acct-vk-row">${esc(vkState.err)}</p>`;
+  const on = !!vkState.key;
+  return `<button type="button" class="acct-vk" aria-pressed="${on}">🔒 Cần mã để xem chi phí, thành viên: <b>${on ? "Bật" : "Tắt"}</b>
+    <small>${on ? `Mã ${esc(vkState.key)} · bấm để tắt (ai có link cũng xem được)` : "Bấm để bật (tạo mã mới, chỉ người có mã xem được)"}</small></button>`;
+}
+function viewKeyCardHtml() {
+  if (!TRIP.tripId) return "";
+  if (!vkState.loaded) { loadViewKey(); return `<section class="mt-card"><div class="mt-head"><h3>🔒 Mã xem</h3></div><p class="mt-hint">Đang tải…</p></section>`; }
+  const k = vkState.key;
+  return `<section class="mt-card vk-card"><div class="mt-head"><h3>🔒 Mã xem</h3><span class="mt-count">${k ? "đang bật" : "đang tắt"}</span></div>
+    ${vkState.err ? `<p class="mt-msg err">${esc(vkState.err)}</p>` : k ? `
+    <p class="mt-hint">Chi phí và danh sách thành viên chỉ hiện với người có mã. Lịch trình, bản đồ, ảnh vẫn xem bằng link thường.</p>
+    <p class="vk-key">Mã: <b>${esc(k)}</b></p>
+    <p class="vk-link">${esc(inviteLink(k))}</p>
+    <div class="vk-acts"><button type="button" class="vk-copy mt-btn">Sao chép link mời</button><button type="button" class="vk-new mt-btn-ghost">Đổi mã</button><button type="button" class="vk-off mt-btn-ghost">Tắt mã</button></div>`
+    : `<p class="mt-hint">Đang công khai: ai có link cũng xem được chi phí và thành viên. Bật mã để chỉ người trong nhóm xem được.</p>
+    <div class="vk-acts"><button type="button" class="vk-new mt-btn">Bật mã xem</button></div>`}
+    <p id="vk-card-msg" class="mt-msg"></p></section>`;
+}
 const EDIT_CLICK = {
+  ".vk-copy": async el => {
+    const link = inviteLink(vkState.key), msg = $("vk-card-msg");
+    try { await navigator.clipboard.writeText(link); msg.textContent = "Đã sao chép link mời. Gửi cho người trong nhóm."; }
+    catch (e) { msg.textContent = "Không sao chép được, chép tay link phía trên."; }
+  },
+  ".acct-vk": async el => {
+    if (vkState.key && el.dataset.sure !== "1") {   // tắt: bấm lần hai để chắc
+      el.dataset.sure = "1"; el.classList.add("sure"); el.querySelector("small").textContent = "Bấm lần nữa để tắt: ai có link cũng xem được chi phí, thành viên.";
+      return;
+    }
+    try { await setViewKey(!vkState.key); renderMembersTab(); openAcct(vkState.key ? `Đã bật mã xem: ${vkState.key}. Gửi link mời ở tab Thành viên.` : "Đã tắt mã xem."); }
+    catch (e) { openAcct("Không lưu được: " + e.message); }
+  },
+  ".vk-new": async el => {
+    const msg = $("vk-card-msg");
+    if (vkState.key && el.dataset.sure !== "1") {   // đổi mã: bấm lần hai để chắc (mọi người phải nhập lại mã mới)
+      el.dataset.sure = "1"; el.textContent = "Đổi thật?"; el.classList.add("sure");
+      msg.textContent = "Đổi mã thì link mời cũ và mã cũ hết tác dụng, mọi người phải nhập mã mới một lần.";
+      return;
+    }
+    try {
+      await setViewKey(true);
+      renderMembersTab(`Đã đặt mã xem ${vkState.key}.`);
+    } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
+  },
+  ".vk-off": async el => {
+    const msg = $("vk-card-msg");
+    if (el.dataset.sure !== "1") { el.dataset.sure = "1"; el.textContent = "Tắt thật?"; el.classList.add("sure"); msg.textContent = "Tắt mã thì ai có link cũng xem được chi phí và thành viên."; return; }
+    try {
+      await setViewKey(false);
+      renderMembersTab("Đã tắt mã xem: chi phí, thành viên công khai.");
+    } catch (e) { msg.textContent = "Không tắt được: " + e.message; }
+  },
   ".note-save": el => saveNotes(el),
   // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống
   ".line-add": el => {

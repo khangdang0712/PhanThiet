@@ -11,3 +11,13 @@
 .acct-btn { max-width: 44vw; flex: 0 0 auto; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 40%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 14%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .acct-btn[hidden] { display: none; }
 .acct-btn.in { background: color-mix(in srgb, var(--on-hero) 22%, transparent); }
+
+/* hộp tài khoản: công tắc "Cần mã để xem chi phí, thành viên" (edit.js acctViewKeyHtml, db/043) — chỉ editor thấy */
+.acct-vk { display: grid; gap: 2px; width: 100%; margin: 4px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.acct-vk:hover { background: var(--sea-soft); }
+.acct-vk b { color: var(--sea); }
+.acct-vk[aria-pressed="false"] b { color: var(--muted); }
+.acct-vk small { color: var(--muted); font-size: var(--fs-xs); }
+.acct-vk.sure { border-color: var(--bad); }
+.acct-vk.sure small { color: var(--bad); }
+.acct-vk-row { margin: 4px 0; color: var(--muted); font-size: var(--fs-sm); }

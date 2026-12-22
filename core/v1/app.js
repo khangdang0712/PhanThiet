@@ -525,6 +525,43 @@ function selectOption(si, k, fromMap) {
 /* ---------- Lịch trình + chi phí từ Google Sheets ----------
    Tải Sheet khi mở trang; lỗi / quá 8 giây thì dùng bản lưu lần trước trên máy, không có nữa thì dùng data.js. */
 const SHEET_CACHE_KEY = "trip-sheet-" + (TRIP.slug || TRIP.title);
+/* ---------- Mã xem phần riêng tư: chi phí, thành viên (db/043, người dùng chọn 22/12) ----------
+   Link mời ?ma=XXXX: lưu mã trên máy rồi bỏ khỏi địa chỉ; mọi yêu cầu đọc gửi kèm header x-trip-key.
+   Chuyến chưa đặt mã thì không cần (database trả đủ như cũ). */
+const VIEW_KEY_STORE = "trip-key-" + (TRIP.slug || TRIP.title);
+const viewKey = () => store(() => localStorage.getItem(VIEW_KEY_STORE), null) || "";
+(() => {
+  const u = new URL(location.href), k = (u.searchParams.get("ma") || "").trim().toUpperCase();
+  if (!k) return;
+  if (/^[A-Z0-9]{6,32}$/.test(k)) store(() => localStorage.setItem(VIEW_KEY_STORE, k));
+  u.searchParams.delete("ma");
+  store(() => history.replaceState(null, "", u.pathname + u.search + u.hash));
+})();
+// khung "cần mã xem" thay cho nội dung tab Chi phí / Thành viên khi chuyến có mã mà máy này chưa có mã đúng
+const lockCardHtml = what => `<section class="vk-lock">
+    <h3>🔒 Cần mã xem</h3>
+    <p>Phần ${esc(what)} chỉ dành cho người trong nhóm. Nhập mã xem (hỏi người tạo chuyến) một lần, máy này sẽ nhớ.</p>
+    <form class="vk-form" onsubmit="return false">
+      <label><span>Mã xem <span class="req">*</span></span><input id="vk-in" autocomplete="off" autocapitalize="characters" maxlength="32" placeholder="vd K7QX9A2B"></label>
+      <button type="submit" class="vk-open">Mở</button>
+    </form>
+    <p id="vk-msg" class="vk-msg"></p></section>`;
+// kiểm tra mã (rpc check_trip_key) → đúng thì lưu trên máy và tải lại dữ liệu, vẫn ở tab đang mở
+async function unlockView() {
+  const inp = $("vk-in"), msg = $("vk-msg"), k = (inp?.value || "").trim().toUpperCase();
+  const say = (t, err) => { msg.textContent = t; msg.classList.toggle("err", !!err); };
+  if (!/^[A-Z0-9]{6,32}$/.test(k)) return say("Mã xem gồm 6–32 chữ cái hoặc số, không có khoảng trắng.", true);
+  say("Đang kiểm tra…");
+  busyStart();
+  try {
+    const ok = await sbFetch("/rest/v1/rpc/check_trip_key", { method: "POST", body: JSON.stringify({ p_trip: TRIP.tripId, p_key: k }) });
+    if (ok !== true) return say("Mã chưa đúng. Kiểm tra lại hoặc hỏi người tạo chuyến.", true);
+    store(() => localStorage.setItem(VIEW_KEY_STORE, k));
+    await loadItinerary();
+    renderHeader(); renderRooms(); renderItinerary(); renderCosts(); renderPhotos(); renderMembersTab();
+  } catch (e) { say("Không kiểm tra được mã: " + e.message, true); }
+  finally { busyEnd(); }
+}
 function applyItinerary(d, src, at) {
   ITINERARY.splice(0, ITINERARY.length, ...d.days);
   if (d.title) TRIP.itineraryTitle = d.title;
@@ -533,6 +570,7 @@ function applyItinerary(d, src, at) {
   COSTS.actual = d.actual || [];                     // tab "Thực tế" (có thể trống)
   if (d.members) TRIP.members = d.members;           // tab "Thành viên" (hoặc dòng "Thành viên" ở tab Chung)
   if (d.people) TRIP.people = d.people;              // số người đi = số thành viên hiện có
+  TRIP.locked = d.viewOk === false;                  // có mã xem mà chưa nhập đúng: tab Chi phí / Thành viên hiện ô nhập mã
   if (TRIP.fromDb) {                                 // trang dùng chung chuyen/ (không có data.js): tên chuyến, số đêm, ngày đi lấy từ database
     TRIP.title = d.title || TRIP.title;
     if (d.nights != null) TRIP.nights = d.nights;
@@ -566,7 +604,7 @@ async function fetchTrip() {
     // đọc kèm token editor (nếu đã đăng nhập) để mở được chuyến riêng tư
     await refreshSession().catch(() => {});
     editorEarly = session?.access_token ? sbFetch("/rest/v1/rpc/is_editor", { method: "POST", body: "{}" }).then(v => v === true).catch(() => null) : null;
-    const cfg = session?.access_token ? { ...TRIP.supabase, token: session.access_token } : TRIP.supabase;
+    const cfg = { ...TRIP.supabase, viewKey: viewKey(), ...(session?.access_token ? { token: session.access_token } : {}) };
     try { return { d: await Promise.race([TripDb.load(cfg), timeout(8000)]), src: "supabase" }; }
     catch (e) { console.warn("Không tải được Supabase:", e); }
   }
@@ -1556,6 +1594,7 @@ function renderCosts() {
   const showEst = tripPhase() === "before";
   if (!showEst) costMode = "act";
   if (!tabLoaded.chiphi) return;   // HTML của tab Chi phí chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
+  if (TRIP.locked && !canEdit()) { $("costs").innerHTML = lockCardHtml("chi phí"); return; }   // chuyến có mã xem, chưa nhập mã
   const mode = costMode, items = costItems(mode), pct = Math.round((COSTS.reserve || 0) * 100);
   const members = TRIP.members?.length ? TRIP.members : null;
   const modeBar = !showEst ? "" : `<div class="cost-mode" role="tablist">
@@ -1629,7 +1668,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=36", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=38", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1700,9 +1739,11 @@ async function sbFetch(path, opts = {}) {
   if (o.method && o.method !== "GET" && !quiet && !path.includes("/rpc/")) return trackBusy(sbFetch(path, { ...o, quiet: true }));
   opts = o;
   const cfg = TRIP.supabase;
-  if (opts.method && opts.method !== "GET" && !session) throw new Error("chưa đăng nhập — đăng nhập lại rồi thử lưu");
+  // ghi cần đăng nhập; gọi hàm chỉ đọc (/rpc/, vd kiểm tra mã xem của khách) thì không cần
+  if (opts.method && opts.method !== "GET" && !session && !path.includes("/rpc/")) throw new Error("chưa đăng nhập — đăng nhập lại rồi thử lưu");
+  const vk = viewKey();
   const res = await fetch(cfg.url + path, { ...opts, headers: { apikey: cfg.anonKey, Authorization: "Bearer " + (session?.access_token || cfg.anonKey),
-    "Content-Type": "application/json", ...(opts.headers || {}) } });
+    "Content-Type": "application/json", ...(vk ? { "x-trip-key": vk } : {}), ...(opts.headers || {}) } });
   const text = await res.text();
   if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 160)}`);
   return text ? JSON.parse(text) : null;
@@ -1831,6 +1872,7 @@ function renderMembersTab(msg = "") {
   if (msg) openMore = null;   // thao tác xong thì đóng menu ⋯
   if (!tabLoaded.thanhvien) return;   // HTML của tab Thành viên chưa tải
   const names = TRIP.members || [];
+  if (TRIP.locked && !canEdit()) { $("members-tab").innerHTML = lockCardHtml("danh sách thành viên"); return; }
   if (!canEdit()) {   // chế độ Xem (hoặc khách): chỉ đọc danh sách, không có nút thêm / sửa / xoá
     $("members-tab").innerHTML = `${depSummaryHtml(names)}<section class="mt-card">
       <div class="mt-head"><h3>Thành viên</h3><span class="mt-count">${names.length} người</span></div>
@@ -1892,6 +1934,7 @@ function renderMembersTab(msg = "") {
         <button type="button" class="cost-primary-save mt-btn">Lưu</button>
       </div>
     </section>
+    ${typeof viewKeyCardHtml === "function" ? viewKeyCardHtml() : ""}
     <p id="mem-msg" class="mt-msg">${esc(msg)}</p>`;
   if (keep.fold && $("mem-dep-fold")) $("mem-dep-fold").open = true;   // khung cọc chung gập sẵn; đang mở thì giữ mở khi vẽ lại
   if (!msg) { if (keep.dep) $("mem-dep-all").value = keep.dep; if (keep.name) $("mem-name").value = keep.name; if (keep.bulk) $("mem-bulk").value = keep.bulk; }
@@ -1983,10 +2026,11 @@ function openAcct(msg = "") {
     </div>` : `<div class="cost-cfm">
       <h3>${esc(acctName())}</h3>
       <p>${esc(session.email || "")}<br>${isEditorNow ? (viewOnly ? "Đang xem như khách." : "Có quyền sửa chi phí.") : "Email này chưa có quyền sửa."}</p>
+      ${isEditorNow && typeof acctViewKeyHtml === "function" ? acctViewKeyHtml() : ""}
       <small id="ed-msg" class="ed-msg">${esc(msg)}</small>
       <div class="cost-dlg-btns"><button type="button" class="cost-pw-open">🔑 Đổi mật khẩu</button><span class="grow"></span><button type="button" class="acct-close">Đóng</button><button type="button" class="cost-logout">Đăng xuất</button></div>
     </div>`;
-  addCloseX(dlg); dlg.showModal();
+  addCloseX(dlg); if (!dlg.open) dlg.showModal();   // đang mở (vd vẽ lại sau khi bật / tắt mã xem) thì chỉ thay nội dung
 }
 // thứ tự nhóm: theo costSuggest của chuyến (data.js), nhóm khác xếp sau theo lần xuất hiện, "Khác" cuối cùng
 function costGroupOrder(rows, withEmpty = false) {
@@ -2405,7 +2449,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=172` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=173` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2452,6 +2496,11 @@ const tabFromHash = h => (TABS[h] ? h : placeIds.has(h) ? "phong" : null);
 
 /* ---------- Sự kiện: một bộ xử lý click cho cả trang, khớp selector đầu tiên theo thứ tự ---------- */
 const CLICKS = [
+  [".vk-open", () => unlockView()],   // nhập mã xem (khung "Cần mã xem")
+  [".vk-copy", el => EDIT_CLICK[".vk-copy"](el)],
+  [".vk-new", el => EDIT_CLICK[".vk-new"](el)],
+  [".vk-off", el => EDIT_CLICK[".vk-off"](el)],
+  [".acct-vk", el => EDIT_CLICK[".acct-vk"](el)],   // công tắc mã xem trong hộp tài khoản
   [".vis-toggle", () => { visOpen = !visOpen; renderVisBar(); }],
   [".line-add", el => EDIT_CLICK[".line-add"](el)],
   [".line-del", el => EDIT_CLICK[".line-del"](el)],
