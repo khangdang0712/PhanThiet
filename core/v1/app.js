@@ -1208,7 +1208,7 @@ let payLoading = null;
 const payEligible = () => !!session && dataSource.src === "supabase" && TRIP.payments !== undefined && (isEditorNow || !!myMemberId);
 async function initPay() {
   if (!payEligible()) return;
-  payLoading ||= loadScript(new URL("payments.js?v=4", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
+  payLoading ||= loadScript(new URL("payments.js?v=5", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
   await payLoading;
   window.TripPay?.render();
 }
@@ -1763,15 +1763,18 @@ function renderCosts() {
       </tbody></table>
     </details>`;
   }).join("");
-  // hàng 1: Chi phí ước tính | Thực tế; hàng 2: Xem cho (Xem / Sửa nằm ở đầu trang)
-  $("cost-filter").innerHTML = `<div class="cf-row">${modeBar}
-    ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
+  // hàng 1 (trước chuyến): Chi phí ước tính | Thực tế; hàng 2: thanh tổng chi + số người, ô "Xem cho" bên phải (thiết kế lại 23/12)
+  $("cost-filter").innerHTML = `${modeBar ? `<div class="cf-row">${modeBar}</div>` : ""}
+    <div class="cf-bar"><div class="cf-total"><small>${mode === "act" ? "Tổng thực tế" : "Tổng ước tính"}${members ? ` · ${members.length} người` : ""}</small>
+      <b>${fmtVnd(sumOf(items))}</b></div>
+      ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
   if (members) resolveViewMember(members);
   if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
   // Chi tiết từng khoản: cùng danh sách theo nhóm như "Sửa khoản" (chỉ xem) khi dữ liệu lấy từ Supabase
   const detailRows = TRIP.costRows ? TRIP.costRows.filter(r => r.kind === (mode === "act" ? "actual" : "estimate")) : null;
   // editorList nằm trong edit.js (chỉ tải cho người có quyền sửa): khách chưa đăng nhập không gọi, nếu không cả tab bị lỗi
   $("costs").innerHTML = `
+    ${members ? myCostCard() : ""}
     ${canEdit() ? editorList() : ""}
     ${members ? `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Quyết toán</summary>
       ${lastTables.rest}
@@ -1785,11 +1788,25 @@ function renderCosts() {
     </details>
     ${members && payEligible() ? `<div id="pay-box"></div>` : ""}`;   // phiếu chuyển khoản: cuối tab (người dùng yêu cầu 23/12)
   if ($("pay-box")) { if (window.TripPay) TripPay.render(); else initPay(); }   // phiếu chuyển khoản (tải payments.js lần đầu)
+  layoutTabs();   // số phiếu chờ xác nhận trên tab Chi phí
+}
+// thẻ "Của bạn" (người dùng chọn 23/12): thành viên đã đăng nhập (email gắn với thành viên, myMemberId) thấy ngay số mình cần đóng /
+// được hoàn lại, phiếu đang chờ xác nhận, nút gửi phiếu chuyển khoản (điền sẵn số tiền) và xem cách tính. Số lấy từ bảng quyết toán (formulaRows).
+function myCostCard() {
+  const name = myMemberId && Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === myMemberId);
+  const r = name && (formulaRows || []).find(x => x.m === name);
+  if (!r) return "";
+  const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Bạn cần đóng", v] : v < -0.5 ? ["refund", "Bạn được hoàn lại", -v] : ["zero", "Bạn đã đủ", 0];
+  return `<section class="my-card ${cls}" aria-label="Của bạn">
+    <div class="my-main"><small>Của bạn · ${esc(name)}</small><b>${lab}${amt ? ` ${fmtVnd(amt)}` : ""}</b>
+      ${r.wait ? `<small class="pay-wait">⏳ ${fmtVnd(r.wait)} đang chờ xác nhận (chưa trừ)</small>` : ""}</div>
+    <div class="my-acts">${v > 0.5 && payEligible() ? `<button type="button" class="pay-btn my-pay" data-act="new" data-member="${esc(myMemberId)}" data-amount="${Math.round(amt)}">💸 Gửi phiếu chuyển khoản</button>` : ""}
+      <button type="button" class="left-cell my-how" data-m="${esc(name)}">Xem cách tính</button></div></section>`;
 }
 // ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
 function summaryPick(members) {
   const all = viewMember === "__all__";
-  return `<div class="sum-pick"><label><span class="sel"><select id="sum-member" data-clear aria-label="Xem cho">
+  return `<div class="sum-pick"><label><span class="sp-lbl">Xem cho</span><span class="sel"><select id="sum-member" data-clear aria-label="Xem cho">
       <option value="__all__" ${all ? "selected" : ""}>Tất cả</option>
       ${members.map(m => `<option ${m === viewMember ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></span></label></div>`;
 }
@@ -1821,7 +1838,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=68", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=73", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -2140,6 +2157,17 @@ function layoutTabs() {
   more.hidden = !tabExtra.length;
   const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
   more.setAttribute("aria-selected", String(tabExtra.includes(cur)));   // đang mở tab nằm trong "Thêm" → nút Thêm sáng
+  // số / chấm trên tab (người dùng chọn 23/12): biết chỗ cần xem mà không phải mở từng tab; tab trong "Thêm" có số thì nút Thêm có chấm
+  const marks = tabBadges();
+  const setMark = (b, v) => { let m = b.querySelector(".t-badge"); if (!v) { m?.remove(); return; } if (!m) { m = Object.assign(document.createElement("span"), { className: "t-badge" }); b.appendChild(m); }
+    m.textContent = v === true ? "" : String(v); m.classList.toggle("dot", v === true); m.setAttribute("aria-label", v === true ? "có mục mới" : `${v} mục cần xem`); };
+  Object.keys(TABS).forEach(k => { const b = $("tabbtn-" + k); if (b) setMark(b, marks[k]); });
+  setMark(more, tabExtra.some(k => marks[k]) || false);
+}
+// số đếm trên tab: 💰 Chi phí = số phiếu chuyển khoản chờ xác nhận (chỉ editor — người xác nhận); 📍 Hôm nay = chấm khi đang trong chuyến
+function tabBadges() {
+  const wait = isEditorNow ? (TRIP.payments || []).filter(p => p.status === "pending").length : 0;
+  return { chiphi: wait || 0, homnay: tripPhase() === "during" };
 }
 // tấm "☰ Thêm": các tab không nằm trên thanh đáy
 function openTabSheet() {
@@ -2148,7 +2176,7 @@ function openTabSheet() {
   const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
   dlg.innerHTML = `<div class="cost-cfm"><h3>Các mục khác</h3><div class="tab-sheet-list">${tabExtra.map(k => {
     const b = $("tabbtn-" + k);
-    return `<button type="button" class="tab-sheet-btn${k === cur ? " on" : ""}" data-k="${k}">${b.querySelector(".t-ico")?.outerHTML || ""}<span>${esc(b.querySelector(".t-lbl")?.textContent || b.textContent)}</span></button>`;
+    return `<button type="button" class="tab-sheet-btn${k === cur ? " on" : ""}" data-k="${k}">${b.querySelector(".t-ico")?.outerHTML || ""}<span>${esc(b.querySelector(".t-lbl")?.textContent || b.textContent)}</span>${b.querySelector(".t-badge")?.outerHTML || ""}</button>`;
   }).join("")}</div></div>`;
   addCloseX(dlg); dlg.showModal();
   dlg.onclick = e => { if (e.target === dlg) dlg.close(); };   // bấm ra ngoài tấm thì đóng
@@ -2647,7 +2675,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=179` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=184` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2829,7 +2857,7 @@ const CLICKS = [
   [".cost-primary-save", el => EDIT_CLICK[".cost-primary-save"](el)],
   [".cost-edit", el => openCostDialog((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
   [".cost-dup", el => dupCostRow((TRIP.costRows || []).find(r => r.id === el.dataset.id))],
-  [".cost-rm", el => { const row = (TRIP.costRows || []).find(r => r.id === el.dataset.id); if (row) { editing = row; askDelete(); } }],
+  [".cost-rm", el => deleteCostUndoable((TRIP.costRows || []).find(r => r.id === el.dataset.id))],   // xoá có Hoàn tác (edit.js)
   [".cost-add", () => openCostDialog()],
   // "＋ Thêm nhóm": thành ô nhập tên nhóm ngay trong danh sách (không mở popup)
   [".ed-grp-add", () => { grpAdding = true; renderCosts(); document.querySelector(".ed-grp-form input")?.focus(); }],
@@ -2898,10 +2926,8 @@ const CLICKS = [
   [".spent-close", el => el.closest("dialog").close()],
   [".cost-dlg-cancel", () => costDialog().close()],
   [".cost-dlg-save", () => saveCost()],
-  [".cost-dlg-del", () => askDelete()],
+  [".cost-dlg-del", () => deleteCostUndoable(editing)],
   [".cost-dlg-dup", () => dupCost()],
-  [".cost-confirm-no", () => $("cost-confirm").close()],
-  [".cost-confirm-yes", () => deleteCost()],
   [".cg-toggle-all", el => {
     const groups = [...el.closest(".cost-fold").querySelectorAll("details.cost-group, details.ed-grp")], open = groups.some(g => !g.open);
     groups.forEach(g => { g.open = open; foldOpen.set(g.dataset.key, open); });

@@ -76,8 +76,9 @@
   // "Cần phải đóng" hiện tại của một người (bảng quyết toán đang vẽ) — để gợi ý số tiền
   const dueOf = memberId => { const r = (typeof formulaRows !== "undefined" ? formulaRows : []).find(x => x.m === nameOfId(memberId)); return r && r.net > 0 ? r.net : 0; };
 
-  function openForm(p) {
-    const ed = editorMode(), mid = p ? p.memberId : ed ? "" : myMemberId;
+  // pre: điền sẵn khi mở từ thẻ "Của bạn" ({ member, amount })
+  function openForm(p, pre = {}) {
+    const ed = editorMode(), mid = p ? p.memberId : pre.member || (ed ? "" : myMemberId);
     form = { id: p?.id || null, images: p ? [...p.images] : [], pending: [] };
     const d = dlg("pay-dlg");
     const names = TRIP.members || [], ids = TRIP.memberIds || {};
@@ -92,7 +93,7 @@
         ? `<span class="sel"><select name="member" required><option value="" disabled ${mid ? "" : "selected"}>— chọn —</option>${names.map(n => `<option value="${esc(ids[n])}" ${ids[n] === mid ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></span>`
         : `<input type="text" value="${esc(nameOfId(mid))}" readonly><input type="hidden" name="member" value="${esc(mid)}">`}</label>
       <small class="pay-due" id="pay-due"></small>
-      <label><span class="lbl">Số tiền <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 500.000"', p ? Number(p.amount).toLocaleString("vi-VN") : "", [])}</label>
+      <label><span class="lbl">Số tiền <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 500.000"', p ? Number(p.amount).toLocaleString("vi-VN") : pre.amount ? Number(pre.amount).toLocaleString("vi-VN") : "", [])}</label>
       <label><span class="lbl">Ngày chuyển</span><input type="date" name="paid_on" max="${today}" value="${esc(p?.paidOn || "")}"></label>
       <label><span class="lbl">Nội dung / ghi chú</span><input type="text" name="note" maxlength="${NOTE_MAX}" value="${esc(p?.note || "")}" placeholder="vd nội dung chuyển khoản"></label>
       ${ed && !p ? `<p class="pay-note">Bạn đang nhập hộ: lịch sử phiếu ghi tên bạn là người nhập.</p>` : ""}
@@ -207,6 +208,7 @@
       form.pending.forEach(x => URL.revokeObjectURL(x.preview));
       $("pay-dlg").close();
       await reload();
+      toast(form.id ? "Đã lưu phiếu chuyển khoản ✓" : "Đã gửi phiếu chuyển khoản ✓ — chờ xác nhận");
     } catch (e) { msg.textContent = "Không lưu được: " + dbErr(e); msg.classList.add("err"); saveBtn.disabled = false; }
     finally { busyEnd(); }
   }
@@ -255,6 +257,7 @@
       else await sbFetch(`/rest/v1/payments?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: a.status, status_note: a.reason ? reason : null }), headers: { Prefer: "return=minimal" } });
       $("pay-cfm").close();
       await reload();
+      toast({ ok: "Đã xác nhận phiếu ✓", no: "Đã từ chối phiếu", reopen: "Đã huỷ xác nhận phiếu", del: "Đã xoá phiếu" }[act] || "Đã lưu ✓");
     } catch (e) { msg.textContent = "Không thực hiện được: " + dbErr(e); msg.classList.add("err"); }
     finally { busyEnd(); }
   }
@@ -315,7 +318,7 @@
   function click(el) {
     const act = el.dataset.act, p = el.dataset.id ? byId(el.dataset.id) : null;
     switch (act) {
-      case "new": return openForm(null);
+      case "new": return openForm(null, { member: el.dataset.member, amount: Number(el.dataset.amount) || 0 });
       case "edit": return p && openForm(p);
       case "img": return p && openImages(p);
       case "log": return p && openLog(p);

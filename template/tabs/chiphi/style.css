@@ -6,8 +6,14 @@
 /* ======================================================================
    1. Thanh trên cùng: Chi phí ước tính | Thực tế, nút Sửa/Xem, ô Xem cho
    ====================================================================== */
-.cost-filter .cf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 14px; }
-.cost-filter .cf-pick { flex: 0 1 auto; }
+.cost-filter .cf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 10px; }
+/* thanh tổng: trái = tổng chi + số người, phải = ô "Xem cho" (cùng khung với các mục gập bên dưới) */
+.cf-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 14px; padding: 10px 10px 10px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
+.cf-total { display: grid; min-width: 0; }
+.cf-total small { color: var(--muted); font-size: var(--fs-xs); }
+.cf-total b { color: var(--text); font-size: var(--fs-lg); white-space: nowrap; }
+.cost-filter .cf-pick { flex: 0 1 auto; min-width: 0; }
 
 .cost-mode { display: inline-flex; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); }
 .cost-mode button { padding: 6px 16px; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted);
@@ -15,12 +21,12 @@
 .cost-mode button:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 .sum-pick { display: flex; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
-.sum-pick label { display: inline-flex; align-items: center; gap: 8px; }
-/* "Xem cho" chỉ còn icon 👤 để nằm cùng hàng với Ước tính | Thực tế (điện thoại) */
+.sum-pick label { display: grid; gap: 2px; }
+.sum-pick .sp-lbl { color: var(--muted); font-size: var(--fs-xs); }
+/* điện thoại: ô "Xem cho" hẹp lại để thanh tổng vẫn một hàng */
 @media (max-width: 480px) {
   .cost-filter .cf-row { gap: 6px; }
-  .cost-filter .sum-pick { gap: 2px; }
-  .cost-filter .sum-pick select { max-width: 116px; padding: 8px 22px 8px 9px; }
+  .cost-filter .sum-pick select { max-width: 128px; padding: 8px 22px 8px 9px; }
 }
 
 /* màn hình rất hẹp (≈320px): nút Ước tính | Thực tế vẫn cùng một hàng */
@@ -45,9 +51,27 @@
 /* tiêu đề mục lớn viết hoa, giãn chữ nhẹ (khung Chú thích giữ chữ thường) */
 .cost-fold:not(.how-fold) > summary { text-transform: uppercase; letter-spacing: .06em; }
 
-/* nút "Mở tất cả" trong Chi tiết; hàng "+ Thêm khoản" và "Thu gọn danh sách" trong Sửa khoản */
+/* nút "Mở tất cả" trong Chi tiết */
 .cost-tools { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
-.cost-tools.ed-row { justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; }
+/* thanh gập "SỬA KHOẢN …" (edit.js editorList): cùng khung với QUYẾT TOÁN; nút ＋ Thêm khoản nằm bên phải trong thanh */
+.ed-head { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 8px 6px 14px; border: 1px solid var(--line);
+  border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
+.ed-head:has(.ed-toggle[aria-expanded="true"]) { margin-bottom: 12px; }
+.ed-head .ed-toggle { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; padding: 6px 0; color: var(--text); text-align: left; }
+.ed-h-txt b::before { content: "▸ "; color: var(--sea); }
+.ed-head .ed-toggle[aria-expanded="true"] .ed-h-txt b::before { content: "▾ "; }
+.ed-h-txt { display: grid; min-width: 0; }
+.ed-h-txt b { font-size: var(--fs-base); text-transform: uppercase; letter-spacing: .06em; }
+.ed-h-txt small { padding-left: 1.1em; color: var(--muted); font-size: var(--fs-xs); font-weight: normal; }
+.ed-head .cost-add { flex: none; padding: 7px 12px; border-color: transparent; border-radius: var(--r-pill); background: var(--sea); color: var(--on-accent); white-space: nowrap; }
+/* màn hẹp (≈320px): nút chỉ ghi "＋ Thêm", ô Xem cho hẹp lại để tiêu đề / tổng không xuống dòng */
+@media (max-width: 400px) {
+  .ed-head { gap: 6px; padding-left: 12px; }
+  .ed-head .add-more { display: none; }
+  .ed-head .cost-add { padding: 7px 10px; }
+  .ed-h-txt b { letter-spacing: .02em; }
+  .cost-filter .sum-pick select { max-width: 112px; }
+}
 .cg-toggle-all, .ed-toggle, .ed-fold-btn { padding: 4px 0; border: 0; background: none; color: var(--sea);
   font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .ed-fold-btn { padding: 4px 2px; font-size: var(--fs-xs); white-space: nowrap; }
@@ -59,7 +83,6 @@
    ====================================================================== */
 .ed-body[hidden] { display: none; }
 .ed-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
-.ed-count { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-sm); }
 .ed-bad { color: var(--bad); font-style: normal; font-weight: var(--fw-bold); }
 .ed-empty { color: var(--muted); font-size: var(--fs-sm); }
 
@@ -380,3 +403,16 @@ button.ed-item { cursor: pointer; }
 
 /* phiếu chuyển khoản chờ xác nhận (db/044): nhãn nhỏ dưới tên trong bảng / thẻ quyết toán — chưa trừ vào Cần phải đóng */
 .pay-wait { display: block; color: var(--warn); font-size: var(--fs-xs); font-weight: normal; }
+/* thẻ "Của bạn" đầu tab Chi phí (app.js myCostCard): số mình cần đóng / được hoàn, phiếu đang chờ, gửi phiếu, xem cách tính */
+.my-card { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-md); background: var(--surface); }
+.my-card.owe { border-left-color: var(--warn); }
+.my-card.refund { border-left-color: var(--ok); }
+.my-card.zero { border-left-color: var(--line); }
+.my-main { display: grid; gap: 2px; }
+.my-main > small:first-child { color: var(--muted); font-size: var(--fs-xs); }
+.my-main b { font-size: var(--fs-lg); }
+.my-card.owe .my-main b { color: var(--warn); }
+.my-card.refund .my-main b { color: var(--ok); }
+.my-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-acts button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.my-acts .my-pay { border-color: transparent; background: var(--sea); color: var(--on-accent); }

@@ -23,7 +23,6 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 /* vùng cuộn dài 100vh - 56px: cả hai chiều xoay đều chừa dải 56px ở đáy màn hình cho nút ✕ và Xoay */
 .rot-inner .split-table { min-width: 100%; }
 .rot-close { position: fixed; top: 8px; left: 8px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: var(--fs-base); cursor: pointer; }
-.cost-confirm-yes { background: var(--warn) !important; color: var(--surface) !important; border-color: var(--warn) !important; }
 .cost-add, .cost-dlg-btns button { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 7px 14px; border-radius: var(--r-sm); cursor: pointer; }
 .cost-form .sel { display: flex; }
 .cost-form .sel select { font-weight: var(--fw-regular); padding-right: 34px; }
@@ -415,7 +414,7 @@ dialog.place-dlg::backdrop { background: var(--scrim); }
 .imp-geo { font-size: var(--fs-xs); }
 .imp-geo.no { opacity: .7; }
 
-/* bấm ra ngoài popup đang có thay đổi chưa lưu: dòng nhắc đỏ ở đầu popup (app.js / index.html, tự ẩn sau 3 giây) */
+/* bấm ra ngoài popup đang có thay đổi chưa lưu: dòng nhắc đỏ ở đầu popup (core/v1/ui.js, tự ẩn sau 3 giây) */
 .dlg-dirty { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 14%, var(--surface)); color: var(--bad); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 form.cost-form > .dlg-dirty { position: sticky; top: 0; z-index: 3; margin: 0; padding-right: 52px; border-radius: 0; }   /* chừa chỗ nút ✕ góc phải */
 .dlg-dirty[hidden] { display: none; }

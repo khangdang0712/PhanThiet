@@ -75,14 +75,15 @@ function editorList() {
   const kind = costMode === "act" ? "actual" : "estimate";
   const rows = (TRIP.costRows || []).filter(r => r.kind === kind);
   const unpaid = rows.filter(r => !r.is_fund_payment && !r.payer_member_id).length;
-  return `<h3 class="cost-h">Sửa khoản ${costMode === "act" ? "thực tế" : "ước tính"}</h3>
-    <div class="cost-tools ed-row"><button type="button" class="cost-add">+ Thêm khoản</button>
-      <button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">${editCollapsed ? "▸ Mở danh sách" : "▾ Thu gọn danh sách"}</button></div>
+  // thanh gập cùng kiểu "QUYẾT TOÁN": bấm để mở / thu gọn danh sách, số khoản + khoản chưa có người chi, nút Thêm khoản bên phải
+  return `<div class="ed-head"><button type="button" class="ed-toggle" aria-expanded="${!editCollapsed}">
+      <span class="ed-h-txt"><b>Sửa khoản</b>
+        <small>${rows.length} khoản ${costMode === "act" ? "thực tế" : "ước tính"}${unpaid ? ` · <em class="ed-bad">${unpaid} chưa có người chi</em>` : ""}</small></span></button>
+      <button type="button" class="cost-add" aria-label="Thêm khoản">＋ Thêm<span class="add-more"> khoản</span></button></div>
     <div class="ed-body"${editCollapsed ? " hidden" : ""}>
       <div class="ed-bar">
         ${rows.length ? `<button type="button" class="ed-fold-btn" data-open="${allOpen(rows) ? "0" : "1"}">${allOpen(rows) ? "▸ Đóng hết nhóm" : "▾ Mở hết nhóm"}</button>` : ""}
       </div>
-      ${unpaid ? `<p class="ed-count"><em class="ed-bad">${unpaid} khoản chưa có người chi</em></p>` : ""}
       ${rows.length > 1 ? `<p class="ed-hint">Giữ ⠿ (hoặc giữ yên một dòng) rồi kéo để đổi thứ tự trong nhóm.</p>` : ""}<p class="ed-msg err" id="cost-order-msg" role="alert"></p>
       ${!rows.length ? `<p class="ed-empty">Chưa có khoản nào.</p>`
         : costGroupsHtml(rows, true)}
@@ -831,38 +832,29 @@ async function saveCost() {
     }
     dlg.close();
     await reloadAfterEdit();
+    toast(`Đã lưu khoản “${val("label")}” ✓`);
   } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
 }
 
 // hộp xác nhận xoá (thay cho confirm() của trình duyệt)
-function askDelete() {
-  if (!editing) return;
-  let dlg = $("cost-confirm");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="cost-confirm" class="cost-dlg"></dialog>`); dlg = $("cost-confirm"); }
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>Xoá khoản này?</h3>
-    <p>“${esc(editing.label)}” (${fmtVnd(editing.amount_vnd)}) sẽ bị xoá khỏi dữ liệu. Không khôi phục được.</p>
-    <div class="cost-dlg-btns"><span class="grow"></span>
-      <button type="button" class="cost-confirm-no">Giữ lại</button>
-      <button type="button" class="cost-confirm-yes">Xoá</button></div>
-    <p class="ed-msg err" id="cost-confirm-msg"></p></div>`;
-  addCloseX(dlg); dlg.showModal();
-}
-
-async function deleteCost() {
-  if (!editing) return;
-  const msg = $("cost-confirm-msg"), yes = document.querySelector(".cost-confirm-yes");
-  await checkEditor();
-  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
-  if (yes) yes.disabled = true;
-  try {
-    for (const r of editing.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
-    await sbFetch(`/rest/v1/costs?id=eq.${editing.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-    $("cost-confirm").close();
-    $("cost-dlg")?.close();
-    editing = null;
-    await reloadAfterEdit();
-  } catch (e) { msg.textContent = "Không xoá được: " + e.message; if (yes) yes.disabled = false; }
+// xoá khoản chi có "Hoàn tác" 5 giây (ui.js deferAction; người dùng chọn 23/12 — thay hộp hỏi "Xoá khoản này?"):
+// ẩn ngay khỏi danh sách, hết 5 giây mới xoá thật (ảnh hoá đơn trong kho + dòng costs; phần chia, dòng món xoá theo)
+function deleteCostUndoable(row) {
+  if (!row) return;
+  const list = TRIP.costRows || [], at = list.indexOf(row);
+  deferAction({
+    text: `Đã xoá khoản “${row.label}”`,
+    hide: () => { $("cost-dlg")?.open && $("cost-dlg").close(); if (at >= 0) list.splice(at, 1); editing = null; renderCosts(); },
+    undo: () => { if (at >= 0 && !list.includes(row)) list.splice(at, 0, row); renderCosts(); },
+    run: async () => {
+      await checkEditor();
+      if (!canEdit()) throw new Error("chưa có quyền sửa — đăng nhập lại");
+      // xoá dòng trước, xong mới dọn file ảnh: xoá dòng lỗi thì khoản hiện lại vẫn còn đủ ảnh
+      await sbFetch(`/rest/v1/costs?id=eq.${row.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      for (const r of row.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
+      await reloadAfterEdit();
+    },
+  });
 }
 
 // xoá một ảnh hoá đơn: hỏi xác nhận bằng hộp trong trang, rồi xoá file và dòng cost_receipts
@@ -1169,25 +1161,26 @@ async function saveSlot() {
     imgRemoved = []; imgAdded = [];
     $("slot-dlg").close();
     await reloadAfterEdit();
+    toast(`Đã lưu khung giờ “${body.title}” ✓`);
   } catch (e) { msg.textContent = "Không lưu được: " + e.message; }
 }
 
 // xoá khung giờ: bấm hai lần để xác nhận (xoá cả lựa chọn A/B/C của khung đó)
+// xoá khung giờ có "Hoàn tác" 5 giây (ui.js deferAction; thay nút "Bấm lần nữa để xoá"): ẩn ngay, hết 5 giây mới xoá thật
+// (lựa chọn A/B/C, ảnh của khung xoá theo; nhật ký db/045 vẫn giữ bản cũ)
 async function deleteSlot() {
-  const btn = $("slot-dlg").querySelector(".slot-del"), msg = $("slot-msg");
-  if (!btn.dataset.armed) {
-    btn.dataset.armed = "1"; btn.textContent = "Bấm lần nữa để xoá";
-    msg.textContent = "Xoá khung giờ sẽ xoá luôn các lựa chọn A/B/C và ảnh của khung đó. Không khôi phục được.";
-    return;
-  }
-  const { di, si } = slotEditing;
-  await checkEditor();
-  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa."; return; }
-  try {
-    await sbFetch(`/rest/v1/slots?id=eq.${ITINERARY[di].slots[si]._id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-    $("slot-dlg").close();
-    await reloadAfterEdit();
-  } catch (e) { msg.textContent = "Không xoá được: " + e.message; }
+  const { di, si } = slotEditing, day = ITINERARY[di], sl = day?.slots?.[si]; if (!sl) return;
+  deferAction({
+    text: `Đã xoá khung giờ “${[sl.time, sl.title].filter(Boolean).join(" ")}”`,
+    hide: () => { $("slot-dlg").close(); day.slots.splice(day.slots.indexOf(sl), 1); renderItinerary(); },
+    undo: () => { if (!day.slots.includes(sl)) day.slots.splice(si, 0, sl); renderItinerary(); },
+    run: async () => {
+      await checkEditor();
+      if (!canEdit()) throw new Error("chưa có quyền sửa — đăng nhập lại");
+      await sbFetch(`/rest/v1/slots?id=eq.${sl._id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      await reloadAfterEdit();
+    },
+  });
 }
 
 // đổi thứ tự khung giờ (kéo thả): order = chỉ số cũ theo thứ tự mới; đánh lại vị trí 1, 2, 3… (chỉ cập nhật những khung bị đổi).
@@ -1890,6 +1883,7 @@ async function addSuggestion(k) {
     }
     $("sug-dlg").close();
     await reloadAfterEdit();
+    toast(`Đã thêm “${x.name}” ✓`);
   } catch (e) { msg.textContent = "Không thêm được: " + e.message; msg.classList.add("err"); btns.forEach(b => { b.disabled = false; }); }
 }
 
@@ -2036,6 +2030,7 @@ async function impApply() {
     imp = { step: "input", text: "", parsed: null, pick: new Set(), geo: imp.geo, geoRun: imp.geoRun + 1, busy: false, msg: "" };
     $("imp-dlg").close();
     await reloadAfterEdit();
+    toast(`Đã thay lịch ngày ${done.join(", ")} ✓`);
   } catch (e) {
     imp.busy = false;
     imp.msg = `Không lưu hết được: ${e.message}.${done.length ? ` Đã thay xong ngày ${done.join(", ")}.` : ""}`;
@@ -2213,6 +2208,7 @@ async function simpApply() {
     simp = { step: "input", text: "", parsed: null, pick: new Set(), geo: simp.geo, geoRun: simp.geoRun + 1, busy: false, msg: "" };
     $("simp-dlg").close();
     await reloadAfterEdit();
+    toast(`Đã lưu ${picked.length} chỗ ở ✓`);
   } catch (e) { simp.busy = false; simp.msg = "Không lưu được: " + e.message; simpRender(); }
   finally { busyEnd(); }
 }
