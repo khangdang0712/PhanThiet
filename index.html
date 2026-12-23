@@ -17,22 +17,22 @@
 <title>Các chuyến đi</title>
 <link rel="stylesheet" href="core/v1/css/tokens.css?v=13">
 <script src="core/v1/palette.js?v=13"></script>
-<script src="core/v1/ui.js?v=5"></script>
+<script src="core/v1/ui.js?v=6"></script>
 <link rel="stylesheet" href="core/v1/css/base.css?v=28">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=43">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=6">
 <link rel="stylesheet" href="core/v1/css/popups.css?v=110">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=3">
-<link rel="stylesheet" href="core/v1/css/home.css?v=29">
+<link rel="stylesheet" href="core/v1/css/home.css?v=33">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Nhóm mình <button type="button" class="reload-btn" aria-label="Tải lại trang" title="Tải lại trang (như F5)">⟳</button><button type="button" class="palette-open">🎨 Màu</button><button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
+    <p class="eyebrow"><span class="eb-name">Nhóm mình</span> <button type="button" class="reload-btn" aria-label="Tải lại trang" title="Tải lại trang (như F5)">⟳</button><button type="button" class="palette-open" aria-label="Đổi màu">🎨<span class="pal-lbl"> Màu</span></button><button type="button" class="home-login" id="home-login">Đăng nhập</button></p>
     <h1>🧳 Các chuyến đi</h1>
   </div>
   <div class="acct-menu" id="acct-menu" hidden>
-    <div class="am-head"><small id="am-email"></small></div>
+    <div class="am-head"><b id="am-name"></b><small id="am-email"></small></div>
     <button type="button" class="am-item" id="pw-open"><svg class="am-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>Đổi mật khẩu</button>
     <button type="button" class="am-item" id="admin-open" hidden><svg class="am-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Tài khoản và quyền sửa</button>
     <div class="am-sep" role="separator"></div>
@@ -261,7 +261,7 @@
     if (session && !ok) saveSession(null);   // đăng nhập nhưng không phải editor: coi như chưa đăng nhập
     acctEmail = session ? await userEmail() : "";
     const who = SITE_EDITORS.find(e => e.email === acctEmail);
-    if (!session) { btn.classList.remove("acct"); btn.textContent = "Đăng nhập"; }
+    if (!session) { btn.classList.remove("acct"); btn.textContent = "Đăng nhập"; btn.removeAttribute("aria-label"); btn.removeAttribute("title"); }
     btn.classList.toggle("in", !!session);
     document.getElementById("am-email").textContent = acctEmail;
     if (!session) acctMenu.hidden = true;
@@ -270,7 +270,11 @@
     if (session) {   // nút tài khoản: tên, vai trò, avatar chữ cái đầu, mũi tên (kiểu menu tham khảo)
       const name = who?.name || acctEmail || "Tài khoản";
       btn.classList.add("acct");
-      btn.innerHTML = `<span class="acct-txt"><b>${esc(name)}</b><small>${superNow ? "admin" : "editor"}</small></span><span class="acct-av" aria-hidden="true">${esc(Array.from(name)[0] || "?").toUpperCase()}</span><svg class="acct-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+      // nút tài khoản gọn (người dùng chọn 23/12): chỉ avatar chữ cái đầu + mũi tên, cao bằng ⟳ / 🎨; tên + vai trò ở đầu menu
+      const role = superNow ? "admin" : "editor";
+      btn.setAttribute("aria-label", `Tài khoản: ${name} (${role})`); btn.title = `${name} · ${role}`;
+      document.getElementById("am-name").textContent = `${name} · ${role}`;
+      btn.innerHTML = `<span class="acct-av" aria-hidden="true">${esc(Array.from(name)[0] || "?").toUpperCase()}</span><svg class="acct-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
     }
     document.getElementById("pw-open").hidden = !session;       // đổi mật khẩu: khi đã đăng nhập
     loadTrips();

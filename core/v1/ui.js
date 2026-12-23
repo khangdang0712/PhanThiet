@@ -169,7 +169,8 @@ function onLongPress(sel, fn, { ms = 500, skip } = {}) {
 }
 
 /* ---------- Kéo xuống để tải lại (người dùng chọn 23/12) ----------
-   Chỉ khi mở bằng app đã cài (màn hình chính, không có nút tải lại của trình duyệt); trong trình duyệt thì để trình duyệt tự lo.
+   Chỉ khi mở bằng app đã cài (màn hình chính) hoặc trong trình duyệt của Zalo / Messenger / Facebook / Instagram / TikTok / Line
+   (không có kéo để tải lại, người dùng yêu cầu 23/12); trong Chrome / Safari thường thì để trình duyệt tự lo.
    Ở đầu trang kéo xuống ~60px rồi nhả → gọi hàm đã đăng ký (setPullRefresh; trang chuyến: tải lại dữ liệu tại chỗ), mặc định tải lại trang.
    Không bắt khi đang mở popup, đang khoá thao tác, hay kéo trên bản đồ / bảng cuộn ngang. CSS .ptr trong layout.css. */
 let ptrFn = () => location.reload();
@@ -177,6 +178,8 @@ function setPullRefresh(fn) { ptrFn = fn; }
 (() => {
   const PULL = 60, MAX = 90;
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const IN_APP = /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|musical_ly|BytedanceWebview|\bLine\//i;   // trình duyệt trong ứng dụng
+  const wanted = () => standalone() || IN_APP.test(navigator.userAgent);
   let st = null, ind = null;
   const draw = d => {
     if (!ind) { ind = Object.assign(document.createElement("div"), { className: "ptr" }); ind.setAttribute("aria-hidden", "true"); document.body.appendChild(ind); }
@@ -187,7 +190,7 @@ function setPullRefresh(fn) { ptrFn = fn; }
   };
   addEventListener("touchstart", e => {
     st = null;
-    if (e.touches.length !== 1 || scrollY > 0 || uiLocked || !standalone() || document.querySelector("dialog[open]")) return;
+    if (e.touches.length !== 1 || scrollY > 0 || uiLocked || !wanted() || document.querySelector("dialog[open]")) return;
     if (e.target.closest?.(".leaflet-container, .table-wrap, .day-nav, .opt-chips")) return;
     st = { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false };
   }, { passive: true });

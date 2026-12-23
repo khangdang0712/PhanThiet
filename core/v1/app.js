@@ -47,7 +47,7 @@ function netNote() {
 }
 addEventListener("offline", netNote);
 // có mạng lại: tải lại dữ liệu; người sửa thì hiện "đang xử lý" và khoá thao tác tới khi vẽ xong (không sửa trên bản cũ)
-addEventListener("online", () => { netNote(); reloadData(canEdit()).catch(() => {}); });
+addEventListener("online", () => { netNote(); reloadData(canEdit()).catch(() => {}); });   // có mạng lại: lấy bản mới (chỉ vẽ lại nếu đổi)
 addEventListener("load", netNote);
 // cài app: Android / Chrome có sự kiện beforeinstallprompt → nút "📲 Cài app" bấm là hiện hộp cài;
 // iPhone Safari không có sự kiện này → nút mở hướng dẫn "Chia sẻ → Thêm vào MH chính". Đang chạy như app đã cài thì không hiện
@@ -733,18 +733,32 @@ async function loadItinerary({ fresh } = {}) {
     dataSource.failed = true;
   }
 }
-// tải lại dữ liệu chuyến tại chỗ, vẽ lại các tab (có mạng lại; kéo xuống để tải lại trong app đã cài).
-// lock = hiện "đang xử lý" + khoá thao tác tới khi vẽ xong (người sửa không sửa trên bản cũ). Trả về true nếu lấy được bản mới.
+// tải lại dữ liệu chuyến tại chỗ (có mạng lại; kéo xuống để tải lại; quay lại trang sau ≥ 1 phút).
+// lock = hiện "đang xử lý" + khoá thao tác tới khi vẽ xong (người sửa không sửa trên bản cũ).
+// Chỉ vẽ lại khi dữ liệu khác bản đang hiện (so bản lưu trên máy trước / sau), giữ nguyên vị trí cuộn.
+// Trả về { ok: lấy được bản mới, changed: dữ liệu có đổi }.
+const dataSig = () => store(() => JSON.stringify(JSON.parse(localStorage.getItem(SHEET_CACHE_KEY) || "null")?.d ?? null), "");
 async function reloadData(lock = true) {
   const run = async () => {
+    const before = dataSig(), y = window.scrollY;
     dataSource.failed = false;
     await loadItinerary({ fresh: true });
-    renderHeader(); renderRooms(); renderItinerary(); renderCosts(); renderPhotos(); renderMembersTab();
-    return !dataSource.failed;
+    const ok = !dataSource.failed, changed = ok && dataSig() !== before;
+    if (changed) { renderHeader(); renderRooms(); renderItinerary(); renderCosts(); renderPhotos(); renderMembersTab(); window.scrollTo(0, y); }
+    return { ok, changed };
   };
   return lock ? trackBusy(run()) : run();
 }
-setPullRefresh(() => reloadData().then(ok => toast(ok ? "Đã tải dữ liệu mới ✓" : "Không tải được dữ liệu mới — đang xem bản lưu trên máy", ok ? {} : { kind: "err", ms: 4000 })));
+setPullRefresh(() => reloadData().then(({ ok }) => toast(ok ? "Đã tải dữ liệu mới ✓" : "Không tải được dữ liệu mới — đang xem bản lưu trên máy", ok ? {} : { kind: "err", ms: 4000 })));
+// quay lại trang (từ Zalo chat, ứng dụng khác, tab khác) sau ≥ 1 phút: tự tải dữ liệu mới, chạy ngầm, không khoá (người dùng chọn 23/12).
+// Bỏ qua khi đang mở popup (đang nhập dở), đang khoá thao tác, mất mạng. Có thay đổi thì vẽ lại + báo "Đã cập nhật ✓".
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+  if (away < 60000 || !(TRIP.supabase || TRIP.sheet) || !navigator.onLine || uiLocked || document.querySelector("dialog[open]")) return;
+  reloadData(false).then(({ changed }) => { if (changed) toast("Đã cập nhật dữ liệu mới ✓"); }).catch(() => {});
+});
 // Chỉ hiện khi có vấn đề: không tải được Sheet, hoặc Sheet có dòng điền sai
 function dataSourceNote() {
   document.querySelectorAll(".data-src").forEach(el => el.remove());

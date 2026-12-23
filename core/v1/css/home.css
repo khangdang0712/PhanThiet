@@ -30,8 +30,16 @@
 .cover-clear { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--warn); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cover-field .hint:empty { display: none; }
 
-/* trang chủ: nút đăng nhập ở góc phải, chuyến riêng tư */
-.home-login { float: right; margin-top: -4px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+/* trang chủ: hàng "Nhóm mình" bên trái, ⟳ 🎨 và nút đăng nhập / tài khoản dồn phải trên cùng một dòng (flex, không float:
+   nút cao hơn hàng thì không lấn xuống tiêu đề — người dùng báo lệch 23/12); chuyến riêng tư */
+.eyebrow:has(.home-login) { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+/* "Nhóm mình": chật quá thì rút gọn bằng "…", không đẩy nút xuống dòng */
+.eb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eyebrow > button { flex: none; }
+.eyebrow:has(.home-login) .reload-btn { margin-left: auto; }
+/* màn hẹp (≈320px): 🎨 chỉ còn biểu tượng, nút sát hơn — "Nhóm mình" + ⟳ 🎨 + K / Đăng nhập vẫn một hàng */
+@media (max-width: 360px) { .eyebrow:has(.home-login) { gap: 4px; } .eyebrow .pal-lbl { display: none; } .eyebrow .home-login:not(.acct) { padding-left: 10px; padding-right: 10px; } .eb-name { letter-spacing: .04em; } }
+.home-login { padding: 5px 12px; padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
 .home-login.in { background: var(--on-hero); color: var(--hero-b); }
 .trip-private { margin-left: 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 
@@ -68,11 +76,8 @@
 .am-item:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .am-item[hidden] { display: none; }
 .am-out { color: var(--bad); }
-/* nút tài khoản trên thanh đầu: tên + vai trò, avatar, mũi tên */
-.home-login.acct { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 12px; border-radius: var(--r-md); }
-.acct-txt { display: grid; line-height: 1.2; text-align: left; }
-.acct-txt b { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-.acct-txt small { font-size: var(--fs-xs); color: color-mix(in srgb, currentColor 75%, transparent); }
+/* nút tài khoản trên thanh đầu: chỉ avatar chữ cái đầu + mũi tên (tên + vai trò nằm ở đầu menu .am-head) */
+.home-login.acct { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; border-radius: var(--r-pill); }
 .acct-av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--hero-b); color: var(--on-hero); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 .acct-chev { flex: none; }
 
