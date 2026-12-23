@@ -55,6 +55,37 @@ const PROMPT = `Đây là ảnh hoá đơn / phiếu tính tiền ở Việt Nam
 - Có giảm giá, khuyến mãi, tiền tip, hay tổng không khớp các dòng: vẫn ghi total đúng số phải trả và nói rõ trong note.
 - Chỗ nào không đọc được thì để rỗng / 0, không đoán.`;
 
+// Thông tin chuyến trang gửi kèm để AI chọn Nhóm, Tên khoản, Ngày: nhóm chi phí, tên khoản gợi ý theo nhóm, ngày trong lịch trình
+type Ctx = { groups: string[]; suggest: Record<string, string[]>; days: string[] };
+const txt = (v: unknown, n: number) => String(v ?? "").normalize("NFC").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+function cleanCtx(c: unknown): Ctx {
+  const o = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
+  const list = (v: unknown, max: number, n: number) => (Array.isArray(v) ? v : []).map(x => txt(x, n)).filter(Boolean).slice(0, max);
+  const groups = [...new Set(list(o.groups, 30, 60))];
+  const sg = (o.suggest && typeof o.suggest === "object" ? o.suggest : {}) as Record<string, unknown>;
+  const suggest = Object.fromEntries(groups.filter(g => Array.isArray(sg[g])).map(g => [g, list(sg[g], 15, 60)]));
+  return { groups, suggest, days: list(o.days, 31, 40) };
+}
+function schemaFor(c: Ctx) {
+  return { ...SCHEMA, required: [...SCHEMA.required, "group", "label", "day"], properties: { ...SCHEMA.properties,
+    group: c.groups.length ? { type: "string", enum: [...c.groups, ""], description: "Nhóm chi phí phù hợp nhất trong danh sách; không rõ thì rỗng" }
+                           : { type: "string", description: "Nhóm chi phí ngắn (vd Ăn uống); không rõ thì rỗng" },
+    label: { type: "string", description: "Tên khoản ngắn, ưu tiên tên gợi ý của nhóm (vd Ăn trưa); không rõ thì rỗng" },
+    day: { type: "integer", description: "Số thứ tự ngày trong chuyến (1, 2, …) trùng ngày trên hoá đơn; không trùng / không có ngày thì 0" },
+  } };
+}
+function promptFor(c: Ctx) {
+  const lines = [PROMPT];
+  if (c.groups.length) lines.push("Nhóm chi phí của chuyến (chọn một): " + c.groups.join(" | ") + ".");
+  const sg = Object.entries(c.suggest).filter(([, v]) => v.length);
+  if (sg.length) lines.push("Tên khoản gợi ý theo nhóm: " + sg.map(([g, v]) => `${g}: ${v.join(", ")}`).join("; ") + ".");
+  if (c.days.length) lines.push("Các ngày của chuyến: " + c.days.map((d, i) => `Ngày ${i + 1} = ${d}`).join("; ") + ".");
+  lines.push(`- group: quán ăn, nhà hàng, cà phê, đồ uống → nhóm ăn uống; khách sạn → phòng; xăng → xăng; vé → tham quan… chọn đúng tên trong danh sách.
+- label: hoá đơn ăn uống thì theo GIỜ trên hoá đơn: trước 10:30 "Ăn sáng", 10:30–14:30 "Ăn trưa", 14:30–17:00 "Ăn vặt" (quán cà phê thì "Cà phê"), 17:00–22:00 "Ăn tối", sau 22:00 "Ăn khuya"; không có giờ thì theo loại quán. Nhóm khác thì chọn tên gợi ý hợp nhất.
+- date / day: ngày Việt Nam viết ngày/tháng/năm (05/01/2026 là 5 tháng 1). day là số ngày trong chuyến có cùng ngày và tháng với hoá đơn.`);
+  return lines.join("\n");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return reply(405, { error: "Chỉ nhận POST" });
@@ -62,7 +93,7 @@ Deno.serve(async (req) => {
   const gKey = Deno.env.get("GEMINI_API_KEY"), aKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!gKey && !aKey) return reply(500, { error: "Chưa cài GEMINI_API_KEY hoặc ANTHROPIC_API_KEY trong Supabase Secrets" });
 
-  let body: { trip_id?: string; image?: string; media_type?: string };
+  let body: { trip_id?: string; image?: string; media_type?: string; context?: Ctx };
   try { body = await req.json(); } catch { return reply(400, { error: "Dữ liệu gửi lên không đúng" }); }
   const { trip_id, image, media_type = "image/jpeg" } = body;
   if (!trip_id || !/^[0-9a-f-]{36}$/i.test(trip_id)) return reply(400, { error: "Thiếu mã chuyến" });
@@ -79,16 +110,17 @@ Deno.serve(async (req) => {
   }).then(r => r.ok ? r.json() : false).catch(() => false);
   if (ok !== true) return reply(403, { error: "Chỉ người sửa chuyến này mới dùng được" });
 
+  const ctx = cleanCtx(body.context), schema = schemaFor(ctx), prompt = promptFor(ctx);
   const useGemini = !!gKey && (Deno.env.get("AI_PROVIDER") || "").toLowerCase() !== "claude" || !aKey;
-  let r = useGemini ? await readGemini(gKey!, image, media_type) : await readClaude(aKey!, image, media_type);
-  if (r.status !== 200 && useGemini && aKey && r.status !== 422) r = await readClaude(aKey, image, media_type);   // Gemini hết lượt / lỗi → Claude
+  let r = useGemini ? await readGemini(gKey!, image, media_type, schema, prompt) : await readClaude(aKey!, image, media_type, schema, prompt);
+  if (r.status !== 200 && useGemini && aKey && r.status !== 422) r = await readClaude(aKey, image, media_type, schema, prompt);   // Gemini hết lượt / lỗi → Claude
   return reply(r.status, r.body);
 });
 
 type Out = { status: number; body: Record<string, unknown> };
 
-// Gemini — Interactions API (POST /v1beta/interactions), JSON theo SCHEMA
-async function readGemini(key: string, image: string, media_type: string): Promise<Out> {
+// Gemini — Interactions API (POST /v1beta/interactions), JSON theo schemaFor()
+async function readGemini(key: string, image: string, media_type: string, schema: unknown, prompt: string): Promise<Out> {
   try {
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
@@ -96,8 +128,8 @@ async function readGemini(key: string, image: string, media_type: string): Promi
       body: JSON.stringify({
         model: GEMINI_MODEL,
         store: false,
-        input: [{ type: "image", data: image, mime_type: media_type }, { type: "text", text: PROMPT }],
-        response_format: { type: "text", mime_type: "application/json", schema: SCHEMA },
+        input: [{ type: "image", data: image, mime_type: media_type }, { type: "text", text: prompt }],
+        response_format: { type: "text", mime_type: "application/json", schema },
         generation_config: { thinking_level: "low", max_output_tokens: 8000 },
       }),
     });
@@ -117,7 +149,7 @@ async function readGemini(key: string, image: string, media_type: string): Promi
 }
 
 // Claude — thư viện Anthropic, structured outputs
-async function readClaude(key: string, image: string, media_type: string): Promise<Out> {
+async function readClaude(key: string, image: string, media_type: string, schema: unknown, prompt: string): Promise<Out> {
   const client = new Anthropic({ apiKey: key });
   try {
     const msg = await client.beta.messages.create({
@@ -125,12 +157,12 @@ async function readClaude(key: string, image: string, media_type: string): Promi
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: "low", format: { type: "json_schema", schema } },
       messages: [{
         role: "user",
         content: [
           { type: "image", source: { type: "base64", media_type, data: image } },
-          { type: "text", text: PROMPT },
+          { type: "text", text: prompt },
         ],
       }],
     } as any);

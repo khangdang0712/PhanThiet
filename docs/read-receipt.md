@@ -4,7 +4,10 @@ Nút **📷 Đọc hoá đơn** ở đầu hộp "Thêm khoản" (chỉ người
 chụp / chọn ảnh → web nén ảnh (~1600px, JPEG) → gửi tới Edge Function `read-receipt` trên Supabase →
 function gọi AI đọc ảnh (Gemini miễn phí, hoặc Claude trả phí) → trả về số liệu → web **điền sẵn** form. Không tự lưu: người dùng xem lại rồi bấm Lưu.
 
-- Điền: **Thành tiền** (số phải trả), **Ngày** (nếu ngày trên hoá đơn thuộc chuyến và ô đang trống), **Địa điểm** (tên quán, nếu ô đang trống).
+- Điền: **Thành tiền** (số phải trả, luôn điền); các ô sau chỉ điền khi đang trống:
+  **Nhóm** (AI chọn trong danh sách nhóm của chuyến, vd quán ăn → Ăn uống), **Tên khoản** (ưu tiên tên gợi ý `costSuggest`; ăn uống thì theo giờ: trước 10:30 Ăn sáng, 10:30–14:30 Ăn trưa, 14:30–17:00 Ăn vặt / Cà phê, 17:00–22:00 Ăn tối, sau 22:00 Ăn khuya),
+  **Ngày** (so ngày / tháng trên hoá đơn với lịch trình; không đọc được ngày dạng số thì dùng số ngày AI chọn; không khớp hay không đọc được thì báo dòng nhắc), **Địa điểm** (tên quán).
+- Trang gửi kèm `context: { groups, suggest, days }` (nhóm, tên khoản gợi ý, ngày của lịch trình) để AI chọn đúng tên có sẵn.
 - Ảnh vừa đọc được gắn luôn vào khoản như ảnh hoá đơn (tải lên khi bấm Lưu), kể cả khi đọc lỗi.
 - Có từ 2 món trở lên: hiện nút **"Chia theo món (n món, VAT …%)"** → bật "Chia theo số tiền từng người" kiểu Theo món,
   điền các dòng món (mặc định cả nhóm dùng) và % VAT / phí phục vụ cộng thêm. Tổng lệch (giảm giá, làm tròn) thì form báo như khi nhập tay.
@@ -43,5 +46,5 @@ Chưa cài thì nút vẫn hiện; bấm sẽ báo "không gọi được chức
 
 - File: `supabase/functions/read-receipt/index.ts` (Deno, thư viện `npm:@anthropic-ai/sdk@1.18.0`).
 - Sửa xong phải triển khai lại (bước 3); trang không cần tăng `?v=` nếu chỉ sửa function.
-- Kết quả trả về: `{ is_receipt, place, date (YYYY-MM-DD), time, items: [{label, amount}], subtotal, vat_percent, service_percent, total, note }`,
-  tiền là số nguyên VND; không đọc được thì "" / 0. Phía trang: `readReceipt()` / `fillFromReceipt()` / `receiptLines()` trong `core/v1/edit.js`.
+- Kết quả trả về: `{ is_receipt, place, date (YYYY-MM-DD), time, items: [{label, amount}], subtotal, vat_percent, service_percent, total, note, group, label, day }`,
+  tiền là số nguyên VND; không đọc được thì "" / 0. Phía trang: `readReceipt()` / `receiptDay()` / `fillFromReceipt()` / `receiptLines()` trong `core/v1/edit.js`.

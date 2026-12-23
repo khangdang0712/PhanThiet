@@ -360,7 +360,8 @@ async function readReceipt(file) {
     const cfg = TRIP.supabase, image = await blobB64(await shrinkImage(file));
     const res = await fetch(`${cfg.url}/functions/v1/read-receipt`, { method: "POST",
       headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
-      body: JSON.stringify({ trip_id: TRIP.tripId, image, media_type: "image/jpeg" }) })
+      body: JSON.stringify({ trip_id: TRIP.tripId, image, media_type: "image/jpeg",
+        context: { groups: costGroups(), suggest: TRIP.costSuggest || {}, days: ITINERARY.map(x => String(x.date || x.day || "")) } }) })
       .catch(() => { throw new Error("không gọi được chức năng đọc hoá đơn — có thể chưa cài trên Supabase (read-receipt)"); });
     const d = await res.json().catch(() => ({}));
     if (res.status === 404) throw new Error("chưa cài chức năng đọc hoá đơn trên Supabase (read-receipt)");
@@ -371,17 +372,37 @@ async function readReceipt(file) {
   finally { busyEnd(); }
 }
 
-// điền form theo kết quả: Thành tiền luôn điền; Ngày, Địa điểm chỉ điền khi ô còn trống
+// ngày trên hoá đơn → số thứ tự ngày trong chuyến (so ngày + tháng với ITINERARY); nhận YYYY-M-D và D/M/YYYY; không khớp → -1, không đọc được → null
+function receiptDay(date) {
+  const v = String(date || "").trim(), a = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), b = v.match(/^(\d{1,2})[/.-](\d{1,2})/);
+  const dm = a ? { d: +a[3], m: +a[2] } : b ? { d: +b[1], m: +b[2] } : null;
+  if (!dm) return null;
+  return ITINERARY.findIndex(x => { const q = dmOf(x.date); return q && q.d === dm.d && q.m === dm.m; });
+}
+// tên quán trên hoá đơn thường in hoa (AI đôi khi trả lẫn hoa thường "CâY XăNG"): chữ in hoa là chính thì đổi sang viết hoa đầu từ
+function shopName(v) {
+  const t = cleanGroupName(v).slice(0, 120), up = (t.match(/\p{Lu}/gu) || []).length, low = (t.match(/\p{Ll}/gu) || []).length;
+  if (up <= low) return t;
+  // giữ nguyên từ viết tắt (KFC, BBQ): 2–3 phụ âm in hoa, không nguyên âm (HOA, BIA vẫn đổi)
+  return t.split(" ").map(w => /^[B-DF-HJ-NP-TV-XZ]{2,3}$/.test(w) ? w : w.toLocaleLowerCase("vi").replace(/(^|[(\-/&.])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase("vi"))).join(" ");
+}
+// điền form theo kết quả: Thành tiền luôn điền; Nhóm, Tên khoản, Ngày, Địa điểm chỉ điền khi ô còn trống
 function fillFromReceipt(f, d, show) {
   const done = [], warn = [], total = Math.round(Number(d.total) || 0);
   if (total > 0) { setMoney(f.elements.amount, total); done.push(`Thành tiền ${fmtVnd(total)}`); }
-  const ymd = String(d.date || "").match(/^\d{4}-(\d{2})-(\d{2})$/);
-  if (ymd) {
-    const di = ITINERARY.findIndex(x => { const q = dmOf(x.date); return q && q.d === +ymd[2] && q.m === +ymd[1]; });
-    if (di < 0) warn.push(`Ngày trên hoá đơn ${+ymd[2]}/${+ymd[1]} không thuộc chuyến.`);
-    else if (!f.elements.day.value) { f.elements.day.value = String(di + 1); done.push(`Ngày ${di + 1}`); }
+  const group = costGroups().find(g => groupKey(g) === groupKey(d.group));
+  if (group && !f.elements.group.value.trim()) {
+    f.elements.group.value = group; f.elements.group.dispatchEvent(new Event("input", { bubbles: true }));   // cập nhật gợi ý Tên khoản theo nhóm
+    done.push(`Nhóm ${group}`);
   }
-  const place = cleanGroupName(String(d.place || "").normalize("NFC")).slice(0, 120);
+  const label = cleanGroupName(d.label).slice(0, 80);
+  if (label && !f.elements.label.value.trim()) { f.elements.label.value = label; done.push(`Tên khoản ${label}`); }
+  let di = receiptDay(d.date);
+  if (di == null && Number.isInteger(d.day) && d.day >= 1 && d.day <= ITINERARY.length) di = d.day - 1;   // không đọc được ngày dạng số: dùng số ngày AI chọn
+  if (di == null) warn.push("Không đọc được ngày trên hoá đơn, chọn Ngày bằng tay.");
+  else if (di < 0) warn.push(`Ngày trên hoá đơn (${String(d.date)}) không thuộc chuyến.`);
+  else if (!f.elements.day.value) { f.elements.day.value = String(di + 1); done.push(`Ngày ${di + 1}`); }
+  const place = shopName(d.place);
   if (place && !f.elements.place.value.trim()) { f.elements.place.value = place; done.push(`Địa điểm ${place}`); }
   const items = (Array.isArray(d.items) ? d.items : []).map(it => ({ label: cleanGroupName(String(it.label || "")).slice(0, 120), amount: Math.round(Number(it.amount) || 0) }))
     .filter(it => it.amount > 0).slice(0, 60);
