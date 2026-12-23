@@ -74,6 +74,11 @@ Hộp "📥 Dán lịch trình" (tab Lịch trình, chế độ Sửa) có nút 
 (không thêm / bớt / bịa địa điểm, giờ, giá; hoạt động thiếu giờ thì ước giờ và ghi "(giờ ước tính)"). Trang chuyển về chữ theo khung để người dùng xem / sửa,
 rồi mới "Xem trước" và "Áp dụng". Chỉ editor. Gemini: `max_output_tokens` 32.000 cho lịch dài.
 
+## Sắp lại danh sách chỗ ở (📥 Dán chỗ ở, tab Phòng)
+
+`mode: "stays"` + `text` (≤ 20.000 ký tự) → AI chỉ đổi định dạng sang `{ stays: [{ name, type, area, address, price, rooms, checkin, checkout, link, rating, pros, cons, note, phone }], note }`
+(không thêm / bớt chỗ ở, không bịa địa chỉ, giá, link, đánh giá). Trang chuyển về chữ theo khung (`TripLogic.staysToText`) để xem / sửa rồi mới "Xem trước". Chỉ editor.
+
 ## Edge Function `places` — tìm địa điểm qua máy chủ (db/046)
 
 Gợi ý chỗ ở, Tự lên kế hoạch, ✨ Gợi ý lựa chọn / chỗ trống đều tìm quán ăn, cà phê, tham quan, chỗ ở bằng `planner.js places()`.

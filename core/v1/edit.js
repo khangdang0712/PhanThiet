@@ -2043,6 +2043,180 @@ async function impApply() {
   } finally { busyEnd(); }
 }
 
+/* ---------- 📥 Dán chỗ ở (tab Phòng, người dùng chọn 23/12): tìm / so sánh chỗ ở với AI bên ngoài → dán → xem trước → thêm / cập nhật ----------
+   Khung: TripLogic.parseStaysText. Giá luôn là ước tính (estimate: true, "cần kiểm tra lại"). Trùng tên chỗ đã có → cập nhật chỗ đó
+   (giữ id, chỗ đang chọn, khoản tiền phòng, ảnh cũ; chỗ đã nhập giá thật thì giữ giá thật). Không xoá chỗ nào, không tự "Chọn chỗ này".
+   Ảnh theo quy tắc: ảnh thật trên Commons nếu khớp tên, không thì ảnh minh hoạ phòng / resort (ghi rõ) + ảnh bản đồ vị trí. */
+let simp = { step: "input", text: "", parsed: null, pick: new Set(), geo: new Map(), geoRun: 0, busy: false, msg: "" };
+const sameStay = name => PLACES.find(p => fold(p.name || "") === fold(name || ""));
+function simpPrompt() {
+  const n = ITINERARY.length, nights = TRIP.nights ?? Math.max(0, n - 1);
+  return `Bạn giúp mình tìm và so sánh chỗ ở cho chuyến "${TRIP.title || "chuyến đi"}" (${nights} đêm, từ ${ITINERARY[0]?.date || "?"} đến ${ITINERARY[n - 1]?.date || "?"}; ${TRIP.people || (TRIP.members || []).length || "?"} người).
+Khi mình bảo "xuất theo khung", hãy viết danh sách ĐÚNG khung sau, mỗi chỗ ở một khối, không thêm chữ nào khác:
+
+# Tên chỗ ở · loại (Resort / Khách sạn / Homestay / Villa) · khu vực
+Địa chỉ: số nhà, đường, phường / xã, thành phố
+Giá: ~tổng tiền cả nhóm cho cả chuyến (ghi rõ số đêm, số phòng)
+Phòng: số phòng, loại phòng, số người mỗi phòng
+Nhận / trả phòng: HH:MM / HH:MM
+Link: https://… (trang đặt phòng hoặc trang của chỗ ở)
+Đánh giá: 8,6/10 (120 đánh giá)
+Ưu: ý 1; ý 2
+Nhược: ý 1; ý 2
+Ghi chú: cọc, thanh toán, lưu ý khác
+Điện thoại: số điện thoại
+
+Quy tắc:
+- Chỉ chỗ ở có thật; không bịa địa chỉ, link, đánh giá. Không chắc thì bỏ dòng đó.
+- Giá ghi "~" và hiểu là ước tính cần kiểm tra lại.
+- Không dùng bảng, không in đậm, không thêm lời giải thích trước / sau.`;
+}
+function openStayImport() { simp.step = "input"; simp.msg = ""; simpRender(); }
+function simpRender() {
+  const dlg = itinDialog("simp-dlg");
+  if (simp.step === "input") {
+    dlg.innerHTML = `<form method="dialog" class="cost-form imp-form">
+      <h3>📥 Dán chỗ ở</h3>
+      <p class="sug-near">Tìm và so sánh chỗ ở với AI theo mẫu; chốt xong bảo AI "xuất theo khung" rồi dán vào đây. Web cho xem trước, bạn chọn chỗ nào thêm / cập nhật.</p>
+      <div class="imp-tools"><button type="button" class="simp-copy imp-copy">📋 Chép mẫu cho AI</button><small id="simp-copied" role="status"></small></div>
+      <textarea id="simp-text" rows="12" maxlength="20000" spellcheck="false" placeholder="# Hiệp Hòa Resort · Resort · Mũi Né&#10;Địa chỉ: 80 Nguyễn Đình Chiểu, Mũi Né&#10;Giá: ~3.800.000đ cả nhóm 2 đêm&#10;Link: https://…">${esc(simp.text)}</textarea>
+      <small class="imp-count" id="simp-count">${simp.text.length.toLocaleString("vi-VN")} / 20.000 ký tự</small>
+      <p class="ed-msg${simp.msg ? " err" : ""}" id="simp-msg">${esc(simp.msg)}</p>
+      <div class="cost-dlg-btns"><button type="button" class="simp-ai imp-ai"${simp.text.trim() && !simp.busy ? "" : " disabled"}>✨ Nhờ AI sắp lại</button><span class="grow"></span>
+        <button type="button" class="imp-close">Huỷ</button><button type="button" class="simp-next imp-next"${simp.text.trim() ? "" : " disabled"}>Xem trước ›</button></div></form>`;
+  } else {
+    const r = simp.parsed, bad = r.errors.length;
+    const geoTag = a => !a ? "" : simp.geo.has(a) ? (simp.geo.get(a) ? `<span class="imp-geo ok" title="Đã có toạ độ (gần đúng)">📍</span>` : `<span class="imp-geo no" title="Không tìm được toạ độ">❔</span>`) : `<span class="imp-geo wait" title="Đang tìm toạ độ">…</span>`;
+    const card = (x, k) => {
+      const old = sameStay(x.name), keepPrice = old && !old.estimate && old.priceMin != null;
+      return `<div class="imp-day">
+        <label class="chk"><input type="checkbox" class="simp-pick" value="${k}"${simp.pick.has(k) ? " checked" : ""}> <b>${old ? "Cập nhật" : "Thêm"}: ${esc(x.name)}</b> ${geoTag(x.address)}</label>
+        <small>${esc([x.type, x.area].filter(Boolean).join(" · ") || "Chưa rõ loại")}${x.address ? ` · ${esc(x.address)}` : ""}</small>
+        <small>${x.price != null ? `Giá ước tính: ${fmtVnd(x.price)}` : "Chưa có giá"}${keepPrice ? ` — <b>giữ giá thật đã nhập</b> (${fmtVnd(old.priceMin)})` : ""}${old && (old.chosen || old.id === TRIP.chosen) ? " · đang là chỗ đã chọn" : ""}</small>
+        ${x.link ? `<small>🔗 ${esc(x.link.replace(/^https?:\/\//, "").slice(0, 50))}</small>` : ""}</div>`;
+    };
+    const n = [...simp.pick].length;
+    dlg.innerHTML = `<form method="dialog" class="cost-form imp-form">
+      <h3>📥 Xem trước chỗ ở</h3>
+      ${bad ? `<div class="imp-err"><b>Cần sửa trước khi áp dụng:</b><ul>${r.errors.map(e => `<li>${e.line ? `Dòng ${e.line}: ` : ""}${esc(e.msg)}</li>`).join("")}</ul></div>` : ""}
+      ${r.warnings.length ? `<details class="imp-warn"><summary>${r.warnings.length} lưu ý</summary><ul>${r.warnings.map(e => `<li>${e.line ? `Dòng ${e.line}: ` : ""}${esc(e.msg)}</li>`).join("")}</ul></details>` : ""}
+      ${r.stays.map(card).join("")}
+      <p class="sug-near">Chỉ thêm / cập nhật, không xoá chỗ nào, không tự chọn chỗ. Giá là ước tính (cần kiểm tra lại). Ảnh: ảnh thật nếu tìm được, không thì ảnh minh hoạ + bản đồ vị trí.</p>
+      <p class="ed-msg" id="simp-msg">${esc(simp.msg)}</p>
+      <div class="cost-dlg-btns"><button type="button" class="simp-back">‹ Sửa lại</button><span class="grow"></span>
+        <button type="button" class="simp-apply imp-apply"${bad || !n || simp.busy ? " disabled" : ""}>Áp dụng ${n ? `(${n} chỗ)` : ""}</button></div></form>`;
+  }
+  addCloseX(dlg); if (!dlg.open) dlg.showModal();
+}
+document.addEventListener("input", e => {
+  if (e.target.id !== "simp-text") return;
+  simp.text = e.target.value;
+  $("simp-count").textContent = `${simp.text.length.toLocaleString("vi-VN")} / 20.000 ký tự`;
+  const f = e.target.closest("form"), has = !!simp.text.trim();
+  f.querySelector(".simp-next").disabled = !has; f.querySelector(".simp-ai").disabled = !has || simp.busy;
+});
+document.addEventListener("change", e => {
+  if (!e.target.matches?.(".simp-pick")) return;
+  if (e.target.checked) simp.pick.add(+e.target.value); else simp.pick.delete(+e.target.value);
+  simpRender();
+});
+async function simpCopy() {
+  const t = simpPrompt(), out = $("simp-copied");
+  try { await navigator.clipboard.writeText(t); out.textContent = "Đã chép — dán vào ChatGPT / Claude / Gemini."; }
+  catch { out.textContent = "Không chép tự động được: đã điền mẫu vào ô bên dưới, chọn hết rồi chép."; $("simp-text").value = t; simp.text = t; }
+}
+function simpPreview() {
+  simp.parsed = TripLogic.parseStaysText(simp.text);
+  simp.pick = new Set(simp.parsed.stays.map((_, k) => k));
+  simp.step = "preview"; simp.msg = ""; simpRender();
+  simpGeocode();
+}
+async function simpGeocode() {
+  const run = ++simp.geoRun, addrs = [...new Set(simp.parsed.stays.map(x => x.address).filter(Boolean))];
+  for (const a of addrs) {
+    if (simp.geo.has(a)) continue;
+    let ll = null;
+    const area = TRIP.mapsArea || TRIP.title || "", q = area && !fold(a).includes(fold(area)) ? `${a} ${area}` : a;
+    try { const [hit] = await searchPlaces(q, 1, 40); if (hit) ll = [hit.lat, hit.lng]; } catch { /* để trống */ }
+    if (run !== simp.geoRun) return;
+    simp.geo.set(a, ll);
+    if (simp.step === "preview" && $("simp-dlg")?.open) simpRender();
+    await new Promise(r => setTimeout(r, 300));
+  }
+}
+async function simpAi() {
+  if (simp.busy || !simp.text.trim()) return;
+  simp.busy = true; simp.msg = ""; simpRender(); $("simp-msg").textContent = "AI đang sắp lại…";
+  busyStart();
+  try {
+    const d = await aiCall({ mode: "stays", text: simp.text });
+    if (!Array.isArray(d.stays) || !d.stays.length) throw new Error("AI không đọc ra chỗ ở nào");
+    simp.text = TripLogic.staysToText(d.stays);
+    simp.busy = false; simpRender();
+    $("simp-msg").textContent = `AI đã sắp lại theo khung${d.note ? ` — lưu ý: ${d.note}` : ""}. Xem lại rồi bấm "Xem trước".`;
+  } catch (e) { simp.busy = false; simp.msg = "AI không sắp lại được: " + e.message; simpRender(); }
+  finally { busyEnd(); }
+}
+// một mục đã đọc → chỗ ở (cùng cấu trúc PLACES / trips.stays); old: chỗ trùng tên đang có (cập nhật)
+async function simpPlace(x, old, k) {
+  const cfg = PLANNER_CONFIG, P = TripPlanner, ll = (x.address && simp.geo.get(x.address)) || old?.ll || null;
+  const keepPrice = old && !old.estimate && old.priceMin != null;
+  const isResort = /resort/i.test(`${x.type} ${x.name}`);
+  let photos = old?.photos;
+  if (!photos?.site?.length && !photos?.room?.length) {
+    const real = ll ? await P.commonsPhotos({ name: x.name, ll }).catch(() => []) : [];
+    const map = ll ? P.staticMap(ll, cfg.geoapifyKey) : null;
+    photos = { site: (real.length ? real : [P.illus(isResort ? "resort" : "stay", "", 0, cfg)].filter(Boolean)).concat(map ? [map] : []) };
+  }
+  const note = x.note || "", pay = /cọc|thanh toán|chuyển khoản|trả trước/i.test(note) ? note : "";
+  const host = (() => { try { return new URL(x.link).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  const p = { ...(old || {}), id: old?.id || `p${Date.now().toString(36)}${k}`, name: old?.name || x.name,
+    area: [x.type || "Chỗ ở", x.area || x.address.split(",")[0]].filter(Boolean).join(" · ") || old?.area,
+    photos, photoSearch: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${x.name} ${TRIP.mapsArea || TRIP.title || ""}`.trim())}` };
+  if (x.address) p.address = x.address;
+  if (ll) p.ll = ll;
+  if (x.link) { p.link = x.link; p.linkLabel = host || "trang đặt phòng"; }
+  if (x.phone) p.phone = x.phone;
+  if (x.rooms) p.rooms = x.rooms;
+  if (x.checkin) p.checkin = x.checkin;
+  if (x.checkout) p.checkout = x.checkout;
+  if (x.rating) p.rating = x.rating;
+  if (x.pros.length) p.pros = x.pros;
+  if (x.cons.length || !photos.site?.some(im => !/minh hoạ|bản đồ/i.test(`${im.label || ""} ${im.caption || ""}`)))
+    p.cons = [...x.cons, "Giá là ước tính, cần kiểm tra lại"].filter((v, i, a) => a.indexOf(v) === i);
+  if (pay) p.payment = pay;
+  if (!keepPrice && x.price != null) {
+    p.priceMin = p.priceMax = x.price; p.estimate = true; p.breakdown = [];
+    p.priceNote = `Giá ước tính (dán từ AI, cần kiểm tra lại): ${x.priceText}${note && !pay ? `. ${note}` : ""}`;
+  } else if (note && !pay) p.priceNote = [p.priceNote, note].filter(Boolean).join(". ");
+  return p;
+}
+async function simpApply() {
+  const r = simp.parsed; if (!r || r.errors.length) return;
+  await checkEditor();
+  if (!canEditStays()) { simp.msg = "Chưa có quyền sửa."; simpRender(); return; }
+  const picked = r.stays.map((x, k) => [x, k]).filter(([, k]) => simp.pick.has(k));
+  if (!picked.length) return;
+  simp.busy = true; simpRender();
+  busyStart();
+  try {
+    await loadPlanner();
+    const list = PLACES.map(p => ({ ...p }));
+    for (const [i, [x, k]] of picked.entries()) {
+      $("simp-msg").textContent = `Đang chuẩn bị ${i + 1}/${picked.length}: ${x.name}…`;
+      const at = list.findIndex(p => fold(p.name || "") === fold(x.name));
+      const p = await simpPlace(x, at >= 0 ? list[at] : null, k);
+      if (at >= 0) list[at] = p; else list.push(p);
+    }
+    $("simp-msg").textContent = "Đang lưu…";
+    await saveStays(list);
+    simp = { step: "input", text: "", parsed: null, pick: new Set(), geo: simp.geo, geoRun: simp.geoRun + 1, busy: false, msg: "" };
+    $("simp-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) { simp.busy = false; simp.msg = "Không lưu được: " + e.message; simpRender(); }
+  finally { busyEnd(); }
+}
+
 /* ---------- Tab 🕘 Lịch sử: nhật ký sửa đổi cả chuyến (db/045, bảng audit_log do trigger ghi) ----------
    Chỉ editor của chuyến (tab chỉ hiện cho editor). Bộ lọc: thời gian, người sửa, khu vực, thao tác (lọc ở server), tìm chữ (trong các dòng đã tải).
    Các dòng liền nhau cùng người, cùng đối tượng, cách nhau ≤ 90 giây gộp thành một mục (TripLogic.groupAudit); bấm mục để xem chi tiết. */
@@ -2287,6 +2461,12 @@ const EDIT_CLICK = {
   ".sug-kind": el => { sug.kind = el.dataset.k; sugSearch(); },
   ".sug-add": el => addSuggestion(+el.dataset.k),
   ".sug-close": el => el.closest("dialog").close(),
+  ".simp-open": () => openStayImport(),
+  ".simp-copy": () => simpCopy(),
+  ".simp-next": () => simpPreview(),
+  ".simp-back": () => { simp.step = "input"; simp.msg = ""; simpRender(); },
+  ".simp-ai": () => simpAi(),
+  ".simp-apply": () => simpApply(),
   ".imp-open": () => openImport(),
   ".imp-copy": () => impCopy(),
   ".imp-next": () => impPreview(),

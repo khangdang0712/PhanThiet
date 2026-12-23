@@ -793,7 +793,7 @@ function loadPlannerConfig() {
 const placesProxy = () => session?.access_token && TRIP.supabase?.url
   ? { url: `${TRIP.supabase.url}/functions/v1/places`, headers: { apikey: TRIP.supabase.anonKey, Authorization: "Bearer " + session.access_token } } : null;
 function loadPlanner() {
-  plannerReady ||= loadPlannerConfig().then(() => { PLANNER_CONFIG.proxy ||= placesProxy; }).then(() => loadScript(new URL("planner.js?v=15", CORE_URL)));
+  plannerReady ||= loadPlannerConfig().then(() => { PLANNER_CONFIG.proxy ||= placesProxy; }).then(() => loadScript(new URL("planner.js?v=16", CORE_URL)));
   plannerReady.catch(() => { plannerReady = null; });
   return plannerReady;
 }
@@ -1821,7 +1821,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=66", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=68", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -2356,7 +2356,7 @@ function roomItem(p, isChosen) {
 function renderRooms() {
   if (!tabLoaded.phong) return;   // nội dung tab Phòng chưa tải: vẽ khi tải xong (TAB_ON_LOAD)
   const tools = $("stay-tools");
-  if (tools) tools.innerHTML = canEditStays() ? `<button type="button" class="st-suggest">✨ Gợi ý chỗ ở</button>
+  if (tools) tools.innerHTML = canEditStays() ? `<div class="st-tools-row"><button type="button" class="st-suggest">✨ Gợi ý chỗ ở</button><button type="button" class="simp-open">📥 Dán chỗ ở</button></div>
     <p class="hint">Tìm chỗ ở có thật quanh lịch trình theo tầm giá và ngày ở. Giá là ước tính, bấm "Xem giá thật" để xem giá đúng ngày rồi nhập lại.</p>` : "";
   const chosen = PLACES.find(p => p.id === TRIP.chosen);
   const others = sortedPlaces().filter(p => p !== chosen);
@@ -2613,7 +2613,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=178` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=179` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2819,6 +2819,12 @@ const CLICKS = [
   [".sug-kind", el => EDIT_CLICK[".sug-kind"](el)],
   [".sug-add", el => EDIT_CLICK[".sug-add"](el)],
   [".sug-close", el => EDIT_CLICK[".sug-close"](el)],
+  [".simp-open", el => EDIT_CLICK[".simp-open"](el)],   // 📥 Dán chỗ ở (tab Phòng, edit.js) — trước .imp-* vì nút dùng chung class kiểu
+  [".simp-copy", el => EDIT_CLICK[".simp-copy"](el)],
+  [".simp-next", el => EDIT_CLICK[".simp-next"](el)],
+  [".simp-back", el => EDIT_CLICK[".simp-back"](el)],
+  [".simp-ai", el => EDIT_CLICK[".simp-ai"](el)],
+  [".simp-apply", el => EDIT_CLICK[".simp-apply"](el)],
   [".imp-open", el => EDIT_CLICK[".imp-open"](el)],   // 📥 Dán lịch trình (edit.js)
   [".imp-copy", el => EDIT_CLICK[".imp-copy"](el)],
   [".imp-next", el => EDIT_CLICK[".imp-next"](el)],

@@ -537,7 +537,7 @@
   }
 
   const api = { budgetPlan, counts, prepare, build, geocode, drive, wikiSights, places, nearestOrder, km, vnd,
-    findStays, pickStays, stayPlaces, sightsCenter, bookingUrl, STAY_TYPE, errText, illus, staticMap, kmText };
+    findStays, pickStays, stayPlaces, sightsCenter, bookingUrl, STAY_TYPE, errText, illus, staticMap, kmText, commonsPhotos };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripPlanner = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -197,6 +197,74 @@
         ...(s.choices || []).map((c, k) => `  ${String.fromCharCode(65 + k)}. ${row(c.name, c.note, c.address ?? c.addr, c.cost)}`)])].join("\n")).join("\n\n");
   }
 
+  /* ---------- Chỗ ở dạng chữ (dán từ AI vào tab Phòng) ----------
+     # Tên chỗ ở · loại · khu vực
+     Địa chỉ: … / Giá: … / Phòng: … / Nhận / trả phòng: 14:00 / 12:00 / Link: https://… / Đánh giá: 8,6/10 (120 đánh giá)
+     Ưu: a; b / Nhược: a; b / Ghi chú: … / Điện thoại: …
+     Giá luôn là ước tính (số đầu tiên đọc được trong dòng Giá); dòng giữ nguyên để ghi chú. */
+  const STAY_KEYS = [["address", /^(dia chi|address)$/], ["price", /^(gia|gia phong|gia tham khao|price)$/], ["rooms", /^(phong|chia phong|loai phong|rooms?)$/],
+    ["inout", /^nhan\s*\/\s*tra( phong)?$/], ["checkin", /^nhan phong$/], ["checkout", /^tra phong$/], ["link", /^(link|dat phong|website|trang)$/],
+    ["rating", /^(danh gia|rating)$/], ["pros", /^(uu|uu diem)$/], ["cons", /^(nhuoc|nhuoc diem)$/], ["note", /^(ghi chu|note|thanh toan|coc)$/],
+    ["phone", /^(dien thoai|sdt|so dien thoai|phone)$/]];
+  const foldKey = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+  const splitList = v => itxClean(v).split(/\s*[;•]\s*|\s+-\s+/).map(x => x.replace(/^[-–•]\s*/, "")).filter(Boolean).slice(0, 8);
+  // số tiền đầu tiên trong chữ ("~3.800.000đ cả nhóm", "1,9tr/đêm") → số, không có → null
+  function firstMoney(v) {
+    const m = String(v || "").match(/(\d[\d.,]*)\s*(triệu|tr|nghìn|ngàn|k|đ|vnđ|vnd)?/i);
+    if (!m) return null;
+    const unit = (m[2] || "").toLowerCase(), raw = m[1];
+    if (unit === "triệu" || unit === "tr") return moneyValue(raw + "tr");
+    if (unit === "nghìn" || unit === "ngàn" || unit === "k") return moneyValue(raw + "k");
+    return moneyValue(raw);
+  }
+  // → { stays: [{ name, type, area, address, priceText, price, rooms, checkin, checkout, link, rating, pros, cons, note, phone, line }], errors, warnings }
+  function parseStaysText(text) {
+    const stays = [], errors = [], warnings = [];
+    let cur = null;
+    String(text || "").replace(/\r/g, "").split("\n").forEach((raw, i) => {
+      const line = i + 1, t = raw.replace(/\*\*/g, "").trim();
+      if (!t || /^```/.test(t) || /^[-=_*]{3,}$/.test(t)) return;
+      const h = t.match(/^#{1,4}\s*(.+)$/);
+      if (h) {
+        const parts = h[1].split(/\s*[·•|]\s*/).map(itxClean).filter(Boolean);
+        const name = (parts.shift() || "").replace(/^\d+[.)]\s*/, "").slice(0, 120);
+        if (!name) { errors.push({ line, msg: "Dòng “#” chưa có tên chỗ ở." }); cur = null; return; }
+        if (stays.some(x => foldKey(x.name) === foldKey(name))) warnings.push({ line, msg: `“${name}” bị lặp, lấy bản sau.` });
+        cur = { name, type: (parts[0] || "").slice(0, 40), area: parts.slice(1).join(" · ").slice(0, 120), address: "", priceText: "", price: null, rooms: "",
+          checkin: "", checkout: "", link: "", rating: null, pros: [], cons: [], note: "", phone: "", line };
+        const k = stays.findIndex(x => foldKey(x.name) === foldKey(name)); if (k >= 0) stays.splice(k, 1);
+        stays.push(cur);
+        return;
+      }
+      const kv = t.replace(/^[-*•]\s*/, "").match(/^([^:]{1,30}):\s*(.*)$/);
+      if (!kv || !cur) { if (cur) warnings.push({ line, msg: `Không đọc được, bỏ qua: “${itxClean(t).slice(0, 60)}”` }); return; }
+      const key = (STAY_KEYS.find(([, re]) => re.test(foldKey(kv[1]))) || [])[0], v = itxClean(kv[2]);
+      if (!key) { warnings.push({ line, msg: `Mục “${itxClean(kv[1])}” không dùng, bỏ qua.` }); return; }
+      if (!v) return;
+      if (key === "address") cur.address = v.slice(0, 200);
+      else if (key === "price") { cur.priceText = v.slice(0, 200); cur.price = firstMoney(v); if (cur.price == null) warnings.push({ line, msg: `Không đọc được số tiền trong “${v.slice(0, 40)}” — chỗ này sẽ chưa có giá.` }); else if (cur.price <= 0 || cur.price > 1e10) { errors.push({ line, msg: "Giá không hợp lệ." }); cur.price = null; } }
+      else if (key === "rooms") cur.rooms = v.slice(0, 120);
+      else if (key === "inout") { const [a, b] = v.split(/\s*\/\s*|\s+-\s+/); cur.checkin = (a || "").slice(0, 40); cur.checkout = (b || "").slice(0, 40); }
+      else if (key === "checkin") cur.checkin = v.slice(0, 40);
+      else if (key === "checkout") cur.checkout = v.slice(0, 40);
+      else if (key === "link") { if (/^https?:\/\/[^\s]+$/i.test(v)) cur.link = v.slice(0, 500); else errors.push({ line, msg: "Link phải bắt đầu bằng http:// hoặc https:// và không có khoảng trắng." }); }
+      else if (key === "rating") { const sc = v.match(/(\d+(?:[.,]\d+)?)\s*\/\s*10/), n = v.match(/\((\d[\d.,]*)/); if (sc) cur.rating = { score: sc[1].replace(".", ","), ...(n ? { count: Number(n[1].replace(/[.,]/g, "")) } : {}) }; else warnings.push({ line, msg: "Đánh giá nên ghi dạng 8,6/10 (120 đánh giá)." }); }
+      else if (key === "pros") cur.pros = splitList(v);
+      else if (key === "cons") cur.cons = splitList(v);
+      else if (key === "note") cur.note = [cur.note, v].filter(Boolean).join(" ").slice(0, 500);
+      else if (key === "phone") { if (/^\+?[\d\s.\-()]{8,20}$/.test(v)) cur.phone = v; else warnings.push({ line, msg: "Số điện thoại không đúng dạng, bỏ qua." }); }
+    });
+    if (!stays.length && !errors.length) errors.push({ line: 0, msg: "Không thấy dòng “# Tên chỗ ở” nào." });
+    return { stays, errors, warnings };
+  }
+  function staysToText(list) {
+    const L = (k, v) => { const t = itxClean(Array.isArray(v) ? v.filter(Boolean).join("; ") : v); return t ? `${k}: ${t}` : null; };   // mục trống (vd Ưu: []) thì bỏ dòng
+    return (list || []).map(x => [`# ${[x.name, x.type, x.area].map(itxClean).filter(Boolean).join(" · ")}`,
+      L("Địa chỉ", x.address), L("Giá", x.price ?? x.priceText), L("Phòng", x.rooms),
+      x.checkin || x.checkout ? `Nhận / trả phòng: ${itxClean(x.checkin)} / ${itxClean(x.checkout)}` : null,
+      L("Link", x.link), L("Đánh giá", x.rating), L("Ưu", x.pros), L("Nhược", x.cons), L("Ghi chú", x.note), L("Điện thoại", x.phone)].filter(Boolean).join("\n")).join("\n\n");
+  }
+
   // nhật ký sửa đổi (db/045): gộp các dòng liền nhau (đã xếp mới → cũ) cùng người sửa, cùng đối tượng (keyOf), cách nhau ≤ gapSec giây
   // → [{ key, actor, at (lần mới nhất), rows: [dòng…] }]. Vd lưu một khoản chi ghi khoản + phần chia + dòng món → một nhóm.
   function groupAudit(rows, keyOf, gapSec = 90) {
@@ -260,7 +328,7 @@
     return [a.service > 0 && `phí phục vụ ${a.service}%`, a.vat > 0 && `VAT ${a.vat}%`].filter(Boolean).join(" · ");
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

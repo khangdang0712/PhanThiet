@@ -56,7 +56,9 @@
 .stay-tools { margin: 0 0 16px; }
 .stay-tools .hint { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-xs); }
 .st-suggest, .st-edit button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
-.st-suggest { width: 100%; border-color: var(--sea); color: var(--sea); }
+/* hàng nút của editor: ✨ Gợi ý chỗ ở · 📥 Dán chỗ ở (chia đôi hàng) */
+.st-tools-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.st-suggest, .st-tools-row .simp-open { width: 100%; padding: 7px 12px; border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
 .st-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .st-edit .st-del { color: var(--bad); }
 
