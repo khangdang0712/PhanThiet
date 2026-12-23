@@ -98,21 +98,44 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .dmy .sel { display: flex; min-width: 0; }
 .dmy .sel select { padding: 9px 24px 9px 10px; font-size: var(--fs-base); font-weight: var(--fw-regular); }
 .dmy .sel::after { right: 10px; }
-.pick-opt { padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); }
-.pick-opt:hover { background: var(--surface-2); }
+.pick-opt, .pp-opt { padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); }
+.pick-opt:hover, .pp-opt:hover { background: var(--surface-2); }
 .pick-opt.new { color: var(--sea); font-weight: var(--fw-bold); }
 .pick-empty { padding: 8px 10px; color: var(--muted); font-size: var(--fs-sm); }
 .cost-form fieldset { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
 .cost-form fieldset > legend { grid-column: 1 / -1; }
-/* Không đóng: gập lại, chỉ mở khi cần (hoặc khi khoản đã có người được miễn) */
-.cost-form details.cost-ex { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; }
-.cost-form details.cost-ex > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--sea); font-weight: var(--fw-bold); }
-.cost-form .cost-ex-list { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
-.cost-form .cost-ex-list label.chk { min-width: 0; font-size: var(--fs-sm); }
+/* Ô chọn người dùng chung (.pp — "Ai không góp", "Ai dùng"): kiểu thẻ tên (data-view=tags) hoặc bảng ô tick (data-view=list) */
+.cost-form .cost-ex { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.pp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }   /* minmax(0,…): nhãn không xuống dòng không được đẩy rộng hộp */
+.pp-head { display: flex; align-items: baseline; gap: 8px; }
+.pp-head .lbl { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); }
+.pp-view, .pp-all { flex: none; padding: 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+.pp-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pp-tags:empty { display: none; }
+.pp-pre { color: var(--muted); font-size: var(--fs-sm); }
+.pp-pre.bad { color: var(--bad); }
+.pp-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.pp-tag span { color: var(--muted); font-size: var(--fs-xs); }
+.pp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
+.pp-grid label.chk { min-width: 0; font-size: var(--fs-sm); }
+.pp-grid .pp-all { grid-column: 1 / -1; justify-self: start; }
+.pp[data-view="tags"] .pp-grid, .pp[data-view="list"] .pp-tags, .pp[data-view="list"] .pp-find { display: none; }
+.ex-hint { color: var(--muted); font-size: var(--fs-xs); font-weight: normal; }
 /* Chia theo số tiền từng người (db/035): mỗi dòng tên + ô tiền; người để trống / 0đ là không góp */
 .cost-form .share-list { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; display: grid; gap: 6px; }
 .cost-form .share-list[hidden] { display: none; }
 .cost-form .share-note { font-size: var(--fs-xs); color: var(--muted); }
+/* Theo người: mức tiền riêng (số tiền mỗi người + người áp dụng), dòng "Còn lại …", bảng từng người gập lại */
+.tier-list { display: grid; gap: 8px; }
+.tier-list:empty { display: none; }
+.tier { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.tier-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tier-lbl { min-width: 0; font-size: var(--fs-sm); color: var(--muted); }
+.tier-del { flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); cursor: pointer; }
+.tier-add { justify-self: start; padding: 6px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.tier-rest { margin: 0; font-size: var(--fs-sm); }
+.share-each > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--sea); font-weight: var(--fw-bold); }
+.share-each[open] > summary { margin-bottom: 6px; }
 .cost-form .share-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 8px; align-items: center; }
 .cost-form .share-name { min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .cost-form .share-row .money-box { min-width: 0; }
@@ -165,10 +188,6 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .cost-form .line-top .line-name { flex: 1; min-width: 0; }
 .cost-form .line-del { flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; cursor: pointer; }
 /* hàng "Ai dùng": một nút chọn / bỏ chọn tất cả */
-.cost-form .line-who-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--fs-sm); color: var(--muted); }
-.cost-form .line-who-bar button { padding: 0; border: 0; background: none; color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
-.cost-form .line-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
-.cost-form .line-who label.chk { min-width: 0; font-size: var(--fs-sm); }
 .cost-form .line-add { justify-self: start; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-form fieldset label.chk { min-width: 0; font-size: var(--fs-sm); }
 .cost-form legend { font-size: var(--fs-sm); color: var(--muted); padding: 0 4px; }
@@ -232,9 +251,12 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .cost-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
 /* Ảnh hoá đơn + đọc bằng AI: khu ở đầu hộp Thêm khoản (nút thêm ảnh, ảnh nhỏ, dòng kết quả) */
 .rc-box { display: grid; gap: 8px; }
-.rc-ai-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rc-ai-box small { flex: 1 1 140px; color: var(--muted); font-size: var(--fs-xs); }
-.cost-form label.rc-ai { display: inline-flex; width: max-content; padding: 7px 12px; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); cursor: pointer; }
+/* hàng AI điền nhanh: nút 📷 · ô gõ một câu · nút ✨ (cao bằng nhau, vừa 320px) */
+.quick-row { display: flex; gap: 6px; align-items: stretch; }
+.quick-row #quick-text { flex: 1 1 auto; min-width: 0; }
+.cost-form label.rc-cam, .quick-go { flex: none; display: grid; place-items: center; width: 42px; padding: 0; border: 0; border-radius: var(--r-sm);
+  background: var(--sea); color: var(--on-accent); font: inherit; font-size: var(--fs-base); cursor: pointer; }
+.quick-go:disabled { opacity: .5; cursor: default; }
 .rc-ai-res { padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); }
 .rc-ai-res.err { color: var(--bad); }
 .rc-ai-res p { margin: 0; }

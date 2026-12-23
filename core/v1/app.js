@@ -1730,7 +1730,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=43", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=56", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -2579,11 +2579,17 @@ const CLICKS = [
   [".vis-toggle", () => { visOpen = !visOpen; renderVisBar(); }],
   [".rc-ai-lines", el => EDIT_CLICK[".rc-ai-lines"](el)],
   [".rc-read", el => EDIT_CLICK[".rc-read"](el)],
+  [".quick-go", el => EDIT_CLICK[".quick-go"](el)],
+  [".pp-view", el => EDIT_CLICK[".pp-view"](el)],
+  [".pp-all", el => EDIT_CLICK[".pp-all"](el)],
+  [".pp-opt", el => EDIT_CLICK[".pp-opt"](el)],
+  [".pp-tag", el => EDIT_CLICK[".pp-tag"](el)],
+  [".tier-add", el => EDIT_CLICK[".tier-add"](el)],
+  [".tier-del", el => EDIT_CLICK[".tier-del"](el)],
   [".line-add", el => EDIT_CLICK[".line-add"](el)],
   [".line-del", el => EDIT_CLICK[".line-del"](el)],
   [".line-sum", el => EDIT_CLICK[".line-sum"](el)],
   [".line-done", el => EDIT_CLICK[".line-done"](el)],
-  [".line-toggle", el => EDIT_CLICK[".line-toggle"](el)],
   [".share-rest", el => EDIT_CLICK[".share-rest"](el)],
   [".money-chip", el => { const inp = el.parentElement.parentElement.querySelector(".money-input"); if (inp) setMoney(inp, +el.dataset.v); }],
   [".money-clear", el => { const inp = el.closest(".money-box").querySelector(".money-input"); setMoney(inp, 0); inp.focus(); }],

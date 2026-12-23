@@ -77,7 +77,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Số người đi** lấy từ số thành viên thật, không ghi cố định trong code hay dữ liệu.
 - **Gợi ý tên khoản** theo nhóm nằm trong `costSuggest` của `data.js` từng chuyến, không viết cứng trong `core/`.
 - **Khoản không chia đều** (db/035): số tiền từng người nằm ở bảng `cost_shares`; tổng các phần phải bằng số tiền khoản (web khoá Lưu nếu lệch).
-  Người 0đ là không góp và vẫn ghi vào `cost_excluded_members`. Tính phần từng người bằng hàm thuần trong `logic.js` (`evenShares`, `shareGap`, `linesToShares`), không tính trong chuỗi HTML.
+  Người 0đ là không góp và vẫn ghi vào `cost_excluded_members`. Tính phần từng người bằng hàm thuần trong `logic.js` (`evenShares`, `shareGap`, `linesToShares`, `tierShares` / `sharesToTiers` cho "Theo người" nhập theo mức tiền), không tính trong chuỗi HTML.
   Dòng món trên hoá đơn (db/036 `cost_lines`) chỉ để xem / sửa lại cách chia; quyết toán luôn đọc `cost_shares`.
 
 ## Cấu trúc

@@ -60,6 +60,31 @@
     return out;
   }
 
+  // "Theo người" nhập theo mức tiền: mỗi mức { amount, ids } (số tiền mỗi người, trước VAT), ai không thuộc mức nào chia đều phần còn lại.
+  // base: số tiền cần chia (trước VAT); keys: thứ tự thành viên. Trả về { shares: { key: số tiền } đủ mọi key, rest: [key còn lại], restSum }.
+  // restSum < 0 (các mức vượt base) → người còn lại 0đ. Mỗi người chỉ thuộc một mức (mức sau ghi đè mức trước).
+  function tierShares(base, tiers, keys) {
+    const fixed = {};
+    (tiers || []).forEach(t => { if (t.amount != null && t.amount >= 0) (t.ids || []).forEach(k => { if (keys.includes(k)) fixed[k] = t.amount; }); });
+    const rest = keys.filter(k => !(k in fixed));
+    const restSum = (Number(base) || 0) - Object.values(fixed).reduce((a, v) => a + v, 0);
+    const even = restSum > 0 && rest.length ? evenShares(restSum, rest) : {};
+    const shares = {};
+    keys.forEach(k => { shares[k] = k in fixed ? fixed[k] : even[k] || 0; });
+    return { shares, rest, restSum };
+  }
+  // ngược lại: phần từng người đã lưu → mức tiền để mở lại form. Số tiền nhiều người nhất (lệch ±1đ do chia lẻ) là "phần còn lại",
+  // người khác gom theo cùng số tiền thành mức (mức nhiều tiền trước). Vd { A: 500000, B: 300000, C: 300000, D: 300001 } → [{ amount: 500000, ids: ["A"] }]
+  function sharesToTiers(shares, keys) {
+    const v = k => Math.round(Number((shares || {})[k]) || 0), count = new Map();
+    keys.forEach(k => count.set(v(k), (count.get(v(k)) || 0) + 1));
+    let mode = null, best = 0;
+    for (const [amt, n] of count) { const near = n + (count.get(amt - 1) || 0) + (count.get(amt + 1) || 0); if (near > best || (near === best && amt > mode)) { best = near; mode = amt; } }
+    const groups = new Map();
+    keys.filter(k => mode == null || Math.abs(v(k) - mode) > 1).forEach(k => { if (!groups.has(v(k))) groups.set(v(k), []); groups.get(v(k)).push(k); });
+    return [...groups].sort((a, b) => b[0] - a[0]).map(([amount, ids]) => ({ amount, ids }));
+  }
+
   // chênh lệch giữa số tiền khoản và tổng các phần nhập tay: > 0 còn thiếu, < 0 đang thừa, 0 khớp
   function shareGap(total, shares) {
     return total - Object.values(shares || {}).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -111,7 +136,7 @@
     return [a.service > 0 && `phí phục vụ ${a.service}%`, a.vat > 0 && `VAT ${a.vat}%`].filter(Boolean).join(" · ");
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -355,22 +355,74 @@ async function readReceipt(file) {
   rcAi = null; show("Đang đọc hoá đơn…");
   busyStart();
   try {
-    if (!navigator.onLine) throw new Error("đang mất mạng");
-    if (!session) throw new Error("chưa đăng nhập");
-    const cfg = TRIP.supabase, image = await blobB64(await shrinkImage(file));
-    const res = await fetch(`${cfg.url}/functions/v1/read-receipt`, { method: "POST",
-      headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
-      body: JSON.stringify({ trip_id: TRIP.tripId, image, media_type: "image/jpeg",
-        context: { groups: costGroups(), suggest: TRIP.costSuggest || {}, days: ITINERARY.map(x => String(x.date || x.day || "")) } }) })
-      .catch(() => { throw new Error("không gọi được chức năng đọc hoá đơn — có thể chưa cài trên Supabase (read-receipt)"); });
-    const d = await res.json().catch(() => ({}));
-    if (res.status === 404) throw new Error("chưa cài chức năng đọc hoá đơn trên Supabase (read-receipt)");
-    if (!res.ok) throw new Error(d.error || `lỗi ${res.status}`);
+    const d = await aiCall({ image: await blobB64(await shrinkImage(file)), media_type: "image/jpeg" });
     if (!d.is_receipt) { show("Ảnh này không giống hoá đơn. Ảnh vẫn được gắn vào khoản; nhập tay nhé.", true); return; }
     fillFromReceipt(f, d, show);
   } catch (e) { show(`Không đọc được hoá đơn: ${esc(e.message)}. Ảnh vẫn được gắn vào khoản, có thể nhập tay.`, true); }
   finally { busyEnd(); }
 }
+
+// gọi Edge Function read-receipt (ảnh hoặc câu nhập nhanh) kèm thông tin chuyến để AI chọn đúng nhóm / tên / ngày / người
+async function aiCall(payload) {
+  if (!navigator.onLine) throw new Error("đang mất mạng");
+  if (!session) throw new Error("chưa đăng nhập");
+  const cfg = TRIP.supabase, now = new Date();
+  const context = { groups: costGroups(), suggest: TRIP.costSuggest || {}, days: ITINERARY.map(x => String(x.date || x.day || "")),
+    members: TRIP.members || [], today: now.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" }) };
+  const res = await fetch(`${cfg.url}/functions/v1/read-receipt`, { method: "POST",
+    headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+    body: JSON.stringify({ trip_id: TRIP.tripId, ...payload, context }) })
+    .catch(() => { throw new Error("không gọi được chức năng AI — có thể chưa cài trên Supabase (read-receipt)"); });
+  const d = await res.json().catch(() => ({}));
+  if (res.status === 404) throw new Error("chưa cài chức năng AI trên Supabase (read-receipt)");
+  if (!res.ok) throw new Error(d.error || `lỗi ${res.status}`);
+  return d;
+}
+
+/* ---------- Nhập nhanh bằng một câu: "trưa nay ăn bún 350k Khang trả, Trúc không ăn" → điền form (không tự lưu) ---------- */
+const aiShow = (html, bad) => { const box = $("rc-ai-res"); if (!box) return; box.hidden = false; box.classList.toggle("err", !!bad); box.innerHTML = html; };
+const aiList = (cls, a) => `<ul class="${cls}">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+
+async function quickFill() {
+  const f = document.querySelector("#cost-dlg form"), inp = $("quick-text"); if (!f || !inp) return;
+  const text = cleanGroupName(inp.value).slice(0, 300); if (!text) return;
+  rcAi = null; aiShow("Đang hiểu câu…");
+  busyStart();
+  try {
+    const d = await aiCall({ text });
+    if (!d.is_expense) { aiShow("Câu này chưa giống một khoản chi. Ghi rõ số tiền và việc chi, vd: trưa nay ăn bún 350k.", true); return; }
+    fillFromText(f, d);
+  } catch (e) { aiShow(`Không hiểu được câu: ${esc(e.message)}. Có thể nhập tay.`, true); }
+  finally { busyEnd(); }
+}
+
+// câu do người dùng gõ là ý rõ ràng: trường nào câu có nói thì điền (ghi đè), không nói thì giữ nguyên
+function fillFromText(f, d) {
+  const done = [], warn = [], ids = TRIP.memberIds || {}, names = TRIP.members || [];
+  const total = Math.round(Number(d.total) || 0);
+  if (total > 0) { setMoney(f.elements.amount, total); done.push(`Thành tiền: ${fmtVnd(total)}`); }
+  const group = costGroups().find(g => groupKey(g) === groupKey(d.group));
+  if (group) { f.elements.group.value = group; syncLabelOptions(); done.push(`Nhóm: ${group}`); }
+  const label = cleanGroupName(d.label).slice(0, 80);
+  if (label) { f.elements.label.value = label; done.push(`Tên khoản: ${label}`); }
+  if (Number.isInteger(d.day) && d.day >= 1 && d.day <= ITINERARY.length) { f.elements.day.value = String(d.day); done.push(`Ngày: Ngày ${d.day}`); }
+  const place = cleanGroupName(d.place).slice(0, 120);
+  if (place) { f.elements.place.value = place; done.push(`Địa điểm: ${place}`); }
+  if (names.includes(d.payer)) { f.elements.payer.value = ids[d.payer]; done.push(`Người chi: ${d.payer}`); }
+  const out = (Array.isArray(d.excluded) ? d.excluded : []).filter(n => names.includes(n));
+  if (out.length) {
+    f.querySelectorAll('input[name="ex"]').forEach(x => { x.checked = out.some(n => ids[n] === x.value); });
+    done.push(`Không góp: ${out.join(", ")}`);
+  }
+  if (d.note) warn.push(String(d.note));
+  if (!f.elements.day.value) warn.push("Chưa rõ ngày, chọn Ngày bằng tay.");
+  aiShow((done.length ? `<p>Đã điền, xem lại rồi bấm Lưu:</p>${aiList("rc-ai-list", done)}` : "<p>Chưa hiểu được số liệu nào, nhập tay nhé.</p>") +
+    (warn.length ? aiList("rc-ai-list rc-ai-warn", warn) : ""));
+  refreshCostForm();
+}
+
+document.addEventListener("input", e => { if (e.target.id === "quick-text") e.target.closest(".quick-row").querySelector(".quick-go").disabled = !e.target.value.trim(); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "quick-text") { e.preventDefault(); quickFill(); } });
 
 // ngày trên hoá đơn → số thứ tự ngày trong chuyến (so ngày + tháng với ITINERARY); nhận YYYY-M-D và D/M/YYYY; không khớp → -1, không đọc được → null
 function receiptDay(date) {
@@ -454,8 +506,10 @@ function openCostDialog(row, copy) {
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
     ${copy ? `<p class="cost-copy-hint">Đã điền sẵn theo khoản cũ, sửa trường cần đổi rồi bấm Lưu. Ảnh hoá đơn không được sao chép.</p>` : ""}
     <div class="rc-box">
-      <div class="rc-ai-box"><label class="rc-ai">📷 Thêm ảnh hoá đơn<input type="file" id="rc-file" accept="image/*" multiple hidden></label>
-        <small>${row ? "Bấm ✨ Đọc trên ảnh để AI điền sẵn số liệu." : "Ảnh đầu được AI đọc, điền sẵn số tiền, ngày, quán."}</small></div>
+      <!-- một hàng AI điền nhanh: 📷 ảnh hoá đơn (khoản mới: tự đọc ảnh đầu) · ô gõ / nói một câu · ✨ điền -->
+      <div class="quick-row"><label class="rc-cam" title="Thêm ảnh hoá đơn${row ? "" : " (AI tự đọc ảnh đầu)"}">📷<input type="file" id="rc-file" accept="image/*" multiple hidden aria-label="Thêm ảnh hoá đơn"></label>
+        <input type="text" id="quick-text" maxlength="300" autocomplete="off" enterkeyhint="go" placeholder="Ăn trưa 350k…" aria-label="Nhập nhanh bằng một câu, vd ăn trưa 350k Khang trả, Trúc không ăn">
+        <button type="button" class="quick-go" disabled aria-label="AI điền theo câu">✨</button></div>
       <div class="rc-thumbs" id="rc-thumbs"></div>
       <div class="rc-ai-res" id="rc-ai-res" role="status" hidden></div>
     </div>
@@ -474,8 +528,7 @@ function openCostDialog(row, copy) {
     <label><span class="lbl">Địa điểm</span><input type="text" name="place" maxlength="120" placeholder="vd Làng Chài Quán (không bắt buộc)" value="${esc(r.place || "")}"></label>
     <small class="label-hint"></small>
     <label><span class="lbl">Thành tiền (VND) <span class="req">*</span></span>${moneyField('name="amount" placeholder="vd 1.000.000"', r.amount_vnd != null && r.amount_vnd !== "" ? Number(r.amount_vnd).toLocaleString("vi-VN") : "", [])}</label>
-    <details class="cost-ex"${(r.excluded || []).length ? " open" : ""}><summary>Ai không góp khoản này${(r.excluded || []).length ? ` (${r.excluded.length})` : ""}</summary>
-      <div class="cost-ex-list">${names.map(n => `<label class="chk"><input type="checkbox" name="ex" value="${esc(ids[n])}" ${(r.excluded || []).includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>
+    <div class="cost-ex">${ppHtml({ label: `Ai không góp <small class="ex-hint">(cả nhóm)</small>`, name: "ex", on: r.excluded || [], chip: "checked" })}</div>
     <label class="chk"><input type="checkbox" name="byshare" ${r.shares ? "checked" : ""}> Chia theo số tiền từng người</label>
     <div class="share-list"${r.shares ? "" : " hidden"}>
       <div class="share-mode" role="radiogroup" aria-label="Cách nhập">
@@ -496,8 +549,12 @@ function openCostDialog(row, copy) {
         <ul class="share-sum" aria-label="Phần từng người"></ul>
       </div>
       <div class="people-box">
-        <small class="share-note">Ghi 0 nếu người đó không góp; để trống thì nút "Chia đều phần còn lại" chia cho người đó.</small>
-        ${names.map(n => { const v = rawSh?.[ids[n]]; return `<div class="share-row"><span class="share-name">${esc(n)}</span>${moneyField(`name="share" data-id="${esc(ids[n])}" placeholder="trống" aria-label="Phần của ${esc(n)}"`, rawSh ? Number(v || 0).toLocaleString("vi-VN") : "", [])}<small class="share-adj"></small></div>`; }).join("")}
+        <div class="tier-list">${(rawSh ? TripLogic.sharesToTiers(rawSh, names.map(n => ids[n])) : []).map(t => tierHtml(t)).join("")}</div>
+        <button type="button" class="tier-add">＋ Thêm mức tiền riêng</button>
+        <p class="tier-rest"></p>
+        <details class="share-each"><summary>Xem từng người (${names.length})</summary>
+        ${names.map(n => { const v = rawSh?.[ids[n]]; return `<div class="share-row"><span class="share-name">${esc(n)}</span>${moneyField(`name="share" data-id="${esc(ids[n])}" readonly aria-label="Phần của ${esc(n)}"`, rawSh ? Number(v || 0).toLocaleString("vi-VN") : "", [])}<small class="share-adj"></small></div>`; }).join("")}
+        </details>
       </div>
       <button type="button" class="share-rest" hidden></button>
     </div>
@@ -508,6 +565,7 @@ function openCostDialog(row, copy) {
       <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save" disabled>Lưu</button></div>
   </form>`;
   addCloseX(costDialog()); costDialog().showModal();
+  refreshCostForm();   // tính sẵn phần từng người (mức tiền) trước khi chụp, để mở khoản cũ không bị coi là đã sửa
   costSnap = costSnapshot(costDialog().querySelector("form"));   // để biết khi sửa mà chưa đổi gì thì khoá nút Lưu
   refreshCostForm();
   renderRcThumbs();
@@ -563,6 +621,104 @@ function costFormMissing(f) {
   return miss;
 }
 
+/* ---------- Theo người: nhập theo mức tiền ----------
+   mỗi mức: số tiền mỗi người (trước VAT) + những người áp dụng (ô chọn người .pp, name="tier-who"); ai chưa thuộc mức nào chia đều phần còn lại.
+   Ô từng người (name="share", chỉ đọc, trong "Xem từng người") là kết quả để lưu — tính bằng TripLogic.tierShares */
+function tierHtml(t = {}) {
+  return `<div class="tier"><div class="tier-top"><span class="tier-lbl">Mức tiền riêng · mỗi người</span>
+    <button type="button" class="tier-del" aria-label="Xoá mức này" title="Xoá mức">🗑</button></div>
+    ${moneyField('name="tier-amt" placeholder="vd 500.000 (0 nếu không góp)" aria-label="Số tiền mỗi người của mức này"', t.amount != null ? Number(t.amount).toLocaleString("vi-VN") : "", [])}
+    ${ppHtml({ label: "Áp cho", name: "tier-who", on: t.ids || [], chip: "checked" })}</div>`;
+}
+const tierRows = f => [...f.querySelectorAll(".tier")].map((el, i) => {
+  const raw = el.querySelector('input[name="tier-amt"]').value;
+  return { i, raw, amount: moneyValue(raw), ids: [...el.querySelectorAll('input[name="tier-who"]:checked')].map(x => x.value) };
+});
+// theo người: tính ô từng người từ các mức + phần còn lại; dòng "Còn lại (n người): chia đều …"
+function applyTiers(f) {
+  if (!byShare(f) || shareMode(f) !== "people") return;
+  const inputs = shareInputs(f), keys = inputs.map(x => x.dataset.id), total = moneyValue(f.elements.amount.value), a = adjustOf(f);
+  const base = total ? Math.round(total / (a ? TripLogic.adjustFactor(a) : 1)) : 0;   // có VAT: chia số trước VAT
+  const { shares, rest, restSum } = TripLogic.tierShares(base, tierRows(f), keys);
+  inputs.forEach(x => { x.value = total ? shares[x.dataset.id].toLocaleString("vi-VN") : ""; syncMoney(x); });
+  const tiers = f.querySelectorAll(".tier").length, out = f.querySelector(".tier-rest");
+  const each = rest.length && restSum > 0 ? Math.round(restSum / rest.length) : 0, vat = a ? " (trước VAT)" : "";
+  out.textContent = !total ? "Nhập Thành tiền để chia." : !rest.length ? "Mọi người đã có mức riêng."
+    : `${tiers ? `Còn lại (${rest.length} người)` : `Cả nhóm (${rest.length} người)`}: ${each ? `chia đều ${fmtVnd(each)} / người${vat}` : "0đ (các mức đã đủ hoặc vượt Thành tiền)"}`;
+}
+// mỗi người chỉ thuộc một mức: vừa thêm vào mức này thì bỏ khỏi mức khác
+function tierOnly(pp, id) {
+  const f = pp.closest("form"); if (!pp.closest(".tier") || !f) return;
+  f.querySelectorAll(".tier .pp").forEach(o => { if (o !== pp) ppBoxes(o).forEach(x => { if (x.value === id) x.checked = false; }); });
+}
+document.addEventListener("change", e => { if (e.target.name === "tier-who" && e.target.checked) tierOnly(e.target.closest(".pp"), e.target.value); }, true);
+
+/* ---------- Ô chọn người dùng chung (.pp): "Ai không góp" và "Ai dùng" của dòng món ----------
+   Ô tick name=… luôn là nơi giữ giá trị (form, lưu, tính tiền đọc ô tick). Hai kiểu xem, đổi ở một chỗ là đổi mọi chỗ (nhớ trên máy, localStorage "people-view"):
+   - "tags" (mặc định): thẻ tên + ô gõ tên có gợi ý — gọn khi nhóm đông
+   - "list": bảng ô tick + "Chọn / Bỏ chọn tất cả"
+   chip "checked": thẻ = người được tick (Ai không góp: thường 1–2 người); "unchecked": thẻ = người KHÔNG tick ("Trừ …", Ai dùng) */
+const PP_KEY = "people-view";
+const ppView = () => store(() => localStorage.getItem(PP_KEY), null) === "list" ? "list" : "tags";
+function setPPView(v) {
+  store(() => localStorage.setItem(PP_KEY, v));
+  document.querySelectorAll("#cost-dlg .pp").forEach(renderPP);
+}
+function ppHtml({ label, name, on, chip }) {
+  const names = TRIP.members || [], ids = TRIP.memberIds || {};
+  return `<div class="pp" data-chip="${chip}">
+    <div class="pp-head"><span class="lbl">${label}</span><button type="button" class="pp-view"></button></div>
+    <div class="pp-tags"></div>
+    <div class="pick pp-find"><input type="text" class="pp-input" autocomplete="off"><ul class="pick-list pp-list" hidden></ul></div>
+    <div class="pp-grid">${names.map(n => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(ids[n])}" ${on.includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}
+      <button type="button" class="pp-all"></button></div>
+  </div>`;
+}
+const ppBoxes = pp => [...pp.querySelectorAll('.pp-grid input[type="checkbox"]')];
+const ppName = id => (TRIP.members || []).find(n => (TRIP.memberIds || {})[n] === id) || "";
+// người hiện thành thẻ: chip "checked" → người được tick, "unchecked" → người bị bỏ tick
+const ppTagged = pp => ppBoxes(pp).filter(x => x.checked === (pp.dataset.chip === "checked"));
+function renderPP(pp) {
+  const list = ppView() === "list", bx = ppBoxes(pp), tagged = ppTagged(pp), sub = pp.dataset.chip === "unchecked";
+  pp.dataset.view = list ? "list" : "tags";
+  pp.querySelector(".pp-view").textContent = list ? "🏷 Thẻ tên" : "☰ Danh sách";
+  pp.querySelector(".pp-grid .pp-all").textContent = bx.every(x => x.checked) ? "Bỏ chọn tất cả" : "Chọn tất cả";
+  const tags = tagged.map(x => `<button type="button" class="pp-tag" data-id="${esc(x.value)}" aria-label="${sub ? "Thêm lại" : "Bỏ"} ${esc(ppName(x.value))}">${esc(ppName(x.value))}<span aria-hidden="true">✕</span></button>`).join("");
+  const none = sub && !bx.some(x => x.checked);   // Ai dùng: chưa ai dùng
+  pp.querySelector(".pp-tags").innerHTML = !sub ? tags
+    : none ? `<span class="pp-pre bad">Chưa chọn ai</span><button type="button" class="pp-all pp-all-tag">Chọn cả nhóm</button>`
+    : tagged.length ? `<span class="pp-pre">Trừ</span>${tags}` : "";   // cả nhóm dùng: nhãn đã ghi "(cả nhóm)", ẩn hàng thẻ
+  pp.querySelector(".pp-input").placeholder = sub ? "Gõ tên để trừ…" : "Gõ tên để thêm…";
+}
+// gợi ý: người có thể thêm thành thẻ, lọc theo chữ đang gõ (không dấu: "tru" ra Thanh Trúc)
+// tìm khung theo .pp / .pick (không theo phần tử cha): ô nhập có thể được bọc thêm khung nút ✕ xoá nhanh
+function renderPPList(inp) {
+  const pp = inp.closest(".pp"), ul = pp.querySelector(".pp-list"), q = fold(inp.value.trim()), tagged = new Set(ppTagged(pp));
+  const opts = ppBoxes(pp).filter(x => !tagged.has(x)).map(x => ({ id: x.value, n: ppName(x.value) })).filter(o => fold(o.n).includes(q));
+  ul.innerHTML = opts.map(o => `<li class="pp-opt" data-id="${esc(o.id)}">${esc(o.n)}</li>`).join("") ||
+    `<li class="pick-empty">${tagged.size === ppBoxes(pp).length ? "Đã chọn hết mọi người" : "Không thấy tên này"}</li>`;
+  ul.hidden = false; fitDrop(ul);
+}
+// tag = true: đưa người này thành thẻ; false: bỏ thẻ
+function ppSet(pp, id, tag) {
+  const x = ppBoxes(pp).find(b => b.value === id); if (!x) return;
+  x.checked = pp.dataset.chip === "checked" ? tag : !tag;
+  if (x.checked) tierOnly(pp, id);
+  refreshCostForm();
+}
+function ppPick(li) {
+  const pp = li.closest(".pp"), inp = pp.querySelector(".pp-input");
+  ppSet(pp, li.dataset.id, true);
+  inp.value = ""; li.parentElement.hidden = true;
+}
+document.addEventListener("focusin", e => { if (e.target.matches?.(".pp-input")) renderPPList(e.target); });
+document.addEventListener("input", e => { if (e.target.matches?.(".pp-input")) renderPPList(e.target); });
+document.addEventListener("keydown", e => {   // Enter trong ô gõ tên: chọn người đầu danh sách
+  if (e.key !== "Enter" || !e.target.matches?.(".pp-input")) return;
+  e.preventDefault();
+  const first = e.target.closest(".pp").querySelector(".pp-opt"); if (first) ppPick(first);
+});
+
 /* ---------- Chia theo số tiền từng người (db/035) ---------- */
 const byShare = f => !!f.querySelector('input[name="byshare"]')?.checked;
 // cách nhập khi chia riêng: "lines" = theo dòng món trên hoá đơn, "people" = gõ số từng người
@@ -612,8 +768,7 @@ function lineHtml(l = {}, open = false) {
     <div class="line-top"><input type="text" class="line-name" name="line-name" maxlength="120" placeholder="Tên món, vd Nước" aria-label="Tên món" value="${esc(l.label || "")}">
       <button type="button" class="line-del" aria-label="Xoá dòng món" title="Xoá dòng món">🗑</button></div>
     ${moneyField('name="line-amt" placeholder="Số tiền món" aria-label="Số tiền món"', l.amount ? Number(l.amount).toLocaleString("vi-VN") : "", [])}
-    <div class="line-who-bar"><span>Ai dùng</span><button type="button" class="line-toggle">${names.every(n => who.includes(ids[n])) ? "Bỏ chọn tất cả" : "Chọn tất cả"}</button></div>
-    <div class="line-who">${names.map(n => `<label class="chk"><input type="checkbox" name="line-who" value="${esc(ids[n])}" ${who.includes(ids[n]) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div>
+    ${ppHtml({ label: `Ai dùng <small class="ex-hint">(cả nhóm)</small>`, name: "line-who", on: who, chip: "unchecked" })}
     <button type="button" class="line-done">Xong</button>
     </div>
   </div>`;
@@ -657,6 +812,12 @@ function applyLines(f) {
 function shareProblem(f) {
   if (!byShare(f)) return "";
   const ap = adjProblem(f); if (ap) return ap;
+  if (shareMode(f) === "people") for (const t of tierRows(f)) {   // mức tiền riêng: phải có số tiền hợp lệ và người áp dụng
+    const n = `Mức ${t.i + 1}`;
+    if (!t.raw.trim()) return `${n}: còn thiếu số tiền mỗi người (0 nếu không góp).`;
+    if (t.amount == null) return `${n}: chưa hiểu số tiền — vd 150.000, 150k.`;
+    if (!t.ids.length) return `${n}: chưa chọn người.`;
+  }
   for (const l of linesOf(f)) {
     const n = `Dòng món ${l.i + 1}${l.label ? ` (${l.label})` : ""}`;
     if (l.raw.trim() && moneyValue(l.raw) == null) return `${n}: chưa hiểu số tiền — vd 150.000, 150k.`;
@@ -670,20 +831,6 @@ function shareProblem(f) {
   if (!total || !Object.values(sh).some(v => v > 0)) return "";
   const gap = TripLogic.shareGap(total, sh);
   return gap > 0 ? `Tổng từng người còn thiếu ${fmtVnd(gap)} so với Thành tiền.` : gap < 0 ? `Tổng từng người đang thừa ${fmtVnd(-gap)} so với Thành tiền.` : "";
-}
-// vừa bật "chia theo từng người" mà chưa nhập gì: điền sẵn phần chia đều cho người đang góp, rồi sửa từng ô
-function prefillShares(f) {
-  // chỉ điền một lần mỗi lần bật (xoá hết để nhập lại thì không tự điền lại); tắt rồi bật lại thì điền lại
-  const inputs = shareInputs(f), total = moneyValue(f.elements.amount.value);
-  if (!byShare(f)) { delete f.dataset.prefilled; return; }
-  if (shareMode(f) !== "people") return;
-  if (f.dataset.prefilled || inputs.some(x => x.value.trim())) { f.dataset.prefilled = "1"; return; }
-  if (!total) return;
-  f.dataset.prefilled = "1";
-  const out = new Set([...f.querySelectorAll('input[name="ex"]:checked')].map(x => x.value));
-  const a = adjustOf(f), base = a ? Math.round(total / TripLogic.adjustFactor(a)) : total;   // có VAT: điền số trước VAT
-  const even = TripLogic.evenShares(base, inputs.map(x => x.dataset.id).filter(id => !out.has(id)));
-  inputs.forEach(x => { x.value = (even[x.dataset.id] || 0).toLocaleString("vi-VN"); syncMoney(x); });
 }
 
 // ảnh chụp nội dung form (và ảnh hoá đơn đang chờ / đã đánh dấu xoá) lúc mở; so với bây giờ để biết đã đổi chưa
@@ -709,14 +856,14 @@ const labelForDay = (label, day, place = "") => {
 function refreshCostForm() {
   const f = document.querySelector("#cost-dlg form"); if (!f) return;
   // chia riêng: ẩn "Ai không góp" (người 0đ là không góp), hiện danh sách số tiền
-  prefillShares(f);
   applyLines(f);
+  applyTiers(f);
   lineItems(f).forEach((it, i) => {   // chữ nút chọn / bỏ chọn tất cả và hàng thu gọn của từng dòng món
-    it.querySelector(".line-toggle").textContent = [...it.querySelectorAll('input[name="line-who"]')].every(x => x.checked) ? "Bỏ chọn tất cả" : "Chọn tất cả";
     lineSummary(it, i);
   });
   const sharing = byShare(f), mode = shareMode(f), byLines = sharing && mode === "lines";
-  f.querySelector("details.cost-ex").hidden = sharing;
+  f.querySelector(".cost-ex").hidden = sharing;
+  f.querySelectorAll(".pp").forEach(renderPP);
   f.querySelector(".share-list").hidden = !sharing;
   f.querySelector(".line-box").hidden = mode !== "lines";
   f.querySelector(".people-box").hidden = mode !== "people";
@@ -740,8 +887,8 @@ function refreshCostForm() {
     (adjNow && rawSum ? `${sh && tot ? " · " : ""}Trước phụ thu ${fmtVnd(rawSum)}, ${TripLogic.adjustText(adjNow)} → ${fmtVnd(Object.values(sh || {}).reduce((t, v) => t + v, 0))}` : "");
   // nút "Chia đều phần còn lại": chỉ khi còn thiếu và không có lỗi khác
   const gap = sh && tot ? TripLogic.shareGap(tot, sh) : 0, rest = f.querySelector(".share-rest");
-  rest.hidden = !(sharing && gap > 0 && (!sp || sp.startsWith("Tổng từng người còn thiếu")));
-  rest.textContent = mode === "lines" ? `＋ Thêm dòng "Phần còn lại" ${fmtVnd(gap)}` : `Chia đều ${fmtVnd(gap)} còn lại cho người để trống`;
+  rest.hidden = !(sharing && mode === "lines" && gap > 0 && (!sp || sp.startsWith("Tổng từng người còn thiếu")));   // theo người: mức tiền tự chia phần còn lại
+  rest.textContent = `＋ Thêm dòng "Phần còn lại" ${fmtVnd(gap)}`;
   // dòng xem trước: tên sẽ được lưu (vd Ăn trưa ngày 1)
   const hint = f.querySelector(".label-hint");
   if (hint) {
@@ -1769,6 +1916,8 @@ const EDIT_CLICK = {
   ".note-save": el => saveNotes(el),
   ".rc-ai-lines": el => receiptLines(el),
   ".rc-read": el => readThumb(el),
+  ".quick-go": () => quickFill(),
+
   // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống
   ".line-add": el => {
     const f = el.closest("form"); f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml());
@@ -1778,22 +1927,24 @@ const EDIT_CLICK = {
   ".line-sum": el => { const f = el.closest("form"), it = el.closest(".line-item"); openLine(f, it); it.querySelector(".line-name").focus(); },
   ".line-done": el => { el.closest(".line-item").classList.remove("open"); refreshCostForm(); },
   ".line-del": el => { el.closest(".line-item").remove(); refreshCostForm(); },
-  // một nút: đang chọn đủ thì bỏ chọn tất cả, còn thiếu ai thì chọn tất cả (chữ trên nút đổi theo, xem refreshCostForm)
-  ".line-toggle": el => {
-    const boxes = [...el.closest(".line-item").querySelectorAll('input[name="line-who"]')], on = !boxes.every(x => x.checked);
-    boxes.forEach(x => { x.checked = on; }); refreshCostForm();
+  // ô chọn người (.pp): đổi kiểu xem, chọn / bỏ chọn tất cả, chọn từ gợi ý, bấm thẻ để bỏ
+  ".pp-view": () => setPPView(ppView() === "list" ? "tags" : "list"),
+  ".pp-all": el => { const bx = ppBoxes(el.closest(".pp")), on = !bx.every(x => x.checked); bx.forEach(x => { x.checked = on; }); refreshCostForm(); },
+  ".pp-opt": el => ppPick(el),
+  ".pp-tag": el => ppSet(el.closest(".pp"), el.dataset.id, false),
+  // mức tiền riêng (Theo người): thêm / xoá mức
+  ".tier-add": el => {
+    const list = el.closest(".people-box").querySelector(".tier-list");
+    list.insertAdjacentHTML("beforeend", tierHtml());
+    refreshCostForm(); list.lastElementChild.querySelector('input[name="tier-amt"]').focus();
   },
+  ".tier-del": el => { el.closest(".tier").remove(); refreshCostForm(); },
   ".share-rest": el => {
     const f = el.closest("form"), tot = moneyValue(f.elements.amount.value), a = adjustOf(f);
     const gap = tot ? Math.round(TripLogic.shareGap(tot, shareMapOf(f)) / (a ? TripLogic.adjustFactor(a) : 1)) : 0;   // có VAT: phần còn lại tính theo số trước VAT
     if (!(gap > 0)) return;
-    if (shareMode(f) === "lines") { f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml({ label: "Phần còn lại", amount: gap })); openLine(f, lineItems(f).at(-1)); }
-    else {
-      const inputs = shareInputs(f), blank = inputs.filter(x => !x.value.trim()), target = blank.length ? blank : inputs.filter(x => moneyValue(x.value) > 0);
-      const even = TripLogic.evenShares(gap, target.map(x => x.dataset.id));
-      target.forEach(x => { x.value = ((moneyValue(x.value) || 0) + even[x.dataset.id]).toLocaleString("vi-VN"); syncMoney(x); });
-    }
-    f.dataset.prefilled = "1"; refreshCostForm();
+    f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml({ label: "Phần còn lại", amount: gap })); openLine(f, lineItems(f).at(-1));
+    refreshCostForm();
   },
   mailCheck() {
     const btn = document.querySelector(".mem-mail-save"); if (!btn) return;

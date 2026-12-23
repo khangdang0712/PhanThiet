@@ -1,6 +1,6 @@
 # Đọc hoá đơn bằng AI (Edge Function `read-receipt`)
 
-Khu **Ảnh hoá đơn** ở đầu hộp "Thêm khoản" (chỉ người sửa chuyến thấy): một nút **📷 Thêm ảnh hoá đơn** (chọn nhiều ảnh), ảnh nhỏ có nút **✨ Đọc**.
+Hàng AI ở đầu hộp "Thêm khoản" (chỉ người sửa chuyến thấy): nút **📷** (thêm ảnh hoá đơn, chọn nhiều ảnh) · ô gõ một câu · nút **✨**; ảnh nhỏ hiện bên dưới, mỗi ảnh có nút **✨ Đọc**.
 Khoản mới còn trống Thành tiền thì tự đọc ảnh đầu; ảnh sau, hoặc khi sửa khoản cũ, chỉ gắn ảnh — bấm ✨ Đọc khi cần (ảnh đã lưu được tải về để đọc).
 Đọc: web nén ảnh (~1600px, JPEG) → gửi tới Edge Function `read-receipt` trên Supabase →
 function gọi AI đọc ảnh (Gemini miễn phí, hoặc Claude trả phí) → trả về số liệu → web **điền sẵn** form. Không tự lưu: người dùng xem lại rồi bấm Lưu.
@@ -13,6 +13,16 @@ function gọi AI đọc ảnh (Gemini miễn phí, hoặc Claude trả phí) �
 - Có từ 2 món trở lên: hiện nút **"Chia theo món (n món, VAT …%)"** → bật "Chia theo số tiền từng người" kiểu Theo món,
   điền các dòng món (mặc định cả nhóm dùng) và % VAT / phí phục vụ cộng thêm. Tổng lệch (giảm giá, làm tròn) thì form báo như khi nhập tay.
 - Function chỉ chạy cho người có quyền sửa chuyến (`can_edit_trip`), không ghi database, không giữ ảnh.
+
+## Nhập nhanh bằng một câu
+
+Ô gõ ở giữa hàng AI (đầu hộp Thêm khoản): gõ (hoặc bấm 🎤 trên bàn phím điện thoại để nói) vd
+"trưa nay ăn bún 350k Khang trả, Trúc không ăn" → nút **✨** (hoặc Enter). Cùng function `read-receipt`, gửi `text` thay cho `image`
+(tối đa 300 ký tự) kèm danh sách thành viên và ngày hôm nay.
+- Điền (ghi đè, vì câu là ý rõ ràng của người gõ): Thành tiền, Nhóm, Tên khoản, Ngày, Địa điểm, **Người chi**, **Ai không góp** — chỉ những gì câu có nói.
+- Câu không nói ngày thì có dòng nhắc chọn Ngày bằng tay. Câu không phải khoản chi thì báo lỗi, không điền gì.
+- Tên thành viên được gửi tới AI để khớp tên (gói Gemini miễn phí: Google có thể dùng nội dung để cải thiện sản phẩm).
+- Phía trang: `aiCall()` / `quickFill()` / `fillFromText()` trong `core/v1/edit.js`; phía function: `schemaText()` / `promptText()`.
 
 ## Cài đặt (một lần, người có quyền Supabase làm)
 
