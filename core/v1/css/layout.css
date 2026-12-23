@@ -12,6 +12,15 @@ header .wrap { padding-bottom: 0; }
 /* trang chuyến: link "Các chuyến đi" bên trái, nút 🎨 đẩy sát bên phải (cạnh nút tài khoản) trên cùng một hàng */
 .eyebrow:has(.acct-btn) { display: flex; align-items: center; gap: 4px; }   /* 🎨 và nút tài khoản dính sát nhau thành một nhóm */
 .eyebrow:has(.acct-btn) .reload-btn { margin-left: auto; }   /* ⟳, 🎨 và nút tài khoản dồn về bên phải, sát nhau */
+/* màn hẹp (≈320px): "← Chuyến đi" (bỏ "Các", người dùng yêu cầu 23/12), hàng không xuống dòng; vẫn chật (chưa đăng nhập, có 📲) thì chữ rút "…" */
+@media (max-width: 400px) {
+  .eyebrow .hl-cac { display: none; }
+  .eyebrow:has(.acct-btn) { flex-wrap: nowrap; letter-spacing: .03em; }
+  .eyebrow:has(.acct-btn) .home-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eyebrow:has(.acct-btn) > button { flex: none; }
+  .eyebrow:has(.acct-btn) .palette-open { margin-left: 0; }   /* khoảng cách đã có gap */
+  .eyebrow:has(.acct-btn) .acct-btn { padding-left: 9px; padding-right: 9px; letter-spacing: normal; }   /* "Đăng nhập": đủ chỗ cho "← Chuyến đi" */
+}
 h1 { font-size: var(--fs-xl); line-height: 1.25; margin: 0 0 14px; }
 h1 span { white-space: nowrap; }
 /* tên chuyến và thông tin (số người, số đêm, ngày) nằm cùng một hàng, xuống dòng khi hết chỗ */
