@@ -11,7 +11,7 @@ function suggestItems() {
   const out = [], FOOD = /ăn|cà phê|cafe|uống/i;
   ITINERARY.forEach((day, di) => {
     const slots = (day.slots || []).filter(s => s.kind !== "rest");
-    const label = `Ngày ${di + 1}`;
+    const label = `Ngày: Ngày ${di + 1}`;
     if (slots.length > 5) out.push({ text: `${label} có ${slots.length} khung giờ, có thể bớt bớt cho đỡ gấp.`, cands: slots.map((s, si) => ({ di, si, name: `${s.time || ""} ${s.title}`.trim() })) });
     if (slots.length && slots.every(s => FOOD.test(s.title || ""))) out.push({ text: `${label} chỉ có ăn uống, có thể thêm một điểm tham quan.`, cands: [{ di, si: null, name: "Thêm khung mới cho ngày này" }] });
     slots.forEach((s, si) => {
@@ -303,8 +303,9 @@ let rcPending = [], rcRemoved = [];
 function renderRcThumbs() {
   const box = $("rc-thumbs"); if (!box) return;
   const kept = (editing?.receipts || []).filter(r => !rcRemoved.includes(r));
-  box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.url)}" alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button></div>`).join("") +
-    rcPending.map((p, i) => `<div class="rc-thumb new"><img src="${p.preview}" alt="Ảnh mới"><button type="button" class="rc-x rc-undo" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join("");
+  // mỗi ảnh có nút "✨ Đọc" (đọc bằng AI, điền form) — ảnh đã lưu dùng data-id, ảnh mới chờ tải dùng data-i
+  box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.url)}" alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button><button type="button" class="rc-read" data-id="${esc(r.id)}">✨ Đọc</button></div>`).join("") +
+    rcPending.map((p, i) => `<div class="rc-thumb new"><img src="${p.preview}" alt="Ảnh mới"><button type="button" class="rc-x rc-undo" data-i="${i}" aria-label="Bỏ ảnh">✕</button><button type="button" class="rc-read" data-i="${i}">✨ Đọc</button></div>`).join("");
 }
 
 // nén ảnh trước khi tải: cạnh dài tối đa 1600px, JPEG ~80% — vẽ lại qua canvas nên mất luôn thông tin GPS trong ảnh
@@ -329,17 +330,16 @@ async function storageReqRaw(method, path, body, bucket) {
   if (!res.ok) throw new Error(`ảnh: ${res.status} ${(await res.text()).slice(0, 120)}`);
 }
 
-document.addEventListener("change", e => {
-  if (e.target.id !== "rc-ai-file") return;
-  const file = e.target.files[0]; e.target.value = "";
-  if (file) readReceipt(file);
-});
-
+// "📷 Thêm ảnh hoá đơn": gắn mọi ảnh vào khoản; khoản mới còn trống Thành tiền thì tự đọc ảnh đầu (ảnh sau / khoản cũ: bấm "✨ Đọc" trên ảnh)
 document.addEventListener("change", e => {
   if (e.target.id !== "rc-file") return;
-  for (const f of e.target.files) rcPending.push({ file: f, preview: URL.createObjectURL(f) });
+  const files = [...e.target.files], f = e.target.closest("form");
   e.target.value = "";
+  if (!files.length) return;
+  const auto = !editing && !f?.elements.amount.value.trim();
+  for (const file of files) rcPending.push({ file, preview: URL.createObjectURL(file) });
   renderRcThumbs(); refreshCostForm();
+  if (auto) readReceipt(files[0]);
 });
 
 /* ---------- Đọc hoá đơn bằng AI (Edge Function read-receipt, xem docs/read-receipt.md) ----------
@@ -348,10 +348,10 @@ let rcAi = null;   // kết quả đọc gần nhất (để bấm "Chia theo m�
 
 const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => no(new Error("không đọc được ảnh")); r.readAsDataURL(b); });
 
+// đọc một ảnh (File / Blob) đã gắn vào khoản; ảnh đã lưu (chỉ có link) thì tải về trước
 async function readReceipt(file) {
   const f = document.querySelector("#cost-dlg form"), box = $("rc-ai-res"); if (!f || !box) return;
   const show = (html, bad) => { box.hidden = false; box.classList.toggle("err", !!bad); box.innerHTML = html; };
-  rcPending.push({ file, preview: URL.createObjectURL(file) }); renderRcThumbs(); refreshCostForm();
   rcAi = null; show("Đang đọc hoá đơn…");
   busyStart();
   try {
@@ -366,9 +366,9 @@ async function readReceipt(file) {
     const d = await res.json().catch(() => ({}));
     if (res.status === 404) throw new Error("chưa cài chức năng đọc hoá đơn trên Supabase (read-receipt)");
     if (!res.ok) throw new Error(d.error || `lỗi ${res.status}`);
-    if (!d.is_receipt) { show("Ảnh này không giống hoá đơn. Ảnh vẫn được gắn vào khoản; tự nhập số liệu nhé.", true); return; }
+    if (!d.is_receipt) { show("Ảnh này không giống hoá đơn. Ảnh vẫn được gắn vào khoản; nhập tay nhé.", true); return; }
     fillFromReceipt(f, d, show);
-  } catch (e) { show(`Không đọc được hoá đơn: ${esc(e.message)}. Ảnh vẫn được gắn vào khoản.`, true); }
+  } catch (e) { show(`Không đọc được hoá đơn: ${esc(e.message)}. Ảnh vẫn được gắn vào khoản, có thể nhập tay.`, true); }
   finally { busyEnd(); }
 }
 
@@ -389,30 +389,41 @@ function shopName(v) {
 // điền form theo kết quả: Thành tiền luôn điền; Nhóm, Tên khoản, Ngày, Địa điểm chỉ điền khi ô còn trống
 function fillFromReceipt(f, d, show) {
   const done = [], warn = [], total = Math.round(Number(d.total) || 0);
-  if (total > 0) { setMoney(f.elements.amount, total); done.push(`Thành tiền ${fmtVnd(total)}`); }
+  if (total > 0) { setMoney(f.elements.amount, total); done.push(`Thành tiền: ${fmtVnd(total)}`); }
   const group = costGroups().find(g => groupKey(g) === groupKey(d.group));
   if (group && !f.elements.group.value.trim()) {
-    f.elements.group.value = group; f.elements.group.dispatchEvent(new Event("input", { bubbles: true }));   // cập nhật gợi ý Tên khoản theo nhóm
-    done.push(`Nhóm ${group}`);
+    f.elements.group.value = group; syncLabelOptions();   // cập nhật gợi ý Tên khoản theo nhóm (không bung danh sách gợi ý)
+    done.push(`Nhóm: ${group}`);
   }
   const label = cleanGroupName(d.label).slice(0, 80);
-  if (label && !f.elements.label.value.trim()) { f.elements.label.value = label; done.push(`Tên khoản ${label}`); }
+  if (label && !f.elements.label.value.trim()) { f.elements.label.value = label; done.push(`Tên khoản: ${label}`); }
   let di = receiptDay(d.date);
   if (di == null && Number.isInteger(d.day) && d.day >= 1 && d.day <= ITINERARY.length) di = d.day - 1;   // không đọc được ngày dạng số: dùng số ngày AI chọn
   if (di == null) warn.push("Không đọc được ngày trên hoá đơn, chọn Ngày bằng tay.");
   else if (di < 0) warn.push(`Ngày trên hoá đơn (${String(d.date)}) không thuộc chuyến.`);
   else if (!f.elements.day.value) { f.elements.day.value = String(di + 1); done.push(`Ngày ${di + 1}`); }
   const place = shopName(d.place);
-  if (place && !f.elements.place.value.trim()) { f.elements.place.value = place; done.push(`Địa điểm ${place}`); }
+  if (place && !f.elements.place.value.trim()) { f.elements.place.value = place; done.push(`Địa điểm: ${place}`); }
   const items = (Array.isArray(d.items) ? d.items : []).map(it => ({ label: cleanGroupName(String(it.label || "")).slice(0, 120), amount: Math.round(Number(it.amount) || 0) }))
     .filter(it => it.amount > 0).slice(0, 60);
   rcAi = { items, vat: Number(d.vat_percent) || 0, service: Number(d.service_percent) || 0 };
   const extra = [rcAi.vat && `VAT ${rcAi.vat}%`, rcAi.service && `phí phục vụ ${rcAi.service}%`].filter(Boolean).join(", ");
   if (d.note) warn.push(String(d.note));
-  show(`<p>${done.length ? `Đã điền: ${esc(done.join(" · "))}.` : "Chưa đọc được số liệu nào."} Xem lại rồi bấm Lưu.</p>` +
-    (warn.length ? `<p class="rc-ai-warn">${esc(warn.join(" "))}</p>` : "") +
+  // nhiều ý → dạng danh sách (quy ước của dự án)
+  const ul = (cls, a) => `<ul class="${cls}">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  show((done.length ? `<p>Đã điền, xem lại rồi bấm Lưu:</p>${ul("rc-ai-list", done)}` : "<p>Chưa đọc được số liệu nào, nhập tay nhé.</p>") +
+    (warn.length ? ul("rc-ai-list rc-ai-warn", warn) : "") +
     (items.length > 1 ? `<button type="button" class="rc-ai-lines">Chia theo món (${items.length} món${extra ? ", " + esc(extra) : ""})</button>` : ""));
   refreshCostForm();
+}
+
+// nút "✨ Đọc" trên một ảnh: ảnh mới lấy file đang chờ, ảnh đã lưu tải từ link
+async function readThumb(el) {
+  if (el.dataset.i != null) { const p = rcPending[+el.dataset.i]; if (p) readReceipt(p.file); return; }
+  const r = (editing?.receipts || []).find(x => x.id === el.dataset.id); if (!r) return;
+  const box = $("rc-ai-res");
+  try { const res = await fetch(r.url); if (!res.ok) throw new Error(); readReceipt(await res.blob()); }
+  catch { if (box) { box.hidden = false; box.classList.add("err"); box.textContent = "Không tải được ảnh đã lưu để đọc."; } }
 }
 
 // "Chia theo món": bật chia riêng theo dòng món, điền các món (mặc định cả nhóm dùng) và % VAT / phí phục vụ
@@ -442,9 +453,12 @@ function openCostDialog(row, copy) {
   costDialog().innerHTML = `<form method="dialog" class="cost-form" data-kind="${kind}"${copy?.time_label ? ` data-time="${esc(copy.time_label)}" data-day0="${copy.day_number || 0}"` : ""}>
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
     ${copy ? `<p class="cost-copy-hint">Đã điền sẵn theo khoản cũ, sửa trường cần đổi rồi bấm Lưu. Ảnh hoá đơn không được sao chép.</p>` : ""}
-    <div class="rc-ai-box"><label class="rc-ai">📷 Đọc hoá đơn<input type="file" id="rc-ai-file" accept="image/*" hidden></label>
-      <small>Chụp hoặc chọn ảnh, web điền sẵn số tiền, ngày, quán.</small></div>
-    <div class="rc-ai-res" id="rc-ai-res" role="status" hidden></div>
+    <div class="rc-box">
+      <div class="rc-ai-box"><label class="rc-ai">📷 Thêm ảnh hoá đơn<input type="file" id="rc-file" accept="image/*" multiple hidden></label>
+        <small>${row ? "Bấm ✨ Đọc trên ảnh để AI điền sẵn số liệu." : "Ảnh đầu được AI đọc, điền sẵn số tiền, ngày, quán."}</small></div>
+      <div class="rc-thumbs" id="rc-thumbs"></div>
+      <div class="rc-ai-res" id="rc-ai-res" role="status" hidden></div>
+    </div>
     ${pickField("group", "Nhóm <span class=\"req\">*</span>", costGroups(), r.group_name)}
     <small class="grp-hint" id="grp-hint"></small>
     <div class="cost-duo">
@@ -489,10 +503,6 @@ function openCostDialog(row, copy) {
     </div>
     <small class="grp-hint" id="share-hint"></small>
     ${kind === "estimate" ? `<label class="chk"><input type="checkbox" name="optional" ${r.is_optional ? "checked" : ""}> Khoản tuỳ chọn</label>` : ""}
-    <fieldset><legend>Ảnh hoá đơn</legend>
-      <div class="rc-thumbs" id="rc-thumbs"></div>
-      <label class="rc-add">＋ Thêm ảnh<input type="file" id="rc-file" accept="image/*" multiple hidden></label>
-    </fieldset>
     <p class="ed-msg" id="cost-dlg-msg"></p>
     <div class="cost-dlg-btns">${row ? `<button type="button" class="cost-dlg-del">Xoá</button><button type="button" class="cost-dlg-dup" title="Tạo khoản mới giống khoản này">⧉ Nhân bản</button>` : ""}<span class="grow"></span>
       <button type="button" class="cost-dlg-cancel">Huỷ</button><button type="button" class="cost-dlg-save" disabled>Lưu</button></div>
@@ -1758,6 +1768,7 @@ const EDIT_CLICK = {
   },
   ".note-save": el => saveNotes(el),
   ".rc-ai-lines": el => receiptLines(el),
+  ".rc-read": el => readThumb(el),
   // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống
   ".line-add": el => {
     const f = el.closest("form"); f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml());

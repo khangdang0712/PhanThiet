@@ -1730,7 +1730,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=40", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=43", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -2578,6 +2578,7 @@ const CLICKS = [
   [".acct-vk", el => EDIT_CLICK[".acct-vk"](el)],   // công tắc mã xem trong hộp tài khoản
   [".vis-toggle", () => { visOpen = !visOpen; renderVisBar(); }],
   [".rc-ai-lines", el => EDIT_CLICK[".rc-ai-lines"](el)],
+  [".rc-read", el => EDIT_CLICK[".rc-read"](el)],
   [".line-add", el => EDIT_CLICK[".line-add"](el)],
   [".line-del", el => EDIT_CLICK[".line-del"](el)],
   [".line-sum", el => EDIT_CLICK[".line-sum"](el)],

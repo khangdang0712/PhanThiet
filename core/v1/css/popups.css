@@ -230,17 +230,19 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
 .slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
-/* Đọc hoá đơn bằng AI: nút ở đầu hộp Thêm khoản và dòng kết quả */
+/* Ảnh hoá đơn + đọc bằng AI: khu ở đầu hộp Thêm khoản (nút thêm ảnh, ảnh nhỏ, dòng kết quả) */
+.rc-box { display: grid; gap: 8px; }
 .rc-ai-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rc-ai-box small { flex: 1 1 140px; color: var(--muted); font-size: var(--fs-xs); }
 .cost-form label.rc-ai { display: inline-flex; width: max-content; padding: 7px 12px; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); cursor: pointer; }
 .rc-ai-res { padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); }
 .rc-ai-res.err { color: var(--bad); }
 .rc-ai-res p { margin: 0; }
-.rc-ai-res p + p, .rc-ai-res p + button { margin-top: 6px; }
+.rc-ai-res > * + * { margin-top: 6px; }
+.rc-ai-list { margin: 0; padding-left: 18px; }
+.rc-ai-list li + li { margin-top: 2px; }
 .rc-ai-warn { color: var(--muted); }
 .rc-ai-lines { padding: 6px 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.cost-form label.rc-add { display: inline-flex; width: max-content; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-cfm h3 { margin: 0; }
 .cost-cfm p { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
 .dlg-x { position: absolute; top: 10px; right: 10px; z-index: 5; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;

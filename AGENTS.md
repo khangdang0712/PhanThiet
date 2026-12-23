@@ -58,6 +58,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
   - **Chữ (tên, ghi chú):** bỏ khoảng trắng đầu cuối, chuẩn hoá Unicode NFC, bỏ ký tự điều khiển / ký tự vô hình (zero-width), có độ dài tối đa; **không** chặn dấu tiếng Việt hay chữ nước ngoài. Tên dùng làm link (slug) phải còn ít nhất một chữ hoặc số.
   - **Ngày:** ngày có thật (vd không có 31/02), ngày về không trước ngày đi.
   - Kiểm tra ở trình duyệt chỉ để báo sớm; dữ liệu quan trọng nên có ràng buộc trong database (`check`) khi thêm bảng / cột mới.
+- **Ghi chú / thông báo dài có nhiều ý thì viết dạng danh sách** (`<ul><li>`), không nối các ý bằng dấu "·" hay câu dài (người dùng yêu cầu 23/12).
 - **Số tiền:** hiển thị có dấu chấm phân cách hàng nghìn (1.000.000), không hiện 1000000.
 - **Ô nhập tiền** (người dùng yêu cầu 15/12): luôn dựng bằng `moneyField(attrs, value, presets)` trong `core/v1/app.js` — có chữ "đ" và nút ✕ trong ô,
   hàng nút số có sẵn hợp ngữ cảnh (bộ số trong `MONEY_PRESETS`; bấm là điền số đó) — riêng ô Thành tiền của khoản chi không có hàng nút (người dùng bỏ 21/12 vì tiền toàn số lẻ), vẫn gõ được số lẻ (123.456) và gõ tắt "150k", "1,5tr", "2tr5"
