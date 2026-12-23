@@ -50,7 +50,7 @@ dialog.dir-dlg::backdrop { background: var(--scrim); }
 .dir-sum b { font-size: var(--fs-xl); }
 .dir-sum small { width: 100%; color: var(--muted); font-size: var(--fs-xs); }
 .dir-actions { display: flex; gap: 8px; padding: 10px 14px 4px; }
-.dir-start { flex: 1; padding: 11px 14px; border: 0; border-radius: var(--r-sm); background: var(--act); color: var(--on-accent);
+.dir-start { flex: 1; padding: 11px 14px; border: 0; border-radius: var(--r-sm); background: var(--act); color: var(--on-act);
   font: inherit; font-size: var(--fs-base); font-weight: var(--fw-bold); cursor: pointer; }
 .dir-start[hidden] { display: none; }
 .dir-dlg.nav .dir-start { background: var(--bad); }

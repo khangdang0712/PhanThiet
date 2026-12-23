@@ -68,7 +68,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
   (đổi thành số khi rời ô, lúc gõ có dòng "= 1.500.000đ"). Đọc số tiền bằng `moneyValue()`, không bỏ chữ bằng `replace(/\D/g, "")` ("1,5tr" sẽ thành 15).
 - **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
-  Chữ đặt trên nền `--sea` (màu nhấn) dùng `--on-sea` (nền tối tự đổi sang chữ tối), không dùng `--on-accent` — nền tối `--sea` sáng, chữ trắng khó đọc.
+  Chữ đặt trên nền `--sea` (màu nhấn) dùng `--on-sea`, trên nền `--act` (nút chính) dùng `--on-act` — không dùng `--on-accent` (ở nền tối nhiều bảng màu có `--sea` / `--act` sáng, chữ trắng khó đọc). Bảng màu mới phải kiểm tra tương phản hai biến này ở cả nền sáng và tối.
 - **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
 - **Mọi thứ bấm được** (quy tắc hệ thống, người dùng yêu cầu 23/12): máy tính có con trỏ bàn tay (`cursor: pointer`), điện thoại có hiệu ứng khi chạm (hơi thu nhỏ + mờ).
   Đã có sẵn cho mọi `button`, `a[href]`, `summary`, `select`, ô tick, `[role=button]` trong `base.css` (`:where`, thuộc tính `scale`) + `touchstart` trong ui.js — phần tử bấm được kiểu khác (div, ảnh…) phải tự thêm `cursor: pointer` (ảnh phóng to dùng `zoom-in`) hoặc dùng `<button>`.
@@ -98,6 +98,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 index.html, trips.js          trang chủ: danh sách chuyến (+ DEFAULT_TRIP)
 core/v1/app.js                phần XEM: dựng giao diện, tải dữ liệu, bản đồ, Hôm nay, Chi phí, đăng nhập; dùng chung cho mọi chuyến
 core/v1/ui.js                 hành vi giao diện chung MỌI trang: popup (addCloseX, bấm ra ngoài để đóng, giữ popup khi có thay đổi chưa lưu), nút ↑ lên đầu trang, toast / deferAction (xoá có Hoàn tác), uiLock (khoá thao tác khi đang xử lý), actionSheet (tấm menu từ đáy), shareText (chia sẻ), onLongPress (chạm giữ), setPullRefresh (kéo xuống tải lại, app đã cài); nạp ở mọi trang ngay sau palette.js
+core/v1/auth.js               phiên đăng nhập dùng chung MỌI trang (TripAuth: đọc / lưu / gia hạn mã 1 giờ; chỉ đăng xuất khi Supabase từ chối mã gia hạn hoặc server trả lời rõ không phải editor, không đăng xuất vì lỗi mạng); nạp sau ui.js
 core/v1/edit.js               phần SỬA (hộp sửa chi phí / lịch trình / chỗ ở, tab Thành viên…): chỉ tải cho editor sau checkEditor() (loadEdit())
 core/v1/logic.js              hàm tính THUẦN (tiền, khoảng cách, chia đều…): không DOM, không mạng; dùng lại cho app React Native
 core/v1/css/                  CSS chia theo chức năng (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home)

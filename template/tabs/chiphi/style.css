@@ -177,7 +177,7 @@ button.ed-item { cursor: pointer; }
 .ed-grp-form input { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm);
   background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .ed-grp-form button { flex: 0 0 auto; padding: 8px 12px; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.ed-grp-save { border: 1px solid var(--act); background: var(--act); color: var(--on-accent); }
+.ed-grp-save { border: 1px solid var(--act); background: var(--act); color: var(--on-act); }
 .ed-grp-save:disabled { opacity: .5; cursor: default; }
 .ed-grp-cancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .ed-grp-msg { flex: 1 1 100%; color: var(--bad); font-size: var(--fs-xs); }

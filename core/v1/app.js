@@ -152,8 +152,8 @@ function sortedPlaces() {
 function renderHeader() {
   document.title = `Chuyến đi ${TRIP.title}`;
   $("trip-title").innerHTML = `${esc(TRIP.emoji || "")} ${esc(TRIP.title)}`;   // ngày đi hiện ở dòng thông tin bên dưới
-  // số người dùng icon 👥 (chữ đầy đủ ở tooltip / đọc bằng máy); số đêm giữ chữ
-  const facts = [`<span title="Số người" aria-label="${TRIP.people} người">👥 <b>${TRIP.people}</b></span>`, `<b>${TRIP.nights}</b> đêm`];
+  // dòng chữ thường (không phải nút): "9 người · 2 đêm" (bỏ icon 👥, người dùng yêu cầu 23/12)
+  const facts = [`<b>${TRIP.people}</b> người`, `<b>${TRIP.nights}</b> đêm`];
   $("trip-facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
   // ngày đi nằm riêng một hàng dưới tên chuyến
   $("trip-dates").innerHTML = TRIP.checkIn ? `<li>${esc(shortDate(TRIP.checkIn))} → ${esc(shortDate(TRIP.checkOut))}</li>` : "";   // "T6 18/12 → CN 20/12" cho gọn
@@ -861,7 +861,7 @@ function loadPlanner() {
 function loadDirections() {
   if (!directionsReady) {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=6", CORE_URL);
+    css.rel = "stylesheet"; css.href = new URL("css/directions.css?v=7", CORE_URL);
     document.head.append(css);
     // khoá Geoapify nằm trong planner-config.js (gốc repo); thiếu thì vẫn chỉ đường được bằng OSRM
     directionsReady = Promise.all([loadPlannerConfig().catch(() => {}), loadLeaflet(), ensureTab("lichtrinh"), loadScript(new URL("directions.js?v=10", CORE_URL))]);   // tab Lịch trình: CSS chấm vị trí
@@ -1894,7 +1894,6 @@ let settleView = store(() => localStorage.getItem("trip-settle-view") === "cards
 /* ---------- Đăng nhập, quyền sửa, tab Thành viên, thanh tab hiển thị (chỉ khi dữ liệu lấy từ Supabase) ----------
    Đăng nhập bằng magic link: Supabase gửi email, bấm link → trang nhận token trên URL (#access_token).
    Ai có trong bảng editors (db/002_editors.sql) mới ghi được; RLS kiểm tra, trang chỉ ẩn/hiện nút cho dễ dùng. */
-const AUTH_KEY = "trip-auth";   // dùng chung: đăng nhập ở trang chủ vẫn còn khi mở chuyến
 let session = null, isEditorNow = false, editing = null;
 const pageUrl = () => location.origin + location.pathname;
 // chế độ xem: người có quyền sửa vẫn có thể xem như khách (lưu trên máy này)
@@ -1904,8 +1903,9 @@ let editReady = false, editLoading = null;
 const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=75", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
-function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
-function saveSession(s) { session = s; store(() => (s ? localStorage.setItem(AUTH_KEY, JSON.stringify(s)) : localStorage.removeItem(AUTH_KEY))); }
+// phiên đăng nhập lưu trên máy: core/v1/auth.js (dùng chung với trang chủ)
+function loadSession() { session = TripAuth.read(); }
+function saveSession(s) { session = s; TripAuth.write(s); }
 function captureSessionFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const access = h.get("access_token");
@@ -1984,34 +1984,10 @@ async function sbFetch(path, opts = {}) {
   if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 160)}`);
   return text ? JSON.parse(text) : null;
 }
-// làm mới phiên đăng nhập khi sắp hết hạn. Supabase đổi mã làm mới mỗi lần dùng (mã cũ hết hiệu lực), nên:
-//  • đọc lại phiên đã lưu trước: tab khác có thể vừa làm mới rồi → dùng luôn, không gửi mã cũ
-//  • không gửi 2 yêu cầu làm mới cùng lúc trong một tab
-//  • chỉ đăng xuất khi Supabase từ chối mã (400 / 401) VÀ không tab nào lưu phiên mới hơn; lỗi mạng / máy chủ thì giữ phiên, thử lại lần sau
-const storedSession = () => store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null);
-let refreshing = null;
-function refreshSession() { return (refreshing ||= doRefreshSession().finally(() => { refreshing = null; })); }
-async function doRefreshSession() {
-  const fresh = s => s && s.expires_at - Date.now() / 1000 > 60;
-  const saved = storedSession();
-  if (saved?.access_token && saved.access_token !== session?.access_token) session = saved;   // tab khác đã đổi phiên
-  if (!session || fresh(session)) return;
-  const cfg = TRIP.supabase, used = session.refresh_token;
-  let res;
-  try {
-    res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST",
-      headers: { apikey: cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: used }) });
-  } catch (e) { console.warn("Không làm mới được phiên đăng nhập (mạng):", e); return; }
-  if (!res.ok) {
-    const now = storedSession();
-    if (now?.refresh_token && now.refresh_token !== used) { session = now; return; }   // tab khác làm mới trước → dùng phiên đó
-    if (res.status === 400 || res.status === 401) saveSession(null);                  // mã hỏng / hết hạn thật → đăng nhập lại
-    else console.warn("Không làm mới được phiên đăng nhập: HTTP " + res.status);
-    return;
-  }
-  const j = await res.json();
-  saveSession({ ...session, access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at });
-}
+// gia hạn phiên khi mã đăng nhập sắp hết hạn: TripAuth.refresh (core/v1/auth.js, dùng chung với trang chủ) — lỗi mạng giữ phiên,
+// chỉ đăng xuất khi Supabase từ chối mã gia hạn thật
+const storedSession = () => TripAuth.read();
+async function refreshSession() { session = await TripAuth.refresh(TRIP.supabase, session); }
 // phần sửa đã tải (editReady) thì mọi lần gọi đều là lúc bấm lưu / xoá: bật "đang xử lý" + khoá thao tác ngay từ đầu,
 // không thì bấm Lưu 2 lần trong lúc đang hỏi quyền sẽ lưu 2 lần (thử 23/12 trên Đà Lạt: ra 2 khoản trùng). Lúc mở trang (chưa tải) thì không hiện.
 async function checkEditor() {
@@ -2747,7 +2723,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=192` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=193` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

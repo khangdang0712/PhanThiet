@@ -15,15 +15,16 @@
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://rjwtmbokpucqsjwzolnn.supabase.co" crossorigin>   <!-- mở kết nối Supabase sớm, song song với tải JS -->
 <title>Các chuyến đi</title>
-<link rel="stylesheet" href="core/v1/css/tokens.css?v=13">
-<script src="core/v1/palette.js?v=13"></script>
+<link rel="stylesheet" href="core/v1/css/tokens.css?v=14">
+<script src="core/v1/palette.js?v=14"></script>
 <script src="core/v1/ui.js?v=7"></script>
+<script src="core/v1/auth.js?v=1"></script>
 <link rel="stylesheet" href="core/v1/css/base.css?v=29">
-<link rel="stylesheet" href="core/v1/css/layout.css?v=43">
+<link rel="stylesheet" href="core/v1/css/layout.css?v=45">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=6">
 <link rel="stylesheet" href="core/v1/css/popups.css?v=112">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=3">
-<link rel="stylesheet" href="core/v1/css/home.css?v=33">
+<link rel="stylesheet" href="core/v1/css/home.css?v=34">
 </head>
 <body>
 <header>
@@ -161,13 +162,15 @@
   }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const LABEL = { upcoming: "Sắp đi", ongoing: "Đang đi", done: "Đã đi" };
-  const KEY = "trip-auth";   // cùng khoá với các chuyến (core/v1/app.js)
   const SB = SITE_SUPABASE;
 
-  // ---- phiên đăng nhập ----
-  let session = null;
-  try { session = JSON.parse(localStorage.getItem(KEY)); } catch (e) { session = null; }
-  const saveSession = s => { session = s; try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch (e) {} };
+  // ---- phiên đăng nhập: đọc / lưu / gia hạn dùng chung với trang chuyến (core/v1/auth.js) ----
+  let session = TripAuth.read();
+  const saveSession = s => { session = s; TripAuth.write(s); };
+  // gia hạn khi mã sắp hết hạn (chỉ gọi mạng khi còn < 1 phút); lỗi mạng giữ phiên, bị từ chối thật thì session = null
+  async function freshen() { if (session) session = await TripAuth.refresh(SB, session); }
+  setInterval(() => { if (session && !document.hidden) freshen(); }, 60000);   // trang mở lâu vẫn giữ được đăng nhập
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && session) freshen(); });   // quay lại sau khi máy ngủ / chuyển ứng dụng
   const authHeaders = () => ({ apikey: SB.anonKey, Authorization: "Bearer " + (session?.access_token || SB.anonKey), "Content-Type": "application/json" });
   async function login(email, password) {
     const res = await fetch(SB.url + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: SB.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
@@ -195,13 +198,15 @@
       return res.ok && (await res.json()) === true;
     } catch (e) { return false; }
   }
-  // kiểm tra quyền editor ở server (hàm is_editor), không tin dữ liệu trên máy
+  // kiểm tra quyền editor ở server (hàm is_editor), không tin dữ liệu trên máy.
+  // true / false = server trả lời rõ; null = chưa biết (mất mạng, lỗi máy chủ, mã hết hạn chưa gia hạn được) — không được đăng xuất vì null
   async function isEditor() {
     if (!session) return false;
     try {
       const res = await fetch(SB.url + "/rest/v1/rpc/is_editor", { method: "POST", headers: authHeaders(), body: "{}" });
-      return res.ok && (await res.json()) === true;
-    } catch (e) { return false; }
+      if (!res.ok) return null;
+      return (await res.json()) === true;
+    } catch (e) { return null; }
   }
 
   // ---- danh sách chuyến ----
@@ -233,7 +238,12 @@
   const meta = Object.fromEntries(TRIPS.map(t => [t.slug, t]));
   async function loadTrips() {
     try {
-      const q = cols => fetch(SB.url + `/rest/v1/trips?select=${cols}&order=created_at.asc`, { headers: authHeaders() });
+      // mã đăng nhập hỏng / hết hạn mà chưa gia hạn được (401): đọc lại bằng khoá khách (chỉ thiếu chuyến riêng tư), như db.js
+      const q = async cols => {
+        const url = SB.url + `/rest/v1/trips?select=${cols}&order=created_at.asc`;
+        const r = await fetch(url, { headers: authHeaders() });
+        return r.status === 401 && session ? fetch(url, { headers: { apikey: SB.anonKey, Authorization: "Bearer " + SB.anonKey } }) : r;
+      };
       const base = "id,slug,title,date_range,people_count,nights,is_public";
       let res = await q(base + ",cover_path");
       coverCol = res.ok;
@@ -256,22 +266,23 @@
   // ---- nút đăng nhập / đăng xuất ----
   const btn = document.getElementById("home-login"), dlg = document.getElementById("login-dlg"), form = document.getElementById("login-form");
   async function refreshAuthUi() {
+    await freshen();   // mã quá 1 giờ: gia hạn trước (trước đây không gia hạn → 401 → bị đăng xuất, sửa 23/12)
     const ok = await isEditor();
-    editorNow = ok;
-    if (session && !ok) saveSession(null);   // đăng nhập nhưng không phải editor: coi như chưa đăng nhập
-    acctEmail = session ? await userEmail() : "";
+    editorNow = ok === true;
+    if (session && ok === false) saveSession(null);   // server trả lời rõ: không phải editor → coi như chưa đăng nhập
+    acctEmail = session ? (await userEmail()) || session.email || "" : "";
     const who = SITE_EDITORS.find(e => e.email === acctEmail);
     if (!session) { btn.classList.remove("acct"); btn.textContent = "Đăng nhập"; btn.removeAttribute("aria-label"); btn.removeAttribute("title"); }
     btn.classList.toggle("in", !!session);
     document.getElementById("am-email").textContent = acctEmail;
     if (!session) acctMenu.hidden = true;
-    superNow = ok && await isSuper();
+    superNow = editorNow && await isSuper();
     document.getElementById("admin-open").hidden = !superNow;   // quản lý tài khoản: chỉ super admin
     if (session) {   // nút tài khoản: tên, vai trò, avatar chữ cái đầu, mũi tên (kiểu menu tham khảo)
       const name = who?.name || acctEmail || "Tài khoản";
       btn.classList.add("acct");
       // nút tài khoản gọn (người dùng chọn 23/12): chỉ avatar chữ cái đầu + mũi tên, cao bằng ⟳ / 🎨; tên + vai trò ở đầu menu
-      const role = superNow ? "admin" : "editor";
+      const role = superNow ? "admin" : editorNow ? "editor" : "chưa kiểm tra được quyền";   // null (mạng / máy chủ lỗi): không ghi nhầm là editor
       btn.setAttribute("aria-label", `Tài khoản: ${name} (${role})`); btn.title = `${name} · ${role}`;
       document.getElementById("am-name").textContent = `${name} · ${role}`;
       btn.innerHTML = `<span class="acct-av" aria-hidden="true">${esc(Array.from(name)[0] || "?").toUpperCase()}</span><svg class="acct-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
@@ -307,7 +318,9 @@
     msg.textContent = "Đang đăng nhập…";
     try {
       await login(form.elements.email.value, form.elements.password.value);
-      if (!(await isEditor())) { saveSession(null); msg.textContent = "Tài khoản này chưa có quyền sửa."; return; }
+      const ok = await isEditor();
+      if (ok === false) { saveSession(null); msg.textContent = "Tài khoản này chưa có quyền sửa."; return; }
+      if (ok === null) { msg.textContent = "Đã đăng nhập nhưng chưa kiểm tra được quyền sửa (mạng chập chờn). Thử lại sau ít phút."; refreshAuthUi(); return; }
       dlg.close(); refreshAuthUi();
     } catch (err) { msg.textContent = err.message; }
   });

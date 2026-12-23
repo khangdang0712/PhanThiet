@@ -50,13 +50,13 @@
 .adm-add-form { display: grid; gap: 8px; }
 .adm-add-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .adm-add-form input { font: inherit; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
-.adm-add { padding: 7px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.adm-add { padding: 7px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-act); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 .adm-add:disabled { opacity: .45; cursor: not-allowed; }
 .adm-body { display: grid; gap: 10px; max-height: 50vh; overflow: auto; }
 .adm-row { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .adm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .adm-head b { word-break: break-all; font-size: var(--fs-sm); }
-.adm-tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.adm-tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--act); color: var(--on-act); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 .adm-del { margin-left: auto; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--bad); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .adm-trips { display: grid; gap: 6px; }
 .adm-chk { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
@@ -84,5 +84,5 @@
 /* tiêu đề mục + nút Thêm chuyến cùng hàng (index.html: render) */
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 24px; }
 .sec-head h2 { margin: 0; }
-.new-trip-btn { padding: 6px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.new-trip-btn { padding: 6px 14px; border: 1px solid var(--act); border-radius: var(--r-pill); background: var(--act); color: var(--on-act); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .new-trip-btn[hidden] { display: none; }

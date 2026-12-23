@@ -87,6 +87,9 @@
 .tl-head .tl-time { line-height: 23px; }   /* bằng dòng đầu tiêu đề (17px × 1.35) */
 .tl-toggle { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tl-toggle:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; border-radius: 4px; }
+/* tên khung giờ bấm để mở / gập: dấu ▾ nhỏ cuối tên, xoay lên khi đang mở (người dùng chọn 23/12 — điện thoại không có rê chuột để biết bấm được) */
+.tl-toggle::after { content: "▾"; display: inline-block; margin-left: 6px; color: var(--muted); font-size: var(--fs-xs); transition: rotate .15s; }
+.tl-toggle[aria-expanded="true"]::after { rotate: 180deg; }
 /* nút "Xem ảnh": khung có ảnh (thấy được khi thẻ đang gập); đẩy sang phải */
 .tl-pics { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
 .tl-pics:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
@@ -292,7 +295,7 @@ body.map-full-open { overflow: hidden; }
 .map-locate:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 /* Chia sẻ vị trí với nhóm (core/v1/live.js, db/026): nút 📡 (sáng màu khi đang chia sẻ), vị trí bạn bè, hộp chia sẻ */
-.map-share.on { background: var(--act); color: var(--on-accent); border-color: var(--act); }
+.map-share.on { background: var(--act); color: var(--on-act); border-color: var(--act); }
 .fr-wrap { background: none; border: 0; }
 .fr-pin { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 3px solid var(--map-ring); border-radius: 50%;
   background: var(--c); color: var(--on-accent); font: var(--fw-bold) 15px/1 Arial, Helvetica, sans-serif; box-shadow: 0 1px 5px var(--map-shadow); box-sizing: border-box; }

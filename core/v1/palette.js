@@ -37,7 +37,10 @@
   function session() { try { return JSON.parse(ls.get("trip-auth") || "null"); } catch (e) { return null; } }
   async function rest(path, opts = {}) {
     const tok = session()?.access_token || SB.anonKey;
-    const res = await fetch(`${SB.url}/rest/v1/${path}`, { ...opts, headers: { apikey: SB.anonKey, Authorization: "Bearer " + tok, "Content-Type": "application/json", ...(opts.headers || {}) } });
+    const go = t => fetch(`${SB.url}/rest/v1/${path}`, { ...opts, headers: { apikey: SB.anonKey, Authorization: "Bearer " + t, "Content-Type": "application/json", ...(opts.headers || {}) } });
+    let res = await go(tok);
+    // đọc (GET) mà mã đăng nhập hết hạn / hỏng (401): đọc lại bằng khoá khách như db.js — trước đây lỗi 401 trong console mỗi lần mở trang sau 1 giờ
+    if (res.status === 401 && tok !== SB.anonKey && !opts.method) res = await go(SB.anonKey);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const text = await res.text();   // ghi với return=minimal trả về rỗng: không đọc JSON
     return text ? JSON.parse(text) : null;
