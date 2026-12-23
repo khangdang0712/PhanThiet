@@ -16,7 +16,9 @@ h1 { font-size: var(--fs-xl); line-height: 1.25; margin: 0 0 14px; }
 h1 span { white-space: nowrap; }
 /* tên chuyến và thông tin (số người, số đêm, ngày) nằm cùng một hàng, xuống dòng khi hết chỗ */
 .hero-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
-.hero-head h1 { margin: 0; flex: 0 0 auto; }
+.hero-head h1 { margin: 0; flex: 0 1 auto; min-width: 0; }
+/* căn giữa cả cụm tên chuyến + ✏️ và dòng ngày / người / đêm (người dùng thử 23/12); "Tab hiển thị" (công cụ) vẫn căn trái */
+.hero-head, .hero-meta { justify-content: center; text-align: center; }
 .trip-dates { margin: 0; }
 .trip-dates:empty { display: none; }
 .trip-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }

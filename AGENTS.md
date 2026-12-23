@@ -70,6 +70,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
   Chữ đặt trên nền `--sea` (màu nhấn) dùng `--on-sea` (nền tối tự đổi sang chữ tối), không dùng `--on-accent` — nền tối `--sea` sáng, chữ trắng khó đọc.
 - **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
+- **Đầu trang chuyến:** tên chuyến + ✏️ và dòng ngày / người / đêm căn giữa (người dùng chọn 23/12); dòng nút trên cùng và "Tab hiển thị" căn trái.
 - **Thanh cuộn:** mỏng, mờ, mềm (xem `core/v1/css/base.css`).
 - **Đang loading thì khoá thao tác** (người dùng yêu cầu 23/12): mọi việc gửi / tải dữ liệu phải chạy trong `busyStart()` / `busyEnd()` (hoặc `trackBusy`, `sbFetch` ghi đã tự có) — vòng xoay hiện và `uiLock` (ui.js) chặn mọi bấm / gõ tới khi xong. Bước chờ mạng đầu tiên của một thao tác lưu cũng phải nằm trong busy (vd `checkEditor`), không thì bấm 2 lần sẽ lưu 2 lần.
 - **Menu / chia sẻ / chạm giữ dùng hàm chung của ui.js** (người dùng chọn 23/12): menu nhanh từ đáy → `actionSheet()`; chia sẻ → `shareText()` với chữ soạn bằng hàm thuần trong logic.js; chạm giữ → `onLongPress()` (dòng kéo thả được thì dùng `hold` của SORTABLES trong edit.js). Bấm tab qua `goTab()` (nhớ vị trí cuộn từng tab).
