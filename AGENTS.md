@@ -99,6 +99,7 @@ core/v1/plan-ui.js            hộp "✨ Tự lên kế hoạch" 3 bước trong
 core/v1/provinces.js          gợi ý tỉnh thành (63 cũ / 34 mới) + điểm du lịch khi gõ ô địa danh; dùng ở trang chủ (Chuyến mới) và plan-ui.js (Tự lên kế hoạch)
 core/v1/datepick.js           chọn ngày đi (3 ô Ngày / Tháng / Năm) + "Đi mấy ngày" + dòng tóm tắt; dùng ở trang chủ (Chuyến mới, Sửa chuyến) và plan-ui.js
 core/v1/live.js               chia sẻ vị trí với nhóm (db/026): chỉ tải khi người đăng nhập là thành viên chuyến (initLive trong app.js); nút 📡 + vị trí bạn bè trên mọi bản đồ
+supabase/functions/read-receipt/  Edge Function đọc ảnh hoá đơn bằng AI (GEMINI_API_KEY / ANTHROPIC_API_KEY trong Supabase Secrets); nút "📷 Đọc hoá đơn" trong edit.js; xem docs/read-receipt.md
 core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
 manifest.webmanifest, sw.js   PWA: cài ra màn hình chính, service worker (cache file tĩnh, xem khi mất mạng); icon trong core/v1/media/icons/
 planner-config.js             cấu hình planner: khoá Geoapify, đơn giá giả định, tỷ lệ ngân sách, từ khoá lọc điểm tham quan

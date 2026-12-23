@@ -330,17 +330,87 @@ async function storageReqRaw(method, path, body, bucket) {
 }
 
 document.addEventListener("change", e => {
+  if (e.target.id !== "rc-ai-file") return;
+  const file = e.target.files[0]; e.target.value = "";
+  if (file) readReceipt(file);
+});
+
+document.addEventListener("change", e => {
   if (e.target.id !== "rc-file") return;
   for (const f of e.target.files) rcPending.push({ file: f, preview: URL.createObjectURL(f) });
   e.target.value = "";
   renderRcThumbs(); refreshCostForm();
 });
 
+/* ---------- Đọc hoá đơn bằng AI (Edge Function read-receipt, xem docs/read-receipt.md) ----------
+   ảnh gửi lên được gắn luôn vào khoản như ảnh hoá đơn; chỉ điền form, không tự lưu */
+let rcAi = null;   // kết quả đọc gần nhất (để bấm "Chia theo món")
+
+const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => no(new Error("không đọc được ảnh")); r.readAsDataURL(b); });
+
+async function readReceipt(file) {
+  const f = document.querySelector("#cost-dlg form"), box = $("rc-ai-res"); if (!f || !box) return;
+  const show = (html, bad) => { box.hidden = false; box.classList.toggle("err", !!bad); box.innerHTML = html; };
+  rcPending.push({ file, preview: URL.createObjectURL(file) }); renderRcThumbs(); refreshCostForm();
+  rcAi = null; show("Đang đọc hoá đơn…");
+  busyStart();
+  try {
+    if (!navigator.onLine) throw new Error("đang mất mạng");
+    if (!session) throw new Error("chưa đăng nhập");
+    const cfg = TRIP.supabase, image = await blobB64(await shrinkImage(file));
+    const res = await fetch(`${cfg.url}/functions/v1/read-receipt`, { method: "POST",
+      headers: { apikey: cfg.anonKey, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({ trip_id: TRIP.tripId, image, media_type: "image/jpeg" }) })
+      .catch(() => { throw new Error("không gọi được chức năng đọc hoá đơn — có thể chưa cài trên Supabase (read-receipt)"); });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 404) throw new Error("chưa cài chức năng đọc hoá đơn trên Supabase (read-receipt)");
+    if (!res.ok) throw new Error(d.error || `lỗi ${res.status}`);
+    if (!d.is_receipt) { show("Ảnh này không giống hoá đơn. Ảnh vẫn được gắn vào khoản; tự nhập số liệu nhé.", true); return; }
+    fillFromReceipt(f, d, show);
+  } catch (e) { show(`Không đọc được hoá đơn: ${esc(e.message)}. Ảnh vẫn được gắn vào khoản.`, true); }
+  finally { busyEnd(); }
+}
+
+// điền form theo kết quả: Thành tiền luôn điền; Ngày, Địa điểm chỉ điền khi ô còn trống
+function fillFromReceipt(f, d, show) {
+  const done = [], warn = [], total = Math.round(Number(d.total) || 0);
+  if (total > 0) { setMoney(f.elements.amount, total); done.push(`Thành tiền ${fmtVnd(total)}`); }
+  const ymd = String(d.date || "").match(/^\d{4}-(\d{2})-(\d{2})$/);
+  if (ymd) {
+    const di = ITINERARY.findIndex(x => { const q = dmOf(x.date); return q && q.d === +ymd[2] && q.m === +ymd[1]; });
+    if (di < 0) warn.push(`Ngày trên hoá đơn ${+ymd[2]}/${+ymd[1]} không thuộc chuyến.`);
+    else if (!f.elements.day.value) { f.elements.day.value = String(di + 1); done.push(`Ngày ${di + 1}`); }
+  }
+  const place = cleanGroupName(String(d.place || "").normalize("NFC")).slice(0, 120);
+  if (place && !f.elements.place.value.trim()) { f.elements.place.value = place; done.push(`Địa điểm ${place}`); }
+  const items = (Array.isArray(d.items) ? d.items : []).map(it => ({ label: cleanGroupName(String(it.label || "")).slice(0, 120), amount: Math.round(Number(it.amount) || 0) }))
+    .filter(it => it.amount > 0).slice(0, 60);
+  rcAi = { items, vat: Number(d.vat_percent) || 0, service: Number(d.service_percent) || 0 };
+  const extra = [rcAi.vat && `VAT ${rcAi.vat}%`, rcAi.service && `phí phục vụ ${rcAi.service}%`].filter(Boolean).join(", ");
+  if (d.note) warn.push(String(d.note));
+  show(`<p>${done.length ? `Đã điền: ${esc(done.join(" · "))}.` : "Chưa đọc được số liệu nào."} Xem lại rồi bấm Lưu.</p>` +
+    (warn.length ? `<p class="rc-ai-warn">${esc(warn.join(" "))}</p>` : "") +
+    (items.length > 1 ? `<button type="button" class="rc-ai-lines">Chia theo món (${items.length} món${extra ? ", " + esc(extra) : ""})</button>` : ""));
+  refreshCostForm();
+}
+
+// "Chia theo món": bật chia riêng theo dòng món, điền các món (mặc định cả nhóm dùng) và % VAT / phí phục vụ
+function receiptLines(el) {
+  const f = el.closest("form"); if (!f || !rcAi?.items.length) return;
+  f.elements.byshare.checked = true;
+  f.querySelector('input[name="sharemode"][value="lines"]').checked = true;
+  f.querySelector(".line-list").innerHTML = rcAi.items.map(l => lineHtml(l)).join("");
+  ADJ_KEYS.forEach(k => { f.elements[`adj-${k}`].value = rcAi[k] ? String(rcAi[k]).replace(".", ",") : ""; });
+  if (rcAi.vat || rcAi.service) f.querySelector(".adj-box").open = true;
+  el.remove();
+  refreshCostForm();
+}
+
 // row: khoản đang sửa; copy: dữ liệu điền sẵn cho khoản mới (nhân bản từ khoản khác, không kèm ảnh hoá đơn)
 function openCostDialog(row, copy) {
   editing = row || null;
   rcPending.forEach(p => URL.revokeObjectURL(p.preview));
-  rcPending = []; rcRemoved = [];
+  rcPending = []; rcRemoved = []; rcAi = null;
   const src = row || copy || null;   // có dữ liệu điền sẵn
   const kind = src ? src.kind : (costMode === "act" ? "actual" : "estimate");
   const r = src || { group_name: "", label: "", amount_vnd: "", payer_member_id: TRIP.primaryId || null, is_fund_payment: false, is_optional: false, excluded: [] };
@@ -351,6 +421,9 @@ function openCostDialog(row, copy) {
   costDialog().innerHTML = `<form method="dialog" class="cost-form" data-kind="${kind}"${copy?.time_label ? ` data-time="${esc(copy.time_label)}" data-day0="${copy.day_number || 0}"` : ""}>
     <h3>${row ? "Sửa" : "Thêm"} khoản ${kind === "actual" ? "thực tế" : "ước tính"}${copy ? " (bản sao)" : ""}</h3>
     ${copy ? `<p class="cost-copy-hint">Đã điền sẵn theo khoản cũ, sửa trường cần đổi rồi bấm Lưu. Ảnh hoá đơn không được sao chép.</p>` : ""}
+    <div class="rc-ai-box"><label class="rc-ai">📷 Đọc hoá đơn<input type="file" id="rc-ai-file" accept="image/*" hidden></label>
+      <small>Chụp hoặc chọn ảnh, web điền sẵn số tiền, ngày, quán.</small></div>
+    <div class="rc-ai-res" id="rc-ai-res" role="status" hidden></div>
     ${pickField("group", "Nhóm <span class=\"req\">*</span>", costGroups(), r.group_name)}
     <small class="grp-hint" id="grp-hint"></small>
     <div class="cost-duo">
@@ -1663,6 +1736,7 @@ const EDIT_CLICK = {
     } catch (e) { msg.textContent = "Không tắt được: " + e.message; }
   },
   ".note-save": el => saveNotes(el),
+  ".rc-ai-lines": el => receiptLines(el),
   // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống
   ".line-add": el => {
     const f = el.closest("form"); f.querySelector(".line-list").insertAdjacentHTML("beforeend", lineHtml());

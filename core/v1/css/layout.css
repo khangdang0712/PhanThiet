@@ -82,6 +82,11 @@ header { position: relative; }
 .vis-chip.on::before { content: "✓"; font-size: var(--fs-xs); }
 .vis-msg { width: 100%; color: var(--bad); font-size: var(--fs-xs); }
 
+/* thanh báo dưới đáy màn hình (app.js appNote): "Có bản cập nhật mới · Tải lại", "📴 Đang mất mạng…" */
+#app-notes { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 1500; display: grid; gap: 8px; max-width: 560px; margin: 0 auto; }
+.app-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--text); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--shadow-pop); }   /* màu đảo ngược: nổi trên cả nền sáng lẫn tối */
+.app-note span { flex: 1; min-width: 0; }
+.app-note button { flex: none; padding: 7px 12px; border: 0; border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 /* khung "🔒 Cần mã xem" (app.js lockCardHtml): thay nội dung tab Chi phí / Thành viên khi chuyến có mã xem mà máy này chưa có mã (db/043).
    Đặt ở đây vì dùng cho nhiều tab (CSS của từng tab chỉ tải khi mở tab đó) */
 .vk-lock { display: grid; gap: 10px; max-width: 520px; margin: 16px auto; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }

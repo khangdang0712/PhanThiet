@@ -17,8 +17,66 @@ const fmtMin = m => (m >= 60 ? Math.floor(m / 60) + " giờ " + (m % 60 ? (m % 6
 const letter = i => String.fromCharCode(65 + i);                  // 0 → A, 1 → B...
 const extLink = (href, html, cls) => `<a${cls ? ` class="${cls}"` : ""} href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
 const CORE_URL = new URL(".", document.currentScript.src);   // …/core/v1/ — để nạp file khi cần (directions.js)
-// PWA: đăng ký service worker ở gốc site (sw.js, ../../ tính từ core/v1/) sau khi trang tải xong; trình duyệt không hỗ trợ thì bỏ qua
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register(new URL("../../sw.js", CORE_URL)).catch(() => {}));
+/* ---------- PWA (22/12): service worker, báo có bản mới, báo mất mạng, nút / hướng dẫn cài app ---------- */
+// thanh báo nhỏ dưới đáy màn hình (#app-note): một dòng chữ + nút tuỳ chọn; dùng cho "có bản mới" và "mất mạng"
+// các thanh xếp chồng trong một khung #app-notes cố định ở đáy (không đè lên nhau)
+function appNote(id, html) {
+  let box = document.getElementById("app-notes"), el = document.getElementById(id);
+  if (!html) { el?.remove(); if (box && !box.children.length) box.remove(); return; }
+  if (!box) { box = Object.assign(document.createElement("div"), { id: "app-notes" }); document.body.appendChild(box); }
+  if (!el) { el = Object.assign(document.createElement("div"), { id, className: "app-note" }); el.setAttribute("role", "status"); box.appendChild(el); }
+  el.innerHTML = html;
+}
+// đăng ký sw.js ở gốc site (../../ tính từ core/v1/). Service worker mới nhận quyền (controllerchange) khi trang đang mở
+// → báo "Có bản cập nhật" để tải lại; mở lại app sau khi để nền thì hỏi máy chủ có bản mới không
+if ("serviceWorker" in navigator) addEventListener("load", async () => {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (had) appNote("app-update", `<span>Có bản cập nhật mới.</span><button type="button" class="app-reload">Tải lại</button>`);
+  });
+  try {
+    const reg = await navigator.serviceWorker.register(new URL("../../sw.js", CORE_URL));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  } catch (e) { /* không hỗ trợ / bị chặn: trang vẫn chạy bình thường */ }
+});
+// mất mạng: báo đang xem bản đã lưu (giờ lưu lấy từ dataSource.at); có mạng lại thì tắt báo và tải dữ liệu mới
+function netNote() {
+  if (navigator.onLine) { appNote("app-offline", ""); return; }
+  const at = dataSource?.at ? new Date(dataSource.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
+  appNote("app-offline", `<span>📴 Đang mất mạng — xem bản đã lưu${at ? ` lúc ${esc(at)}` : ""}. Chưa lưu được thay đổi.</span>`);
+}
+addEventListener("offline", netNote);
+addEventListener("online", () => { netNote(); loadItinerary().then(() => { renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); }).catch(() => {}); });
+addEventListener("load", netNote);
+// cài app: Android / Chrome có sự kiện beforeinstallprompt → nút "📲 Cài app" bấm là hiện hộp cài;
+// iPhone Safari không có sự kiện này → nút mở hướng dẫn "Chia sẻ → Thêm vào MH chính". Đang chạy như app đã cài thì không hiện
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let installEvt = null;
+function installBtn(show) {
+  let b = document.querySelector(".install-btn");
+  if (!show || isStandalone()) { b?.remove(); return; }
+  if (b) return;
+  const ref = document.querySelector(".reload-btn"); if (!ref) return;
+  b = Object.assign(document.createElement("button"), { type: "button", className: "install-btn" });
+  b.innerHTML = `📲<span> Cài app</span>`;   // màn hẹp chỉ còn biểu tượng (popups.css)
+  b.title = "Cài trang này ra màn hình chính như một ứng dụng"; b.setAttribute("aria-label", "Cài app");
+  ref.before(b);
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; installBtn(true); });
+addEventListener("appinstalled", () => { installEvt = null; installBtn(false); });
+addEventListener("load", () => { if (isIOS() && !isStandalone()) installBtn(true); });
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; installBtn(false); return; }
+  let dlg = $("install-dlg");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="install-dlg" class="cost-dlg map-choose"></dialog>`); dlg = $("install-dlg"); }
+  dlg.innerHTML = `<h3>Cài app lên iPhone</h3>
+    <ol class="install-steps"><li>Mở trang này bằng <b>Safari</b> (không phải Zalo / Messenger).</li>
+      <li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở dưới màn hình.</li>
+      <li>Chọn <b>Thêm vào MH chính</b>, rồi bấm <b>Thêm</b>.</li>
+      <li>Mở app từ biểu tượng vali trên màn hình chính. Lần đầu mở link mời hoặc nhập mã xem một lần.</li></ol>`;
+  addCloseX(dlg); dlg.showModal();
+}
 const store = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };   // localStorage có thể bị chặn
 const scrollToEl = (el, offset) => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset), behavior: "smooth" });
 const PHOTO_LIST = typeof PHOTOS !== "undefined" ? PHOTOS : [];
@@ -1672,7 +1730,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=38", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=39", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1745,6 +1803,7 @@ async function sbFetch(path, opts = {}) {
   const cfg = TRIP.supabase;
   // ghi cần đăng nhập; gọi hàm chỉ đọc (/rpc/, vd kiểm tra mã xem của khách) thì không cần
   if (opts.method && opts.method !== "GET" && !session && !path.includes("/rpc/")) throw new Error("chưa đăng nhập — đăng nhập lại rồi thử lưu");
+  if (opts.method && opts.method !== "GET" && !navigator.onLine) throw new Error("đang mất mạng — có mạng lại rồi thử lưu");
   const vk = viewKey();
   const res = await fetch(cfg.url + path, { ...opts, headers: { apikey: cfg.anonKey, Authorization: "Bearer " + (session?.access_token || cfg.anonKey),
     "Content-Type": "application/json", ...(vk ? { "x-trip-key": vk } : {}), ...(opts.headers || {}) } });
@@ -2510,12 +2569,15 @@ const tabFromHash = h => (TABS[h] ? h : placeIds.has(h) ? "phong" : null);
 
 /* ---------- Sự kiện: một bộ xử lý click cho cả trang, khớp selector đầu tiên theo thứ tự ---------- */
 const CLICKS = [
+  [".install-btn", () => installApp()],   // 📲 Cài app (đầu trang)
+  [".app-reload", () => location.reload()],   // thanh "Có bản cập nhật mới"
   [".vk-open", () => unlockView()],   // nhập mã xem (khung "Cần mã xem")
   [".vk-copy", el => EDIT_CLICK[".vk-copy"](el)],
   [".vk-new", el => EDIT_CLICK[".vk-new"](el)],
   [".vk-off", el => EDIT_CLICK[".vk-off"](el)],
   [".acct-vk", el => EDIT_CLICK[".acct-vk"](el)],   // công tắc mã xem trong hộp tài khoản
   [".vis-toggle", () => { visOpen = !visOpen; renderVisBar(); }],
+  [".rc-ai-lines", el => EDIT_CLICK[".rc-ai-lines"](el)],
   [".line-add", el => EDIT_CLICK[".line-add"](el)],
   [".line-del", el => EDIT_CLICK[".line-del"](el)],
   [".line-sum", el => EDIT_CLICK[".line-sum"](el)],

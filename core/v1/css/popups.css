@@ -230,6 +230,16 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .slot-est .ed-msg { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
 .slot-cost { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+/* Đọc hoá đơn bằng AI: nút ở đầu hộp Thêm khoản và dòng kết quả */
+.rc-ai-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rc-ai-box small { flex: 1 1 140px; color: var(--muted); font-size: var(--fs-xs); }
+.cost-form label.rc-ai { display: inline-flex; width: max-content; padding: 7px 12px; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); cursor: pointer; }
+.rc-ai-res { padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); }
+.rc-ai-res.err { color: var(--bad); }
+.rc-ai-res p { margin: 0; }
+.rc-ai-res p + p, .rc-ai-res p + button { margin-top: 6px; }
+.rc-ai-warn { color: var(--muted); }
+.rc-ai-lines { padding: 6px 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-form label.rc-add { display: inline-flex; width: max-content; padding: 7px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); color: var(--sea); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-cfm h3 { margin: 0; }
 .cost-cfm p { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
@@ -299,6 +309,12 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 /* nút ⟳ tải lại trang (thay F5 khi mở trong Zalo / Messenger): cùng kiểu với nút 🎨 */
 .reload-btn { border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-sm); font-weight: 700; line-height: 1; padding: 4px 9px; border-radius: var(--r-pill); cursor: pointer; margin-left: 6px; }
 .reload-btn:focus-visible { outline: 2px solid var(--on-hero); outline-offset: 2px; }
+/* 📲 Cài app (app.js installBtn): cùng kiểu nút ⟳, đứng đầu nhóm nút bên phải; chỉ hiện khi chưa cài */
+.install-btn { border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; line-height: 1; padding: 5px 9px; border-radius: var(--r-pill); cursor: pointer; margin-left: auto; white-space: nowrap; }
+.eyebrow:has(.install-btn) .reload-btn { margin-left: 6px; }
+@media (max-width: 400px) { .install-btn span { display: none; } }   /* màn hẹp: chỉ còn 📲 cho đầu trang khỏi tràn ngang */
+/* hướng dẫn cài trên iPhone */
+.install-steps { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 1.5; }
 .pal-sw + b { margin-left: 4px; }
 /* popup 🎨: tiêu đề nhóm "Hiệu ứng khi lưu" (người nhảy / vòng xoay) */
 .pal-h { margin: 14px 0 6px; font-size: var(--fs-sm); color: var(--muted); }

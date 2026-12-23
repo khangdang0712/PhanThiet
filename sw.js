@@ -37,7 +37,8 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate" && same) {
     e.respondWith((async () => {
       try {
-        const res = await fetch(req);
+        // no-cache: luôn hỏi lại máy chủ (304 nếu không đổi) — không dùng bản HTML trong bộ nhớ đệm HTTP, để số ?v= mới tới ngay
+        const res = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
         if (res.ok) put(req, res.clone());
         return res;
       } catch (err) {
