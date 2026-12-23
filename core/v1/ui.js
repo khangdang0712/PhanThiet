@@ -70,6 +70,9 @@ function toast(text, opts = {}) {
   box.replaceChildren(t);
   box._t = setTimeout(() => box.replaceChildren(), opts.ms || (opts.action ? 5000 : 2500));
 }
+// iPhone (Safari): trang phải có bộ nghe touchstart thì nút mới nhận trạng thái :active khi chạm (hiệu ứng bấm trong base.css)
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 /* ---------- Khoá thao tác khi đang tải / đang lưu (người dùng yêu cầu 23/12: đang loading không được thao tác sửa nào) ----------
    uiLock(true / false): app.js gọi cùng vòng "đang xử lý" (busyStart / busyEnd). Trong lúc khoá chặn mọi bấm, gõ, dán, kéo thả, gửi form
    trên trang và trong popup — kể cả bấm lần hai nút Lưu, mở hộp sửa khác khi dữ liệu đang tải lại. Vẫn cuộn được, vẫn bấm "Hoàn tác"
