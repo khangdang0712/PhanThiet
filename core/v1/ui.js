@@ -4,7 +4,9 @@
      đã có thay đổi chưa lưu (hiện dòng nhắc, không đóng); phím Esc trình duyệt tự đóng.
    • Nút "↑" lên đầu trang: hiện khi cuộn xuống sâu (người dùng yêu cầu 23/12).
    • toast(text, opts): thông báo nhỏ ở đáy ("Đã lưu ✓"), tự ẩn; deferAction(): xoá có "Hoàn tác" 5 giây (người dùng chọn 23/12).
-   CSS đi kèm: .dlg-dirty (popups.css), .to-top, .toast (layout.css). */
+   • uiLock(on): khoá mọi bấm / gõ trong lúc đang xử lý (app.js busyStart / busyEnd gọi; người dùng yêu cầu 23/12).
+   • actionSheet() tấm menu từ đáy, shareText() chia sẻ / chép, onLongPress() chạm giữ, setPullRefresh() kéo xuống để tải lại (app đã cài).
+   CSS đi kèm: .dlg-dirty (popups.css), .to-top, .toast (layout.css), html.ui-locked (base.css), .act-item, .ptr (layout.css). */
 function addCloseX(dlg) {
   if (dlg.querySelector(":scope > .dlg-x, :scope form > .dlg-x")) return;
   const x = document.createElement("button");
@@ -68,22 +70,142 @@ function toast(text, opts = {}) {
   box.replaceChildren(t);
   box._t = setTimeout(() => box.replaceChildren(), opts.ms || (opts.action ? 5000 : 2500));
 }
+/* ---------- Khoá thao tác khi đang tải / đang lưu (người dùng yêu cầu 23/12: đang loading không được thao tác sửa nào) ----------
+   uiLock(true / false): app.js gọi cùng vòng "đang xử lý" (busyStart / busyEnd). Trong lúc khoá chặn mọi bấm, gõ, dán, kéo thả, gửi form
+   trên trang và trong popup — kể cả bấm lần hai nút Lưu, mở hộp sửa khác khi dữ liệu đang tải lại. Vẫn cuộn được, vẫn bấm "Hoàn tác"
+   của toast, Esc vẫn đóng popup. Phòng treo mạng: khoá quá 30 giây thì tự mở (vòng xoay vẫn hiện tới khi xong). */
+let uiLocked = false, uiLockTimer = 0;
+function uiLock(on) {
+  uiLocked = !!on; clearTimeout(uiLockTimer);
+  document.documentElement.classList.toggle("ui-locked", uiLocked);
+  if (uiLocked) uiLockTimer = setTimeout(() => uiLock(false), 30000);
+}
+const lockFree = e => !uiLocked || e.target.closest?.("#toast-box");
+const lockStop = e => { if (lockFree(e)) return; e.preventDefault(); e.stopImmediatePropagation(); };
+for (const t of ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "submit", "beforeinput", "paste", "drop", "dragstart"])
+  document.addEventListener(t, lockStop, true);
+// phím: chỉ cho phím cuộn / chuyển ô / Esc
+const LOCK_KEYS = new Set(["Escape", "Tab", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+document.addEventListener("keydown", e => { if (!LOCK_KEYS.has(e.key)) lockStop(e); }, true);
+
 /* ---------- Xoá có Hoàn tác (thay hộp hỏi lại "Xoá?") ----------
    deferAction({ text, hide, run, undo }): hide() ẩn ngay trên trang → toast có "Hoàn tác" 5 giây → hết giờ mới run() (ghi database);
    bấm Hoàn tác → undo() hiện lại, không ghi gì. Chỉ một việc chờ tại một lúc: việc mới đến thì làm luôn việc cũ.
-   Rời trang / ẩn ứng dụng khi đang chờ → làm luôn (không mất thao tác xoá). run() lỗi → undo() + thông báo lỗi. */
+   Rời trang / ẩn ứng dụng khi đang chờ → gọi leave() (bản gửi ngay, không chờ mạng, fetch keepalive — trình duyệt vẫn gửi xong
+   dù trang đã đóng; thử 23/12: run() có bước chờ kiểm tra quyền nên tải lại trang là mất lệnh xoá). Không có leave thì làm run().
+   run() lỗi → undo() + thông báo lỗi. */
 let pendingAction = null;
-function deferAction({ text, hide, run, undo, ms = 5000 }) {
+function deferAction({ text, hide, run, leave, undo, ms = 5000 }) {
   flushAction();
   hide?.();
-  const me = pendingAction = { run, undo, timer: null };
+  const me = pendingAction = { run, leave, undo, timer: null };
   me.timer = setTimeout(() => flushAction(me), ms);
   toast(text, { ms, action: { label: "Hoàn tác", fn: () => { if (pendingAction !== me) return; clearTimeout(me.timer); pendingAction = null; undo?.(); toast("Đã hoàn tác"); } } });
 }
-function flushAction(only) {
+function flushAction(only, leaving) {
   const a = pendingAction; if (!a || (only && a !== only)) return;
   clearTimeout(a.timer); pendingAction = null;
+  if (leaving && a.leave) { try { Promise.resolve(a.leave()).catch(() => {}); } catch { /* trang đang đóng: không còn chỗ báo lỗi */ } return; }
   Promise.resolve().then(a.run).catch(e => { a.undo?.(); toast("Không thực hiện được: " + (e?.message || e), { kind: "err", ms: 5000 }); });
 }
-addEventListener("pagehide", () => flushAction());
-document.addEventListener("visibilitychange", () => { if (document.hidden) flushAction(); });
+addEventListener("pagehide", () => flushAction(null, true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushAction(null, true); });
+
+/* ---------- Tấm menu từ đáy màn hình (người dùng chọn 23/12: chạm giữ một khung giờ để mở menu nhanh) ----------
+   actionSheet(title, html): html là các nút có class "act-item" + class hành động của trang (vd "act-item sl-edit") — bộ bấm chung
+   của trang (CLICKS trong app.js) vẫn xử lý theo class như ở chỗ khác; bấm một mục là tấm tự đóng. Kiểu dùng chung với tấm "☰ Thêm". */
+function actionSheet(title, html) {
+  let dlg = document.getElementById("act-sheet");
+  if (!dlg) {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="act-sheet" class="cost-dlg tab-sheet act-sheet"></dialog>`);
+    dlg = document.getElementById("act-sheet");
+    dlg.addEventListener("click", e => { if (e.target.closest(".act-item")) dlg.close(); });
+  }
+  dlg.innerHTML = `<div class="cost-cfm"><h3></h3><div class="tab-sheet-list act-list">${html}</div></div>`;
+  dlg.querySelector("h3").textContent = title;
+  addCloseX(dlg); dlg.showModal();
+}
+
+/* ---------- Chia sẻ (người dùng chọn 23/12) ----------
+   shareText({ title, text, url }): mở bảng chia sẻ của điện thoại (Zalo, Messenger…); máy không có (máy tính) thì chép vào bộ nhớ tạm + toast. */
+async function shareText({ title, text, url }) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); return; }
+    catch (e) { if (e?.name === "AbortError") return; }   // người dùng tự đóng bảng chia sẻ
+  }
+  try { await navigator.clipboard.writeText([text, url].filter(Boolean).join("\n")); toast("Đã chép — dán vào Zalo / Messenger để gửi"); }
+  catch { toast("Không chép được: trình duyệt chặn quyền chép", { kind: "err", ms: 4000 }); }
+}
+
+/* ---------- Chạm giữ (người dùng chọn 23/12) ----------
+   onLongPress(selector, fn, { ms, skip }): giữ yên ~0,5 giây trên phần tử khớp selector → fn(phần tử); chuột phải trên máy tính cũng mở.
+   Vuốt (di quá 8px) là cuộn trang, không tính. skip(el, e) → true thì bỏ qua (vd dòng kéo thả được: edit.js tự mở khi giữ rồi nhả tay).
+   Cú nhả tay ngay sau khi mở không thành cú bấm (không mở / gập khung, không bấm nhầm mục trong tấm menu vừa hiện). */
+let lpFired = 0, ptrDown = false, lpSwallow = false;
+// bỏ cú bấm sinh ra khi nhả ngón tay đang giữ (menu vừa mở dưới ngón tay); dùng chung cho edit.js (giữ dòng kéo thả)
+function swallowClick() { lpSwallow = ptrDown; }
+document.addEventListener("pointerdown", () => { ptrDown = true; lpSwallow = false; }, true);
+document.addEventListener("pointerup", () => { ptrDown = false; if (lpSwallow) setTimeout(() => { lpSwallow = false; }, 60); }, true);
+document.addEventListener("pointercancel", () => { ptrDown = false; lpSwallow = false; }, true);
+document.addEventListener("click", e => { if (lpSwallow) { lpSwallow = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+function onLongPress(sel, fn, { ms = 500, skip } = {}) {
+  let p = null;
+  const fire = el => { lpFired = Date.now(); swallowClick(); navigator.vibrate?.(15); fn(el); };
+  document.addEventListener("pointerdown", e => {
+    if (e.button > 0 || uiLocked) return;
+    const el = e.target.closest?.(sel); if (!el || skip?.(el, e)) return;
+    clearTimeout(p?.t);
+    p = { x: e.clientX, y: e.clientY, t: setTimeout(() => { p = null; fire(el); }, ms) };
+  });
+  document.addEventListener("pointermove", e => { if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) { clearTimeout(p.t); p = null; } });
+  const end = () => { if (p) { clearTimeout(p.t); p = null; } };
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+  document.addEventListener("contextmenu", e => {
+    const el = e.target.closest?.(sel); if (!el || skip?.(el, e)) return;
+    e.preventDefault(); end();
+    if (Date.now() - lpFired > 800) fire(el);   // Android: giữ lâu vừa mở bằng hẹn giờ thì thôi
+  });
+}
+
+/* ---------- Kéo xuống để tải lại (người dùng chọn 23/12) ----------
+   Chỉ khi mở bằng app đã cài (màn hình chính, không có nút tải lại của trình duyệt); trong trình duyệt thì để trình duyệt tự lo.
+   Ở đầu trang kéo xuống ~60px rồi nhả → gọi hàm đã đăng ký (setPullRefresh; trang chuyến: tải lại dữ liệu tại chỗ), mặc định tải lại trang.
+   Không bắt khi đang mở popup, đang khoá thao tác, hay kéo trên bản đồ / bảng cuộn ngang. CSS .ptr trong layout.css. */
+let ptrFn = () => location.reload();
+function setPullRefresh(fn) { ptrFn = fn; }
+(() => {
+  const PULL = 60, MAX = 90;
+  const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let st = null, ind = null;
+  const draw = d => {
+    if (!ind) { ind = Object.assign(document.createElement("div"), { className: "ptr" }); ind.setAttribute("aria-hidden", "true"); document.body.appendChild(ind); }
+    ind.textContent = d >= PULL ? "↻" : "↓";
+    ind.classList.toggle("ready", d >= PULL);
+    ind.style.transform = `translate(-50%, ${d - 44}px) rotate(${Math.min(d / PULL, 1) * 180}deg)`;
+    ind.hidden = d <= 0;
+  };
+  addEventListener("touchstart", e => {
+    st = null;
+    if (e.touches.length !== 1 || scrollY > 0 || uiLocked || !standalone() || document.querySelector("dialog[open]")) return;
+    if (e.target.closest?.(".leaflet-container, .table-wrap, .day-nav, .opt-chips")) return;
+    st = { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false };
+  }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (!st) return;
+    const t = e.touches[0], dy = t.clientY - st.y, dx = t.clientX - st.x;
+    if (!st.on) {
+      if (dy > 10 && dy > Math.abs(dx) * 1.5 && scrollY <= 0) st.on = true;
+      else { if (Math.abs(dx) > 10 || dy < -10) st = null; return; }
+    }
+    e.preventDefault();   // đang kéo: không cuộn / nảy trang
+    st.d = Math.min(MAX, Math.max(0, (dy - 10) * 0.5)); draw(st.d);
+  }, { passive: false });
+  const end = () => {
+    if (!st) return; const go = st.on && st.d >= PULL; st = null;
+    if (ind) { ind.hidden = true; ind.classList.remove("ready"); }
+    if (go) ptrFn();
+  };
+  addEventListener("touchend", end);
+  addEventListener("touchcancel", () => { if (st) st.d = 0; end(); });
+})();

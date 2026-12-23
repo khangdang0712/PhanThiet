@@ -46,7 +46,8 @@ function netNote() {
   appNote("app-offline", `<span>📴 Đang mất mạng — xem bản đã lưu${at ? ` lúc ${esc(at)}` : ""}. Chưa lưu được thay đổi.</span>`);
 }
 addEventListener("offline", netNote);
-addEventListener("online", () => { netNote(); loadItinerary().then(() => { renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); }).catch(() => {}); });
+// có mạng lại: tải lại dữ liệu; người sửa thì hiện "đang xử lý" và khoá thao tác tới khi vẽ xong (không sửa trên bản cũ)
+addEventListener("online", () => { netNote(); reloadData(canEdit()).catch(() => {}); });
 addEventListener("load", netNote);
 // cài app: Android / Chrome có sự kiện beforeinstallprompt → nút "📲 Cài app" bấm là hiện hộp cài;
 // iPhone Safari không có sự kiện này → nút mở hướng dẫn "Chia sẻ → Thêm vào MH chính". Đang chạy như app đã cài thì không hiện
@@ -307,10 +308,6 @@ const hasPlace = sl => !!((sl.ll && sl.map) || sl.choices?.some(c => (c.ll && c.
 // nút "Bản đồ" của một khung: mở hộp bản đồ nhỏ ngay tại chỗ (giống hộp Chỉ đường), không đổi tab, không cuộn trang.
 // Hiện điểm của khung (lựa chọn đang xem / đã chốt; tuyến nhiều điểm thì cả tuyến, đánh số), kèm Chỉ đường và Mở Google Maps.
 let placeMap = null;
-// nút "🗺 Bản đồ" duy nhất của một khung (gộp Bản đồ + Chỉ đường, người dùng chọn 16/12, 17/12): bấm là mở thẳng hộp Chỉ đường
-function btnPlace(sl, di, si, cls = "btn-map") {
-  return placeTarget(sl, di, si) ? `<button type="button" class="${cls} map-go" data-d="${di}" data-s="${si}" aria-label="${esc(`Bản đồ, chỉ đường tới ${sl.title}`)}">🗺 Bản đồ</button>` : "";
-}
 // điểm đến của nút Bản đồ (gộp với Chỉ đường, người dùng yêu cầu 17/12): khung có địa chỉ thì chính khung;
 // khung có lựa chọn A/B/C thì lựa chọn đang xem / đã chốt (tuyến nhiều điểm: điểm cuối có toạ độ)
 function placeTarget(sl, di, si) {
@@ -321,6 +318,38 @@ function placeTarget(sl, di, si) {
   const st = [...(c.stops || [])].reverse().find(x => x.ll || x.map);
   return st ? { ...st, name: st.name } : null;
 }
+/* ---------- Chia sẻ khung giờ / ngày (người dùng chọn 23/12) ----------
+   chữ soạn bằng TripLogic.shareSlotText / shareDayText (logic.js); gửi qua shareText (ui.js): bảng chia sẻ của điện thoại, máy tính thì chép.
+   Link kèm theo là trang chuyến (bỏ ?today= đang thử); chuyến có mã xem thì người nhận vẫn cần mã. */
+function tripShareUrl() {
+  const q = new URLSearchParams(location.search); q.delete("today");
+  return location.origin + location.pathname + (q.toString() ? "?" + q : "");
+}
+function shareSlot(di, si) {
+  const day = ITINERARY[di], sl = day?.slots?.[si]; if (!sl) return;
+  const t = placeTarget(sl, di, si), c = sl.choices?.[variantOf(di, si)];
+  shareText({ title: `${TRIP.title} · ${sl.title}`, url: tripShareUrl(),
+    text: TripLogic.shareSlotText({ trip: TRIP.title, day: day.day, date: shortDate(day.date || ""), time: sl.time, title: sl.title, place: c?.name || t?.name, map: t ? pointUrl(t) : "" }) });
+}
+function shareDay(di) {
+  const day = ITINERARY[di]; if (!day) return;
+  shareText({ title: `${TRIP.title} · ${day.day}`, url: tripShareUrl(),
+    text: TripLogic.shareDayText({ trip: TRIP.title, day: day.day, date: shortDate(day.date || ""), theme: day.theme, slots: day.slots.map(sl => ({ time: sl.time, title: sl.title })) }) });
+}
+// chạm giữ một khung giờ (hoặc chuột phải) → tấm menu nhanh: Sửa (người sửa), Chỉ đường, Google Maps, Gợi ý khác (người sửa), Chia sẻ.
+// Người sửa: giữ yên rồi nhả tay (không kéo) — giữ rồi kéo vẫn là đổi thứ tự (edit.js SORTABLES hold)
+function openSlotMenu(di, si) {
+  const sl = ITINERARY[di]?.slots?.[si]; if (!sl) return;
+  const t = placeTarget(sl, di, si), ed = canEditItin() && sl._id, at = `data-d="${di}" data-s="${si}"`;
+  actionSheet([sl.time, sl.title].filter(Boolean).join(" · "), [
+    ed ? `<button type="button" class="act-item sl-edit" ${at}>✏️ Sửa khung giờ</button>` : "",
+    t ? btnDir(t, { d: di, s: si }, "🧭 Chỉ đường", "act-item") : "",
+    t ? extLink(pointUrl(t), "📍 Mở Google Maps", "act-item") : "",
+    ed ? `<button type="button" class="act-item sl-sug" ${at}>✨ Gợi ý lựa chọn khác</button>` : "",
+    `<button type="button" class="act-item share-slot" ${at}>📤 Chia sẻ</button>`].join(""));
+}
+onLongPress("#itinerary li.tl", li => openSlotMenu(currentDay, +li.dataset.s),
+  { skip: (li, e) => !!li.querySelector(".drag-handle") || !!e.target.closest("input, textarea, select, a, .tl-more, .sl-wrap") });
 // bấm Bản đồ: mở thẳng hộp Chỉ đường (có bản đồ + đường đi) tới điểm của khung; không có điểm nào thì hộp bản đồ nhỏ như cũ
 // bấm Bản đồ: hỏi mở Google Maps hay xem ngay trên web (hộp #map-choose) (người dùng yêu cầu 22/12). Google Maps là link thường (tab mới / app Maps)
 function openMapPick(di, si) {
@@ -401,6 +430,7 @@ function renderDay(i) {
   // một hàng công cụ nhỏ: bản đồ, mở / gập tất cả; editor thêm sửa ngày, thêm khung giờ, gợi ý chỉnh lịch
   const bar = [mapHasPoints() ? `<button type="button" class="jump-map">🗺 Bản đồ</button>` : "",
     d.slots.length ? `<button type="button" class="tl-all">▾ Mở hết</button>` : "",
+    d.slots.length ? `<button type="button" class="share-day" data-d="${i}" aria-label="Chia sẻ lịch ${esc(d.day)}">📤<span class="sd-lbl"> Chia sẻ</span></button>` : "",
     // việc sửa gộp vào một nút "✏️ Sửa lịch ▾" (người dùng yêu cầu 23/12: thanh ngày quá nhiều nút); menu dùng chung kiểu "⋯" của khung giờ
     edit ? `<span class="sl-wrap day-wrap"><button type="button" class="sl-more day-more" aria-expanded="false" aria-haspopup="menu">✏️ Sửa lịch ▾</button>
       <span class="sl-pop" role="menu" hidden>${edit ? `<button type="button" class="sl-add" data-d="${i}">＋ Thêm khung giờ</button>
@@ -483,12 +513,16 @@ function renderToday() {
   const shownIdx = new Set([cur?.i, slots.indexOf(next)].filter(x => x != null && x >= 0));
   const estToday = (TRIP.costRows || []).filter(r => r.kind === "estimate" && r.day_number === di + 1).reduce((a, r) => a + (Number(r.amount_vnd) || 0), 0);
   // gọn: "2g 15p", "2g", "40p"
-  const fmtLeft = m => (m >= 60 ? `${Math.floor(m / 60)}g${m % 60 ? ` ${m % 60}p` : ""}` : `${m}p`);
+  const fmtLeft = m => (m >= 60 ? `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ""}` : `${m} phút`);
   const nextMin = next ? minOf(next.time) : null, left = nextMin != null ? nextMin - nowMin : null;
   const pics = sl => (sl.images?.length || 0) + (sl.choices || []).reduce((a, c) => a + (c.images?.length || 0), 0);
-  // thao tác của khung: 🗺 Bản đồ (trong đó có Chỉ đường), Xem ảnh (khung có lựa chọn A/B/C thì bấm ô lựa chọn để xem ảnh)
-  const acts = (sl, si) => [btnPlace(sl, di, si, "today-btn"),
-    pics(sl) && !sl.choices?.length ? `<button type="button" class="tl-pics today-btn" data-d="${di}" data-s="${si}">Xem ảnh</button>` : ""].filter(Boolean).join("");
+  // thao tác của khung (người dùng chọn 23/12): 🧭 Chỉ đường bấm một lần là mở chỉ đường trong trang, 📍 Google Maps, 📤 Chia sẻ;
+  // Xem ảnh (khung có lựa chọn A/B/C thì bấm ô lựa chọn để xem ảnh)
+  const go = (sl, si) => { const t = placeTarget(sl, di, si);
+    return t ? btnDir(t, { d: di, s: si }, "🧭 Chỉ đường", "today-btn today-dir") + extLink(pointUrl(t), `📍 <span class="gm-long">Google </span>Maps`, "today-btn") : ""; };
+  const share = si => `<button type="button" class="today-btn share-slot" data-d="${di}" data-s="${si}" aria-label="Chia sẻ khung giờ này">📤</button>`;
+  const acts = (sl, si) => [go(sl, si),
+    pics(sl) && !sl.choices?.length ? `<button type="button" class="tl-pics today-btn" data-d="${di}" data-s="${si}">Xem ảnh</button>` : "", share(si)].filter(Boolean).join("");
   // đang diễn ra: nhãn có chấm nhấp nháy; giờ + "còn … tới khung sau" một hàng; đủ ghi chú, lựa chọn A/B/C, thao tác
   const curCard = (sl, si) => `<article class="today-card now">
       <div class="today-top"><p class="today-label"><span class="today-dot" aria-hidden="true"></span>Đang diễn ra</p>
@@ -498,12 +532,12 @@ function renderToday() {
       ${sl.choices?.length ? slotSummary(sl, si, di) : ""}
       ${acts(sl, si) ? `<div class="today-acts">${acts(sl, si)}</div>` : ""}
     </article>`;
-  // tiếp theo: gọn — giờ + "sau …", tiêu đề; 🗺 Bản đồ và "Xem ghi chú" cùng một hàng
-  const nextCard = (sl, si) => `<article class="today-card next">
+  // tiếp theo: giờ + "sau …", tiêu đề; Chỉ đường, Google Maps, Chia sẻ, "Xem ghi chú". Chưa có khung đang diễn ra thì thẻ nổi bật (solo)
+  const nextCard = (sl, si) => `<article class="today-card next${cur ? "" : " solo"}">
       <div class="today-top"><p class="today-label">Tiếp theo</p>
       ${left != null ? `<p class="today-time">sau ${fmtLeft(left)}</p>` : ""}</div>
       <h3>${sl.time ? `<span class="today-h-time">${esc(sl.time)}</span>` : ""}${esc(sl.title)}</h3>
-      ${btnPlace(sl, di, si) || sl.note ? `<div class="today-acts today-row">${btnPlace(sl, di, si, "today-btn")}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary><p class="today-note">${esc(sl.note)}</p></details>` : ""}</div>` : ""}
+      <div class="today-acts today-row">${go(sl, si)}${share(si)}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary><p class="today-note">${esc(sl.note)}</p></details>` : ""}</div>
     </article>`;
   // các khung khác trong ngày: mở sẵn, khung đã qua mờ; bấm một khung → mở khung đó ở tab Lịch trình
   const rest = slots.map((sl, i) => ({ sl, i })).filter(x => !shownIdx.has(x.i));
@@ -676,11 +710,12 @@ async function fetchTrip() {
   if (typeof TripSheet === "undefined") await loadScript(new URL("sheet.js?v=12", CORE_URL));   // dự phòng: chỉ tải khi cần
   return { d: await Promise.race([TripSheet.load(TRIP.sheet), timeout(8000)]), src: "sheet" };
 }
-async function loadItinerary() {
+async function loadItinerary({ fresh } = {}) {
   if (!(TRIP.supabase || TRIP.sheet)) return;
-  // có bản đã lưu trên máy thì hiện ngay (không phải chờ mạng), rồi tải bản mới và thay vào
+  // có bản đã lưu trên máy thì hiện ngay (không phải chờ mạng), rồi tải bản mới và thay vào; fresh = đang có dữ liệu trên trang (tải lại) thì không vẽ bản lưu
   const cached = store(() => JSON.parse(localStorage.getItem(SHEET_CACHE_KEY)), null);
-  if (cached?.d) {
+  if (fresh) { /* giữ nguyên trang tới khi có bản mới */ }
+  else if (cached?.d) {
     applyItinerary(cached.d, "cache", cached.at);
     renderItinerary(); renderCosts(); renderPhotos(); renderRooms();
   } else {
@@ -698,6 +733,18 @@ async function loadItinerary() {
     dataSource.failed = true;
   }
 }
+// tải lại dữ liệu chuyến tại chỗ, vẽ lại các tab (có mạng lại; kéo xuống để tải lại trong app đã cài).
+// lock = hiện "đang xử lý" + khoá thao tác tới khi vẽ xong (người sửa không sửa trên bản cũ). Trả về true nếu lấy được bản mới.
+async function reloadData(lock = true) {
+  const run = async () => {
+    dataSource.failed = false;
+    await loadItinerary({ fresh: true });
+    renderHeader(); renderRooms(); renderItinerary(); renderCosts(); renderPhotos(); renderMembersTab();
+    return !dataSource.failed;
+  };
+  return lock ? trackBusy(run()) : run();
+}
+setPullRefresh(() => reloadData().then(ok => toast(ok ? "Đã tải dữ liệu mới ✓" : "Không tải được dữ liệu mới — đang xem bản lưu trên máy", ok ? {} : { kind: "err", ms: 4000 })));
 // Chỉ hiện khi có vấn đề: không tải được Sheet, hoặc Sheet có dòng điền sai
 function dataSourceNote() {
   document.querySelectorAll(".data-src").forEach(el => el.remove());
@@ -1208,7 +1255,7 @@ let payLoading = null;
 const payEligible = () => !!session && dataSource.src === "supabase" && TRIP.payments !== undefined && (isEditorNow || !!myMemberId);
 async function initPay() {
   if (!payEligible()) return;
-  payLoading ||= loadScript(new URL("payments.js?v=5", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
+  payLoading ||= loadScript(new URL("payments.js?v=6", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
   await payLoading;
   window.TripPay?.render();
 }
@@ -1682,22 +1729,24 @@ function memberTables(items, members) {
   }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   lastSettle = { rows, total, n };
+  // hàng "Chú thích" (bên phải: ↻ Xem ngang, chỉ dạng Bảng trên điện thoại); hướng dẫn kéo cột nằm trong Chú thích (người dùng chọn 23/12)
+  const colHint = canEdit() && partial.length > 1 ? "Kéo tiêu đề cột khoản sang trái / phải để đổi thứ tự cột (điện thoại: giữ yên tiêu đề một chút rồi kéo)." : "";
   lastTables = { rest: `
     <div class="settle-view" data-view="${settleView}">
     <div class="view-bar"><div class="mode-seg">
       <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
-      <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div>
-      <button type="button" class="rot-open">↻ Xem ngang</button></div>
+      <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div></div>
     <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
-    ${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
+    <div class="how-row">${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
       <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.</p>
       <p><b class="owe">Cần phải đóng</b>: Tổng/người − Ứng trước${hasSent ? " − Đã chuyển (phiếu chuyển khoản đã xác nhận)" : ""}.</p>
       <ul class="how-list">
         <li><b class="owe">Cần phải đóng</b>: còn phải đóng thêm.</li>
         <li><b class="ok">Hoàn lại</b>: chi dư, sẽ được trả lại.</li>
       </ul>
-      ${exampleNote(rows, holderM)}</div></details>` : ""}
-    ${canEdit() && partial.length > 1 ? `<p class="col-hint">Kéo tiêu đề cột khoản sang trái / phải để đổi thứ tự cột (điện thoại: giữ yên tiêu đề một chút rồi kéo).</p><p class="col-order-msg" id="col-order-msg" role="alert"></p>` : ""}
+      ${exampleNote(rows, holderM)}${colHint ? `<p class="col-hint">${colHint}</p>` : ""}</div></details>` : colHint ? `<p class="col-hint">${colHint}</p>` : ""}
+      <button type="button" class="rot-open">↻ Xem ngang</button></div>
+    ${canEdit() && partial.length > 1 ? `<p class="col-order-msg" id="col-order-msg" role="alert"></p>` : ""}
     <div class="table-wrap desk">${people}</div>
     <div class="settle-cards">${shown.map(r => {
       const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Cần phải đóng", v] : v < -0.5 ? ["refund", "Hoàn lại", -v] : ["zero", "Đã đủ", 0];
@@ -1838,7 +1887,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=73", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=75", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 function loadSession() { session = store(() => JSON.parse(localStorage.getItem(AUTH_KEY)), null); }
@@ -1867,6 +1916,7 @@ const BUSY_ART = {
 function busyStart() {
   if (busyN++) return;
   clearTimeout(busyOff);
+  uiLock(true);   // đang xử lý / tải lại: không cho thao tác gì (ui.js)
   let sp = $("busy-spin");
   if (!sp) {
     // khung loading: người nhảy đã tách nền (media/loading.webp, ảnh động WebP nền trong suốt, 26 khung, 83 KB) lặp lại;
@@ -1899,6 +1949,7 @@ function busyEnd() {
   busyOff = setTimeout(() => {
     const sp = $("busy-spin"); if (sp) sp.hidden = true;
     busyMark?.classList.remove("is-busy"); busyMark?.removeAttribute("aria-busy"); busyMark = null;
+    uiLock(false);
   }, 250);
 }
 const trackBusy = p => { busyStart(); return Promise.resolve(p).finally(busyEnd); };
@@ -1947,7 +1998,14 @@ async function doRefreshSession() {
   const j = await res.json();
   saveSession({ ...session, access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at });
 }
+// phần sửa đã tải (editReady) thì mọi lần gọi đều là lúc bấm lưu / xoá: bật "đang xử lý" + khoá thao tác ngay từ đầu,
+// không thì bấm Lưu 2 lần trong lúc đang hỏi quyền sẽ lưu 2 lần (thử 23/12 trên Đà Lạt: ra 2 khoản trùng). Lúc mở trang (chưa tải) thì không hiện.
 async function checkEditor() {
+  if (!editReady) return checkEditorRaw();
+  busyStart();
+  try { await checkEditorRaw(); } finally { busyEnd(); }
+}
+async function checkEditorRaw() {
   // không đặt isEditorNow = false trước khi hỏi server: nếu lần kiểm tra lỗi mạng giữa lúc lưu thì tab không bị đổi (vd từ Chi phí sang Hôm nay)
   if (!session || dataSource.src !== "supabase") { isEditorNow = false; return; }
   try {
@@ -2675,7 +2733,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=184` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=192` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2729,6 +2787,16 @@ function showTab(name, push) {
   if (name === "lichsu" && tabLoaded.lichsu && editReady && typeof hsLoad === "function") hsLoad(true);   // mở lại tab: tải nhật ký mới nhất
   if (push) store(() => history.replaceState(null, "", name === "lichtrinh" ? location.pathname + location.search : "#" + name));
 }
+// bấm tab (thanh tab / tấm "☰ Thêm"): nhớ vị trí cuộn của tab đang xem, mở tab kia ở đúng chỗ đã xem lần trước (trong lúc mở trang);
+// bấm lại tab đang mở thì cuộn lên đầu (người dùng chọn 23/12)
+const tabScroll = {};
+function goTab(name) {
+  const prev = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
+  if (prev === name) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (prev) tabScroll[prev] = window.scrollY;
+  showTab(name, true);
+  window.scrollTo({ top: tabScroll[name] || 0 });
+}
 const placeIds = new Set(PLACES.map(p => p.id));
 const tabFromHash = h => (TABS[h] ? h : placeIds.has(h) ? "phong" : null);
 
@@ -2762,8 +2830,10 @@ const CLICKS = [
   [".money-chip", el => { const inp = el.parentElement.parentElement.querySelector(".money-input"); if (inp) setMoney(inp, +el.dataset.v); }],
   [".money-clear", el => { const inp = el.closest(".money-box").querySelector(".money-input"); setMoney(inp, 0); inp.focus(); }],
   [".tab-more", () => openTabSheet()],   // ☰ Thêm (thanh tab dưới đáy, điện thoại) — trước ".tab"
-  [".tab-sheet-btn", el => { $("tab-sheet").close(); showTab(el.dataset.k, true); window.scrollTo({ top: 0 }); }],
-  [".tab", el => { showTab(el.id.replace("tabbtn-", ""), true); window.scrollTo({ top: 0 }); }],
+  [".tab-sheet-btn", el => { $("tab-sheet").close(); goTab(el.dataset.k); }],
+  [".tab", el => goTab(el.id.replace("tabbtn-", ""))],
+  [".share-slot", el => shareSlot(+el.dataset.d, +el.dataset.s)],   // 📤 Chia sẻ khung giờ (Hôm nay, menu chạm giữ)
+  [".share-day", el => shareDay(+el.dataset.d)],                   // 📤 Chia sẻ cả ngày (thanh ngày)
   [".dir-go", el => openDirections(el)],                                                        // trước [data-from]
   [".st-suggest", () => openStaySuggest()],
   [".st-find", () => findStaySuggest()],
@@ -2959,7 +3029,6 @@ const CLICKS = [
   [".sim-apply", () => { const d = $("sim-date").value, t = $("sim-time").value; if (d) setSimNow(d + "T" + (t || "12:00")); }],
   [".sim-reset", () => setSimNow(null)],   // nút Đóng nhỏ dưới cùng hộp bản đồ
   [".tl-map", el => openMapPick(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
-  [".map-go", el => openMapPick(+el.dataset.d, +el.dataset.s)],
   [".mp-web", el => { el.closest("dialog").close(); openPlaceDir(el, +el.dataset.d, +el.dataset.s); }],   // chọn "Xem trên web" trong hộp Bản đồ
   [".mp-gg", el => el.closest("dialog").close()],   // mở Google Maps (link mở tab mới) rồi đóng hộp   // 🗺 Bản đồ = mở thẳng Chỉ đường
   [".tl-pics", el => {

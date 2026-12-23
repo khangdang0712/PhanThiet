@@ -16,10 +16,15 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .note-form .note-msg { margin: 0; color: var(--bad); }
 .note-form .note-msg:empty, .note-form .note-count:empty { display: none; }
 .spent-total { font-weight: var(--fw-bold); }
-.rot-view { position: fixed; inset: 0; z-index: 200; background: var(--bg); overflow: hidden; isolation: isolate; }
+/* z-index 1000: trên thanh tab dưới đáy (900) và nút ↑ (950) — trước đó bị thanh tab che mất nút ✕ / Xoay trên điện thoại; dưới toast / đang xử lý */
+.rot-view { position: fixed; inset: 0; z-index: 1000; background: var(--bg); overflow: hidden; isolation: isolate; }
 .rot-view[hidden] { display: none; }
 .rot-inner { position: absolute; top: 0; left: 0; width: calc(100vh - 56px); height: 100vw; box-sizing: border-box; padding: 0;
   transform-origin: 0 0; transform: translate(0, calc(100vh - 56px)) rotate(-90deg); overflow: auto; }
+/* dvh = chiều cao nhìn thấy thật (Safari iPhone: 100vh tính cả phần sau thanh công cụ); trình duyệt cũ bỏ qua, dùng vh ở trên */
+@supports (height: 100dvh) {
+  .rot-inner { width: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px)); transform: translate(0, calc(100dvh - 56px - env(safe-area-inset-bottom, 0px))) rotate(-90deg); }
+}
 /* vùng cuộn dài 100vh - 56px: cả hai chiều xoay đều chừa dải 56px ở đáy màn hình cho nút ✕ và Xoay */
 .rot-inner .split-table { min-width: 100%; }
 .rot-close { position: fixed; top: 8px; left: 8px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: var(--fs-base); cursor: pointer; }
@@ -254,7 +259,7 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .quick-row { display: flex; gap: 6px; align-items: stretch; }
 .quick-row #quick-text { flex: 1 1 auto; min-width: 0; }
 .cost-form label.rc-cam, .quick-go { flex: none; display: grid; place-items: center; width: 42px; padding: 0; border: 0; border-radius: var(--r-sm);
-  background: var(--sea); color: var(--on-accent); font: inherit; font-size: var(--fs-base); cursor: pointer; }
+  background: var(--sea); color: var(--on-sea); font: inherit; font-size: var(--fs-base); cursor: pointer; }
 .quick-go:disabled { opacity: .5; cursor: default; }
 .rc-ai-res { padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text); font-size: var(--fs-sm); }
 .rc-ai-res.err { color: var(--bad); }
@@ -275,7 +280,7 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .rot-flip { position: fixed; top: 8px; left: 52px; z-index: 2; height: 36px; padding: 0 14px; border: 2px solid var(--act); border-radius: var(--r-pill); background: var(--surface); color: var(--act); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 
 /* xem ngang: nút ✕ và Xoay nằm trong dải trống 56px ở đáy màn hình (xem .rot-inner) */
-.rot-close, .rot-flip { top: auto; left: auto; bottom: 10px; z-index: 20; }   /* cao hơn các ô ghim của bảng (z-index 6) */
+.rot-close, .rot-flip { top: auto; left: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 20; }   /* cao hơn các ô ghim của bảng (z-index 6) */
 .rot-close { right: 10px; }
 .rot-flip { right: 60px; }
 
@@ -385,7 +390,7 @@ dialog.place-dlg::backdrop { background: var(--scrim); }
 .sug-info small { color: var(--muted); font-size: var(--fs-xs); }
 .sug-info .sug-ill { font-style: italic; }
 .sug-map { color: var(--sea); font-size: var(--fs-xs); }
-.sug-add { justify-self: start; padding: 5px 12px; border: 0; border-radius: var(--r-pill); background: var(--sea); color: var(--on-accent); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+.sug-add { justify-self: start; padding: 5px 12px; border: 0; border-radius: var(--r-pill); background: var(--sea); color: var(--on-sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
 .sug-add:disabled { opacity: .5; cursor: default; }
 .sug-gap { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 .sug-gap > div { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); }
@@ -399,7 +404,7 @@ dialog.place-dlg::backdrop { background: var(--scrim); }
 .imp-tools small, .imp-count { color: var(--muted); font-size: var(--fs-xs); }
 .imp-copy, .imp-ai { padding: 6px 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .imp-ai:disabled { opacity: .5; cursor: default; }
-.imp-next, .imp-apply { border-color: transparent; background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); }
+.imp-next, .imp-apply { border-color: transparent; background: var(--sea); color: var(--on-sea); font-weight: var(--fw-bold); }
 .imp-next:disabled, .imp-apply:disabled { opacity: .5; cursor: default; }
 .imp-err { padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); font-size: var(--fs-sm); }
 .imp-err ul, .imp-warn ul { margin: 4px 0 0; padding-left: 18px; }

@@ -68,11 +68,14 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
   (đổi thành số khi rời ô, lúc gõ có dòng "= 1.500.000đ"). Đọc số tiền bằng `moneyValue()`, không bỏ chữ bằng `replace(/\D/g, "")` ("1,5tr" sẽ thành 15).
 - **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
+  Chữ đặt trên nền `--sea` (màu nhấn) dùng `--on-sea` (nền tối tự đổi sang chữ tối), không dùng `--on-accent` — nền tối `--sea` sáng, chữ trắng khó đọc.
 - **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
 - **Thanh cuộn:** mỏng, mờ, mềm (xem `core/v1/css/base.css`).
-- **Báo sau khi lưu / xoá:** dùng `toast()` của `core/v1/ui.js` (dòng nhỏ ở đáy, tự tắt). **Xoá không hỏi lại bằng popup** mà dùng `deferAction()` (ẩn ngay, "Hoàn tác" 5 giây, hết giờ mới gửi lệnh xoá, lỗi thì tự hiện lại) — người dùng chọn 23/12.
+- **Đang loading thì khoá thao tác** (người dùng yêu cầu 23/12): mọi việc gửi / tải dữ liệu phải chạy trong `busyStart()` / `busyEnd()` (hoặc `trackBusy`, `sbFetch` ghi đã tự có) — vòng xoay hiện và `uiLock` (ui.js) chặn mọi bấm / gõ tới khi xong. Bước chờ mạng đầu tiên của một thao tác lưu cũng phải nằm trong busy (vd `checkEditor`), không thì bấm 2 lần sẽ lưu 2 lần.
+- **Menu / chia sẻ / chạm giữ dùng hàm chung của ui.js** (người dùng chọn 23/12): menu nhanh từ đáy → `actionSheet()`; chia sẻ → `shareText()` với chữ soạn bằng hàm thuần trong logic.js; chạm giữ → `onLongPress()` (dòng kéo thả được thì dùng `hold` của SORTABLES trong edit.js). Bấm tab qua `goTab()` (nhớ vị trí cuộn từng tab).
+- **Báo sau khi lưu / xoá:** dùng `toast()` của `core/v1/ui.js` (dòng nhỏ ở đáy, tự tắt). **Xoá không hỏi lại bằng popup** mà dùng `deferAction()` (ẩn ngay, "Hoàn tác" 5 giây, hết giờ mới gửi lệnh xoá, lỗi thì tự hiện lại) — người dùng chọn 23/12. Việc xoá mới phải truyền cả `leave` (gửi ngay bằng `keepalive: true`, không chờ mạng) để rời trang trong 5 giây vẫn xoá.
 - **Nút ↑ lên đầu trang** luôn có ở mọi trang khi cuộn xuống sâu (> 1,5 màn hình, người dùng yêu cầu 23/12) — `core/v1/ui.js`, CSS `.to-top` trong layout.css.
-- **Thanh tab trên điện thoại** (người dùng chọn 23/12): ≤ 600px là thanh dưới đáy, tối đa 4 tab chính theo giai đoạn chuyến (`TAB_MAIN` trong app.js) + "☰ Thêm" cho các tab còn lại. Tab mới: thêm vào `TABS`; muốn nó thành tab chính thì thêm vào `TAB_MAIN`, không thì tự vào "Thêm". Phần tử cố định dưới đáy mới phải chừa chỗ cho thanh (≈ 64px + safe area).
+- **Thanh tab trên điện thoại** (người dùng chọn 23/12): ≤ 600px là thanh dưới đáy, tối đa 4 tab chính theo giai đoạn chuyến (`TAB_MAIN` trong app.js) + "☰ Thêm" cho các tab còn lại. Tab mới: thêm vào `TABS`; muốn nó thành tab chính thì thêm vào `TAB_MAIN`, không thì tự vào "Thêm". Phần tử cố định dưới đáy mới phải chừa chỗ cho thanh (≈ 64px + safe area); lớp phủ toàn màn hình (không phải `<dialog>`) phải có z-index > 950 (thanh tab 900, nút ↑ 950) — vd xem ngang 1000.
 
 ## Dữ liệu chi phí (theo lời người dùng dặn)
 
@@ -91,7 +94,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 ```
 index.html, trips.js          trang chủ: danh sách chuyến (+ DEFAULT_TRIP)
 core/v1/app.js                phần XEM: dựng giao diện, tải dữ liệu, bản đồ, Hôm nay, Chi phí, đăng nhập; dùng chung cho mọi chuyến
-core/v1/ui.js                 hành vi giao diện chung MỌI trang: popup (addCloseX, bấm ra ngoài để đóng, giữ popup khi có thay đổi chưa lưu), nút ↑ lên đầu trang, toast / deferAction (xoá có Hoàn tác); nạp ở mọi trang ngay sau palette.js
+core/v1/ui.js                 hành vi giao diện chung MỌI trang: popup (addCloseX, bấm ra ngoài để đóng, giữ popup khi có thay đổi chưa lưu), nút ↑ lên đầu trang, toast / deferAction (xoá có Hoàn tác), uiLock (khoá thao tác khi đang xử lý), actionSheet (tấm menu từ đáy), shareText (chia sẻ), onLongPress (chạm giữ), setPullRefresh (kéo xuống tải lại, app đã cài); nạp ở mọi trang ngay sau palette.js
 core/v1/edit.js               phần SỬA (hộp sửa chi phí / lịch trình / chỗ ở, tab Thành viên…): chỉ tải cho editor sau checkEditor() (loadEdit())
 core/v1/logic.js              hàm tính THUẦN (tiền, khoảng cách, chia đều…): không DOM, không mạng; dùng lại cho app React Native
 core/v1/css/                  CSS chia theo chức năng (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home)

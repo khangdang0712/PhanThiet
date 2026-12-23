@@ -8,9 +8,16 @@
 .map-btn[aria-selected="true"],
 .map-btn[aria-checked="true"],
 .mp-chip[aria-pressed="true"],
-.dir-chip[aria-pressed="true"],
-.cost-mode button[aria-selected="true"] {
+.dir-chip[aria-pressed="true"] {
   background: var(--hero-a);
   border-color: var(--hero-a);
   color: var(--on-hero);
+}
+/* nút chuyển hai lựa chọn của tab Chi phí (Chi phí ước tính | Thực tế, Bảng | Thẻ): nút đang chọn dùng màu nhấn
+   (nền tối thì --hero-a / --act gần trùng nền hoặc trùng màu chữ, khó thấy — người dùng yêu cầu 23/12) */
+.cost-mode button[aria-selected="true"],
+.vw-btn.on {
+  background: var(--sea);
+  color: var(--on-sea);   /* nền tối: chữ tối trên nền nhấn sáng (chữ trắng chỉ đạt ~2:1) */
+  box-shadow: var(--shadow);
 }

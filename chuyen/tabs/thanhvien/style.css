@@ -85,7 +85,7 @@
 .mt-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .mt-av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--on-accent); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .mt-av-0 { background: var(--act); }
-.mt-av-1 { background: var(--sea); }
+.mt-av-1 { background: var(--sea); color: var(--on-sea); }
 .mt-av-2 { background: var(--deep); color: var(--on-deep); }
 .mt-av-3 { background: var(--ok); }
 .mt-av-4 { background: var(--warn); }

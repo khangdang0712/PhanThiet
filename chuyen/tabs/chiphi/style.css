@@ -16,6 +16,9 @@
 .cost-filter .cf-pick { flex: 0 1 auto; min-width: 0; }
 
 .cost-mode { display: inline-flex; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); }
+/* Ước tính | Thực tế nằm hàng riêng (trước chuyến): kéo hết chiều ngang, hai nút chia đôi (người dùng yêu cầu 23/12) */
+.cost-filter .cf-row > .cost-mode { display: flex; flex: 1 1 100%; }
+.cost-filter .cost-mode button { flex: 1 1 0; }
 .cost-mode button { padding: 6px 16px; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted);
   font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .cost-mode button:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
@@ -63,7 +66,7 @@
 .ed-h-txt { display: grid; min-width: 0; }
 .ed-h-txt b { font-size: var(--fs-base); text-transform: uppercase; letter-spacing: .06em; }
 .ed-h-txt small { padding-left: 1.1em; color: var(--muted); font-size: var(--fs-xs); font-weight: normal; }
-.ed-head .cost-add { flex: none; padding: 7px 12px; border-color: transparent; border-radius: var(--r-pill); background: var(--sea); color: var(--on-accent); white-space: nowrap; }
+.ed-head .cost-add { flex: none; padding: 7px 12px; border-color: transparent; border-radius: var(--r-pill); background: var(--sea); color: var(--on-sea); white-space: nowrap; }
 /* màn hẹp (≈320px): nút chỉ ghi "＋ Thêm", ô Xem cho hẹp lại để tiêu đề / tổng không xuống dòng */
 @media (max-width: 400px) {
   .ed-head { gap: 6px; padding-left: 12px; }
@@ -136,6 +139,7 @@ button.ed-item { cursor: pointer; }
 #cost-order-msg:empty { display: none; }
 /* bảng quyết toán: kéo thả ngang tiêu đề cột khoản riêng (edit.js colDragStart) */
 .col-hint { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
+.how-note .col-hint { margin: 6px 0 0; }   /* hướng dẫn kéo cột nằm trong Chú thích */
 .col-order-msg { margin: 0 0 6px; color: var(--bad); font-size: var(--fs-sm); }
 .col-order-msg:empty { display: none; }
 .split-table.members th[data-col] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -190,20 +194,31 @@ button.ed-item { cursor: pointer; }
   font-size: var(--fs-sm); font-weight: var(--fw-bold); letter-spacing: .06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 
 /* ======================================================================
-   4. Quyết toán: nút Bảng | Thẻ | Xem ngang, khung Chú thích, bảng thành viên, thẻ theo người
+   4. Quyết toán: nút Bảng | Thẻ, hàng Chú thích + Xem ngang, bảng thành viên, thẻ theo người
    ====================================================================== */
 /* điện thoại có thanh chọn Bảng | Thẻ; máy tính luôn hiện bảng */
 .view-bar, .settle-cards { display: none; }
 .mode-seg { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); }
 .vw-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 0; border-radius: var(--r-pill); background: none;
   color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; transition: background .15s, color .15s; }
-.vw-btn.on { background: var(--act); color: var(--on-accent); }
+/* nút đang chọn (.vw-btn.on): màu chung trong states.css */
 .vw-btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
-.rot-open { padding: 7px 12px; border: 1px solid color-mix(in srgb, var(--act) 55%, transparent); border-radius: var(--r-pill);
-  background: var(--surface); color: var(--act); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+/* ↻ Xem ngang: góc phải hàng Chú thích (app.js .how-row), chỉ điện thoại + dạng Bảng (người dùng chọn 23/12) */
+.rot-open { display: none; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--act) 55%, transparent); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--act); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+.how-row { position: relative; }
+.how-row > .rot-open { position: absolute; top: 5px; right: 6px; z-index: 1; }
+/* chuyến chưa có Chú thích: nút nằm một hàng riêng bên phải */
+.how-row:not(:has(> .how-fold)) { display: flex; justify-content: flex-end; }
+.how-row:not(:has(> .how-fold)) > .rot-open { position: static; margin: 0 0 8px; }
 
 @media (max-width: 560px) {
-  .view-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; }
+  .view-bar { display: flex; margin: 0 0 10px; }
+  /* Bảng | Thẻ kéo hết chiều ngang, hai nút chia đôi (như Ước tính | Thực tế) */
+  .view-bar .mode-seg { display: flex; flex: 1 1 auto; }
+  .view-bar .vw-btn { flex: 1 1 0; justify-content: center; }
+  .how-row .rot-open { display: inline-flex; align-items: center; }
+  .settle-view .how-row > .how-fold > summary { padding-right: 116px; }   /* chừa chỗ nút Xem ngang */
   .table-wrap.desk { display: none; }
   .settle-cards { display: grid; gap: 8px; margin: 0 0 14px; }
   .settle-view[data-view="table"] .table-wrap.desk { display: block; }
@@ -219,8 +234,8 @@ button.ed-item { cursor: pointer; }
 .how-fold .how-note small { font-weight: var(--fw-regular); }
 .how-fold .how-note p + p { margin-top: 2px; }
 .how-fold .how-ex { margin: 6px 0 0; color: var(--text); }
-.settle-view > .how-fold { margin: 0; border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; }
-.settle-view[data-view="cards"] > .how-fold { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.settle-view .how-row > .how-fold { margin: 0; border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; }
+.settle-view[data-view="cards"] .how-row > .how-fold { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .settle-view .table-wrap.desk { border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
 
 /* --- bảng (dùng chung cho bảng thành viên và bảng chia khoản) --- */
@@ -415,4 +430,4 @@ button.ed-item { cursor: pointer; }
 .my-card.refund .my-main b { color: var(--ok); }
 .my-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .my-acts button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.my-acts .my-pay { border-color: transparent; background: var(--sea); color: var(--on-accent); }
+.my-acts .my-pay { border-color: transparent; background: var(--sea); color: var(--on-sea); }

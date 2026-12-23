@@ -107,7 +107,7 @@
 /* hôm nay: khung đã qua mờ đi, khung đang diễn ra nổi bật */
 .tl.past { opacity: .55; }
 .tl.now .tl-dot { background: var(--sea); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--sea-soft); }
-.badge.now { background: var(--sea); color: var(--on-accent); }
+.badge.now { background: var(--sea); color: var(--on-sea); }
 
 /* menu ⋯ của khung giờ (chế độ Sửa): Sửa; tự đẩy sang phải */
 .sl-wrap { position: relative; flex: 0 0 auto; margin-left: auto; }
@@ -197,7 +197,7 @@
 .plan-cta { margin: 0 0 16px; }
 /* hộp "Tự lên kế hoạch" (lịch còn trống) có khung nét đứt; khi đã có lịch thì chỉ còn nút gợi ý, không khung */
 .plan-cta:has(.plan-open) { padding: 12px; border: 1px dashed var(--sea); border-radius: var(--r-md); background: var(--sea-soft); }
-.plan-open { padding: 8px 14px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.plan-open { padding: 8px 14px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 .plan-cta .hint { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-sm); }
 #plan-form .cost-dlg-btns button { white-space: nowrap; }
 /* Bản xem trước kế hoạch: tổng tiền theo nhóm, rồi từng ngày (gập lại) */
@@ -225,7 +225,7 @@
 .nt-tiers input, .nt-stay input { position: absolute; opacity: 0; pointer-events: none; }
 .nt-tiers span { display: block; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
 .nt-tiers small { color: inherit; font-weight: var(--fw-regular); }
-.nt-tiers input:checked + span { background: var(--sea); border-color: var(--sea); color: var(--on-accent); }
+.nt-tiers input:checked + span { background: var(--sea); border-color: var(--sea); color: var(--on-sea); }
 .nt-tiers input:focus-visible + span, .nt-stay input:focus-visible ~ .nt-stay-main { outline: 2px solid var(--sea); outline-offset: 2px; }
 .nt-stays { display: grid; gap: 6px; }
 .nt-stay { position: relative; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-sm); }
@@ -276,7 +276,7 @@ body.map-full-open { overflow: hidden; }
 .opt-choose { display: block; margin: 10px 0 0; border-style: dashed; }
 .opt-choose:disabled { opacity: .6; cursor: default; }
 .tl-opt.chosen { border-color: var(--sea); color: var(--text); }
-.tl-opt.chosen b { background: var(--sea); color: var(--on-accent); }
+.tl-opt.chosen b { background: var(--sea); color: var(--on-sea); }
 
 /* Vị trí của tôi trên mọi bản đồ (app.js: meDot, addLocate; hộp Chỉ đường cũng dùng — app.js tải CSS tab này khi mở Chỉ đường)
    chấm xanh + hình nón chỉ hướng điện thoại; góc xoay của nón đặt bằng JS (la bàn + góc xoay bản đồ) */
@@ -316,3 +316,13 @@ body.map-full-open { overflow: hidden; }
 /* nút ✏️ sửa chủ đề / ghi chú ngày, ngay cạnh dòng chủ đề (chỉ editor); chưa có chủ đề thì hiện chữ nhạt */
 .day-theme .day-edit { padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-sm); cursor: pointer; vertical-align: baseline; }
 .day-theme-none { color: var(--muted); font-style: italic; }
+
+/* chạm giữ một khung giờ → menu nhanh (app.js openSlotMenu, người dùng chọn 23/12): không bôi đen chữ / không hiện menu của trình duyệt khi giữ */
+#itinerary li.tl .tl-body > :not(.tl-more) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* 📤 Chia sẻ cả ngày trên thanh ngày: màn hẹp chỉ còn biểu tượng */
+@media (max-width: 400px) {
+  .day-bar .share-day .sd-lbl { display: none; }
+  /* 4 nút của người sửa (Bản đồ · Mở hết · 📤 · Sửa lịch) vẫn một hàng ở 320px */
+  .day-bar { gap: 4px; }
+  .day-bar button, .day-bar .day-more { padding-left: 8px; padding-right: 8px; }
+}

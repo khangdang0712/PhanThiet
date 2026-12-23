@@ -328,7 +328,25 @@
     return [a.service > 0 && `phí phục vụ ${a.service}%`, a.vat > 0 && `VAT ${a.vat}%`].filter(Boolean).join(" · ");
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  // chữ gửi khi bấm "📤 Chia sẻ" (người dùng chọn 23/12): một khung giờ / một ngày, đọc được ngay trong Zalo / Messenger.
+  // s = { trip, day, date, time, title, place, note, map } (map = link Google Maps); bỏ dòng trống. Link trang chuyến gửi riêng (url).
+  // vd shareSlotText({ trip: "Phan Thiết", day: "Ngày 2", date: "T7 19/12", time: "13:00", title: "Ăn trưa", place: "Quán A" })
+  //   → "Phan Thiết · Ngày 2 (T7 19/12)\n13:00 · Ăn trưa — Quán A"
+  function shareSlotText(s) {
+    s = s || {};
+    const head = [s.trip, s.day && (s.date ? `${s.day} (${s.date})` : s.day)].filter(Boolean).join(" · ");
+    const what = [s.time, s.title].filter(Boolean).join(" · ") + (s.place && s.place !== s.title ? ` — ${s.place}` : "");
+    return [head, what, s.note, s.map && `📍 ${s.map}`].filter(Boolean).join("\n");
+  }
+  // cả ngày: dòng đầu như trên (+ chủ đề), mỗi khung một dòng "giờ  tiêu đề"
+  function shareDayText(d) {
+    d = d || {};
+    const head = [d.trip, d.day && (d.date ? `${d.day} (${d.date})` : d.day)].filter(Boolean).join(" · ");
+    const lines = (d.slots || []).map(x => [x.time, x.title].filter(Boolean).join("  ")).filter(Boolean);
+    return [head, d.theme, ...lines].filter(Boolean).join("\n");
+  }
+
+  const api = { MONEY_PRESETS, shareSlotText, shareDayText, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

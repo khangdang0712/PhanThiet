@@ -854,6 +854,8 @@ function deleteCostUndoable(row) {
       for (const r of row.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
       await reloadAfterEdit();
     },
+    // rời trang khi đang chờ: gửi ngay lệnh xoá dòng (keepalive); file ảnh hoá đơn để lại (không hỏng gì, chỉ tốn chỗ)
+    leave: () => sbFetch(`/rest/v1/costs?id=eq.${row.id}`, { method: "DELETE", keepalive: true, headers: { Prefer: "return=minimal" } }),
   });
 }
 
@@ -1180,6 +1182,7 @@ async function deleteSlot() {
       await sbFetch(`/rest/v1/slots?id=eq.${sl._id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
       await reloadAfterEdit();
     },
+    leave: () => sbFetch(`/rest/v1/slots?id=eq.${sl._id}`, { method: "DELETE", keepalive: true, headers: { Prefer: "return=minimal" } }),
   });
 }
 
@@ -1495,9 +1498,11 @@ function setMemberOrder(order) {
 // - dòng đang kéo đi theo ngón tay bằng transform, các dòng khác trượt mềm nhường chỗ; không vẽ lại DOM khi đang kéo
 // - kéo sát mép trên / dưới màn hình thì trang tự cuộn; nhả tay thì dòng trượt vào chỗ rồi mới gọi drop(thứ tự mới)
 // Chỉ dòng có nút ⠿ mới kéo được (nút chỉ vẽ cho editor). Thêm danh sách mới: một dòng trong SORTABLES.
+// hold (tuỳ chọn): giữ yên dòng rồi nhả tay mà không kéo → hold(dòng) (khung giờ: menu nhanh của app.js openSlotMenu, người dùng chọn 23/12)
 const SORTABLES = [
   { row: "#members-tab li.mt-row", key: r => r.dataset.name, drop: order => setMemberOrder(order) },
-  { row: "#itinerary li.tl", key: r => r.dataset.s, drop: (order, li) => setSlotOrder(+li.querySelector(".drag-handle").dataset.d, order.map(Number)) },
+  { row: "#itinerary li.tl", key: r => r.dataset.s, drop: (order, li) => setSlotOrder(+li.querySelector(".drag-handle").dataset.d, order.map(Number)),
+    hold: li => openSlotMenu(+li.querySelector(".drag-handle").dataset.d, +li.dataset.s) },
   { row: "#costs .ed-body .ed-list > li", key: r => r.dataset.id, drop: order => setCostOrder(order) },
 ];
 // Sửa khoản: kéo thả trong một nhóm → ghi costs.position = 1..n cho cả nhóm (cột có sẵn từ db/001), vẽ lại ngay rồi lưu
@@ -1515,10 +1520,10 @@ async function setCostOrder(ids) {
   }
 }
 let drag = null, press = null, dragJustEnded = false;
-function dragStart(li, cfg, y) {
+function dragStart(li, cfg, y, byHold = false) {
   const ul = li.parentNode, rows = [...ul.children].filter(r => r.matches(cfg.row)), from = rows.indexOf(li);
-  if (rows.length < 2 || from < 0) return;
-  drag = { li, cfg, rows, from, to: from, startY: y, y, scroll0: scrollY, h: li.getBoundingClientRect().height,
+  if (rows.length < 2 || from < 0) { if (byHold && cfg.hold && from >= 0) { swallowClick(); navigator.vibrate?.(15); cfg.hold(li); } return; }   // một dòng: không kéo được, giữ là mở menu
+  drag = { li, cfg, rows, from, to: from, startY: y, y, byHold, scroll0: scrollY, h: li.getBoundingClientRect().height,
     mids: rows.map(r => { const b = r.getBoundingClientRect(); return b.top + scrollY + b.height / 2; }) };
   ul.classList.add("sorting"); li.classList.add("dragging");
   navigator.vibrate?.(15);
@@ -1554,6 +1559,7 @@ function dragEnd() {
     d.li.parentNode?.classList.remove("sorting");
     d.li.classList.remove("dropping"); d.rows.forEach(r => r.style.transform = "");
     if (d.to !== d.from) d.cfg.drop(order, d.li);
+    else if (d.byHold && d.cfg.hold && Math.abs(d.y - d.startY) < 8 && scrollY === d.scroll0) d.cfg.hold(d.li);   // giữ rồi nhả, không kéo
   }, 160);
 }
 const sortOf = t => { for (const c of SORTABLES) { const li = t.closest?.(c.row); if (li?.querySelector(".drag-handle")) return [li, c]; } return []; };
@@ -1563,7 +1569,7 @@ document.addEventListener("pointerdown", e => {
   if (e.target.closest(".drag-handle")) { e.preventDefault(); dragStart(li, cfg, e.clientY); return; }
   if (e.target.closest("input, textarea, select, a, [role=menu], .opt-panel, .tl-more")) return;
   clearTimeout(press?.t);
-  press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; dragStart(li, cfg, e.clientY); }, 350) };
+  press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; dragStart(li, cfg, e.clientY, true); }, 350) };
 });
 document.addEventListener("pointermove", e => {
   if (drag) { dragMove(e.clientY); return; }

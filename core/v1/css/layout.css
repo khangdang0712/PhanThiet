@@ -84,9 +84,17 @@ header { position: relative; }
 }
 /* tấm "☰ Thêm": các tab không nằm trên thanh đáy, mỗi tab một hàng lớn dễ bấm */
 .tab-sheet-list { display: grid; gap: 6px; }
-.tab-sheet-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md);
+/* tấm menu chung (ui.js actionSheet, vd chạm giữ khung giờ) dùng cùng kiểu hàng lớn */
+.tab-sheet-btn, .act-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: var(--fw-bold); text-align: left; cursor: pointer; }
 .tab-sheet-btn .t-ico { font-size: var(--fs-lg); }
+.act-item { text-decoration: none; }
+.act-sheet h3 { padding-right: 36px; overflow-wrap: anywhere; }   /* chừa chỗ nút ✕ */
+/* kéo xuống để tải lại (ui.js, chỉ app đã cài): vòng tròn đi theo ngón tay, đủ xa thì đổi màu "↻" */
+.ptr { position: fixed; top: 0; left: 50%; z-index: 1500; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line);
+  border-radius: 50%; background: var(--surface); box-shadow: var(--shadow); color: var(--muted); font-size: var(--fs-lg); pointer-events: none; }
+.ptr.ready { border-color: transparent; background: var(--sea); color: var(--on-sea); }
+.ptr[hidden] { display: none; }
 .tab-sheet-btn.on { border-color: var(--sea); background: var(--sea-soft); color: var(--sea); }
 
 /* thanh ẩn / hiện tab và nút chế độ: nằm trên nền tiêu đề (hero), nên dùng màu hero để đọc rõ ở cả hai giao diện */

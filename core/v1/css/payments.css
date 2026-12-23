@@ -6,7 +6,7 @@
 .pay-count { color: var(--warn); font-weight: var(--fw-bold); }
 .pay-note { margin: 4px 0 8px; color: var(--muted); font-size: var(--fs-xs); }
 .pay-tools { margin: 0 0 10px; }
-.pay-tools .pay-btn { padding: 7px 12px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); }
+.pay-tools .pay-btn { padding: 7px 12px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-sea); font-weight: var(--fw-bold); }
 .pay-h { margin: 12px 0 6px; font-size: var(--fs-sm); }
 .pay-h small { color: var(--muted); font-weight: normal; }
 .pay-h.st-pending { color: var(--warn); }
@@ -44,5 +44,5 @@
 .pay-log-list small { color: var(--muted); }
 
 /* nút chính của form / hộp hỏi lại (Gửi phiếu, Lưu, Xác nhận…) cùng kiểu nút Lưu của hộp khoản chi */
-.pay-form .pay-btn[data-act="save"], .pay-cfm .pay-btn[data-act="cfm-go"] { border-color: transparent; background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); }
+.pay-form .pay-btn[data-act="save"], .pay-cfm .pay-btn[data-act="cfm-go"] { border-color: transparent; background: var(--sea); color: var(--on-sea); font-weight: var(--fw-bold); }
 .pay-form .pay-btn[data-act="save"]:disabled, .pay-cfm .pay-btn[data-act="cfm-go"]:disabled { opacity: .5; cursor: default; }

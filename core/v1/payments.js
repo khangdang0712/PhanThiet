@@ -7,7 +7,7 @@
 (function () {
   // CSS riêng của phần này (nạp một lần)
   if (!document.querySelector('link[data-pay-css]')) {
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("css/payments.css?v=2", CORE_URL).href });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("css/payments.css?v=3", CORE_URL).href });
     link.dataset.payCss = "1";
     document.head.appendChild(link);
   }

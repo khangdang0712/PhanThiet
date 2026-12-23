@@ -27,6 +27,7 @@
   --r-sm: 8px; --r-md: 12px; --r-pill: 999px;
   --fw-regular: 400; --fw-bold: 700;   /* độ đậm chung cả trang: chỉ 2 mức (chữ thường / nhấn); Arial chỉ có 400 và 700 */
   --on-accent: #ffffff;    /* chữ trên nền hành động / đậm */
+  --on-sea: var(--on-accent);   /* chữ trên nền màu nhấn --sea (nút đang chọn); nền tối --sea sáng nên dùng chữ tối (khối tối bên dưới, base.css) */
   /* lớp phủ và bóng: nền mờ sau popup, nút đặt trên ảnh, bóng của popup nhỏ */
   --scrim: rgba(23,13,16,.45);           /* nền mờ phía sau popup / hộp thoại */
   --overlay: rgba(23,13,16,.6);          /* nút, nhãn đặt chồng lên ảnh */
@@ -80,6 +81,7 @@
     --mode-edit: #f6b26b;    /* icon bút (đang sửa) trên đầu trang: cam sáng */
   }
 :root[data-theme="dark"] {
+    --on-sea: var(--on-deep);   /* --on-deep nền tối là chữ tối (mọi bảng màu) */
     --bg: #170d10;
     --surface: #22141a;
     --surface-2: #2c1a21;
@@ -141,13 +143,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"])[data-palette="bien-ngoc"] {
     --bg: #0b1a20; --surface: #12242c; --surface-2: #193039; --text: #dbeff3; --muted: #8fa9b1; --line: #2c4a54;
-    --act: #5bb6c8; --sea: #7fd0dd; --who: #7fd0dd; --sea-soft: #173a42; --deep: #0c2f39; --on-deep: #cfeef4;
+    --act: #5bb6c8; --sea: #7fd0dd; --who: #7fd0dd; --sea-soft: #173a42; --deep: #0c2f39; --on-deep: #cfeef4; --on-sea: #0b1a20;   /* chữ tối trên nền nhấn sáng (on-deep bảng này vẫn sáng) */
     --hero-a: #0c2f39; --hero-b: #061a21; --on-hero: #cfeef4;
   }
 }
 :root[data-theme="dark"][data-palette="bien-ngoc"] {
   --bg: #0b1a20; --surface: #12242c; --surface-2: #193039; --text: #dbeff3; --muted: #8fa9b1; --line: #2c4a54;
-  --act: #5bb6c8; --sea: #7fd0dd; --who: #7fd0dd; --sea-soft: #173a42; --deep: #0c2f39; --on-deep: #cfeef4;
+  --act: #5bb6c8; --sea: #7fd0dd; --who: #7fd0dd; --sea-soft: #173a42; --deep: #0c2f39; --on-deep: #cfeef4; --on-sea: #0b1a20;   /* chữ tối trên nền nhấn sáng (on-deep bảng này vẫn sáng) */
   --hero-a: #0c2f39; --hero-b: #061a21; --on-hero: #cfeef4;
 }
 /* ô màu xem trước trong danh sách bảng màu */
@@ -225,6 +227,7 @@
   --bg: #0a1520; --surface: #0f1e2c; --surface-2: #15283a; --text: #e0ecf7; --muted: #8da5bd; --line: #2a4157; --act: #7fb2de; --sea: #8fbfe6; --sea-soft: #17304a; --deep: #8fbfe6; --on-deep: #0a1520; --hero-a: #1b3650; --hero-b: #0c1d2c; --on-hero: #d7e8f7; --who: #9cc8ee;
 }
 :root[data-palette="mat-ong"] {
+  --on-sea: #33250a;   /* nền nhấn vàng sáng: chữ trắng chỉ 2,6:1 → chữ nâu đậm */
   --bg: #fdf9ec; --surface: #fffdf5; --surface-2: #f5ecd0; --text: #3a2e10; --muted: #7a6a3a; --line: #e6d9a8; --act: #a8790b; --sea: #c59a1a; --sea-soft: #fbf1cc; --deep: #5c4306; --on-deep: #fbeebd; --hero-a: #5c4306; --hero-b: #33250a; --on-hero: #fbeebd; --who: #a8790b;
 }
 @media (prefers-color-scheme: dark) {

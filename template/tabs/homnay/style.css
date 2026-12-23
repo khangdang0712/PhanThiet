@@ -30,7 +30,7 @@
 #today .tl-opt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #today .tl-opt:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 #today .tl-opt.chosen { border-color: var(--sea); }
-#today .tl-opt.chosen b { background: var(--sea); color: var(--on-accent); }
+#today .tl-opt.chosen b { background: var(--sea); color: var(--on-sea); }
 
 /* ---- gọn lại (16/12): giờ + đếm ngược một hàng, nút cùng kiểu, thẻ đang diễn ra nổi bật, danh sách các khung khác ---- */
 .today-head .today-cost { display: inline-block; margin: 0 0 12px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-xs); }
@@ -59,11 +59,11 @@
 /* thử ngày giờ khác (editor / máy thử): gập sẵn, một hàng ô ngày, ô giờ, nút Xem / Về giờ thật */
 .today-sim { margin: 0 0 12px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); }
 .today-sim > summary { cursor: pointer; color: var(--muted); font-weight: var(--fw-bold); }
-.today-sim-on { margin-left: 4px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--sea); color: var(--on-accent); font-size: var(--fs-xs); }
+.today-sim-on { margin-left: 4px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--sea); color: var(--on-sea); font-size: var(--fs-xs); }
 .today-sim-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .today-sim-row input { height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .today-sim-row button { height: 34px; padding: 0 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.today-sim-row .sim-apply { background: var(--sea); color: var(--on-accent); }
+.today-sim-row .sim-apply { background: var(--sea); color: var(--on-sea); }
 
 /* tiêu đề và ghi chú tách rõ: tiêu đề to đậm; ghi chú chữ nhỏ hơn, màu nhạt, có vạch bên trái như một đoạn trích */
 .today-card h3 { margin: 4px 0 8px; font-size: var(--fs-md); line-height: 1.35; }   /* 16px (yêu cầu 16/12) */
@@ -77,3 +77,10 @@
 /* giờ đứng đầu tiêu đề, màu nhấn để tách khỏi chữ tiêu đề */
 .today-h-time { margin-right: 8px; color: var(--sea); font-variant-numeric: tabular-nums; }
 .today-top .today-time { color: var(--muted); }
+
+/* 🧭 Chỉ đường bấm một lần (người dùng chọn 23/12): nút chính nền màu; chưa có khung đang diễn ra thì thẻ "Tiếp theo" nổi bật */
+#today .today-acts .today-dir { border-color: transparent; background: var(--sea); color: var(--on-sea); }
+.today-card.next.solo { border-color: var(--sea); }
+.today-card.next.solo h3 { font-size: var(--fs-lg); }
+/* màn hẹp (≈320px): "📍 Maps" để Chỉ đường · Maps · 📤 nằm một hàng */
+@media (max-width: 400px) { #today .gm-long { display: none; } #today .today-acts { gap: 6px; } #today .today-acts .today-btn { padding: 0 10px; } }
