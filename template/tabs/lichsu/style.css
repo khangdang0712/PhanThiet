@@ -1,0 +1,28 @@
+/* tab Lịch sử — nhật ký sửa đổi của chuyến (db/045; vẽ bằng renderHistory trong core/v1/edit.js, chỉ editor).
+   Nạp khi mở tab lần đầu (ensureTab), sau CSS dùng chung. Bản này giống nhau ở trips/<chuyến>/tabs/lichsu, template/tabs/lichsu, chuyen/tabs/lichsu. */
+
+/* bộ lọc: 2 ô một hàng, hàng chip khu vực cuộn ngang được */
+.hs-filters { display: grid; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.hs-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hs-row[hidden] { display: none; }
+.hs-f { display: grid; gap: 4px; min-width: 0; font-size: var(--fs-sm); }
+.hs-f select, .hs-f input { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+.hs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hs-area { padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.hs-area.on { border-color: var(--sea); background: var(--sea-soft); color: var(--text); font-weight: var(--fw-bold); }
+
+/* danh sách theo ngày; mỗi mục bấm để xem chi tiết */
+.hs-count { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
+.hs-day { margin: 14px 0 6px; font-size: var(--fs-sm); color: var(--muted); text-transform: capitalize; }
+.hs-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hs-item { border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-sm); background: var(--surface); }
+.hs-item.op-insert { border-left-color: var(--ok); }
+.hs-item.op-update { border-left-color: var(--sea); }
+.hs-item.op-delete { border-left-color: var(--bad); }
+.hs-item summary { padding: 8px 10px; cursor: pointer; font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.hs-time, .hs-n { color: var(--muted); font-size: var(--fs-xs); }
+.hs-lines { margin: 0; padding: 0 12px 10px 28px; font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere; }
+.hs-lines li + li { margin-top: 2px; }
+.hs-lines-none { margin: 0; padding: 0 12px 10px; color: var(--muted); font-size: var(--fs-xs); }
+.hs-more { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.hs-foot { margin: 14px 0 0; color: var(--muted); font-size: var(--fs-xs); }

@@ -24,6 +24,13 @@ function gọi AI đọc ảnh (Gemini miễn phí, hoặc Claude trả phí) �
 - Tên thành viên được gửi tới AI để khớp tên (gói Gemini miễn phí: Google có thể dùng nội dung để cải thiện sản phẩm).
 - Phía trang: `aiCall()` / `quickFill()` / `fillFromText()` trong `core/v1/edit.js`; phía function: `schemaText()` / `promptText()`.
 
+## Đọc ảnh chuyển khoản (phiếu chuyển khoản, db/044)
+
+Form "Gửi phiếu chuyển khoản" (tab Chi phí, `core/v1/payments.js`): thêm ảnh đầu tiên thì AI đọc ngay (nút ✨ Đọc trên từng ảnh mới).
+Gửi `mode: "transfer"` + `image` + `context: { members, today }` → `{ is_transfer, amount, date, time, content, sender, receiver, note }`.
+- Điền Số tiền, Ngày chuyển (không sau hôm nay), Nội dung (nếu trống); báo khi số tiền khác "Cần phải đóng" hoặc tên người chuyển trên ảnh khác người đã chọn.
+- **Quyền:** chế độ này cho cả **thành viên chuyến** (`is_trip_member`) gọi, không chỉ editor (thành viên tự gửi phiếu của mình).
+
 ## Cài đặt (một lần, người có quyền Supabase làm)
 
 1. **Lấy khoá AI** (một hoặc cả hai):
@@ -59,3 +66,27 @@ Chưa cài thì nút vẫn hiện; bấm sẽ báo "không gọi được chức
 - Sửa xong phải triển khai lại (bước 3); trang không cần tăng `?v=` nếu chỉ sửa function.
 - Kết quả trả về: `{ is_receipt, place, date (YYYY-MM-DD), time, items: [{label, amount}], subtotal, vat_percent, service_percent, total, note, group, label, day }`,
   tiền là số nguyên VND; không đọc được thì "" / 0. Phía trang: `readReceipt()` / `readThumb()` / `receiptDay()` / `fillFromReceipt()` / `receiptLines()` trong `core/v1/edit.js`.
+
+## Sắp lại lịch trình (📥 Dán lịch trình)
+
+Hộp "📥 Dán lịch trình" (tab Lịch trình, chế độ Sửa) có nút "✨ Nhờ AI sắp lại": gửi `mode: "itinerary"` + `text` (≤ 20.000 ký tự, giữ xuống dòng)
++ `context.days` → AI **chỉ đổi định dạng** sang `{ days: [{ day, date, theme, slots: [{ time, title, note, address, cost, choices: [...] }] }], note }`
+(không thêm / bớt / bịa địa điểm, giờ, giá; hoạt động thiếu giờ thì ước giờ và ghi "(giờ ước tính)"). Trang chuyển về chữ theo khung để người dùng xem / sửa,
+rồi mới "Xem trước" và "Áp dụng". Chỉ editor. Gemini: `max_output_tokens` 32.000 cho lịch dài.
+
+## Edge Function `places` — tìm địa điểm qua máy chủ (db/046)
+
+Gợi ý chỗ ở, Tự lên kế hoạch, ✨ Gợi ý lựa chọn / chỗ trống đều tìm quán ăn, cà phê, tham quan, chỗ ở bằng `planner.js places()`.
+Khi người dùng đã đăng nhập, `places()` gọi **Edge Function `places` trước** (`supabase/functions/places/index.ts`); function chưa cài / lỗi thì gọi thẳng như cũ.
+- Nguồn: Geoapify (secret `GEOAPIFY_KEY`, khoá **không giới hạn tên miền** — khác khoá công khai trong `planner-config.js`) → OpenStreetMap Overpass
+  (4 máy chủ: overpass-api.de, maps.mail.ru, overpass.private.coffee, overpass.kumi.systems; lỗi / trả trang HTML thì thử máy chủ sau).
+- Lưu kết quả trong bảng `place_cache` (db/046), khoá = loại + toạ độ làm tròn ~100 m + bán kính: tìm lại trong **14 ngày** trả ngay;
+  mọi nguồn lỗi thì trả bản cũ tới **90 ngày** (`stale: true`). Bản cũ hơn 90 ngày tự dọn.
+- Chỉ editor đã đăng nhập gọi được (`is_editor`). Đọc / ghi `place_cache` bằng khoá service_role có sẵn trong Edge Function (không ra khỏi Supabase).
+- Trang gọi thẳng (dự phòng) cũng có 4 máy chủ Overpass; trên localhost khoá Geoapify công khai bị từ chối là đúng (giới hạn tên miền).
+
+**Cài đặt:**
+1. Chạy `db/046_place_cache.sql` trong SQL Editor.
+2. myprojects.geoapify.com → tạo khoá mới (hoặc project mới), **không** đặt giới hạn tên miền → Supabase Secrets: `GEOAPIFY_KEY` = khoá đó.
+   (Không có `GEOAPIFY_KEY` thì function chỉ dùng OpenStreetMap.)
+3. Edge Functions → Deploy a new function → tên `places` → dán `supabase/functions/places/index.ts` → Deploy (để nguyên Verify JWT).

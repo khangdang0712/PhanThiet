@@ -32,6 +32,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 
 - Mỗi tab có **thư mục riêng** `trips/<chuyến>/tabs/<tab>/` gồm `index.html` (phần nội dung) và `style.css` (CSS riêng của tab). Template `template/tabs/` giữ cùng cấu trúc.
 - Tab nào đã chuyển thì khai báo trong `TAB_MODULES` (`core/v1/app.js`); tab đó tải khi mở lần đầu qua `ensureTab()`.
+- Tab **🕘 Lịch sử** (`lichsu`, nhật ký sửa đổi db/045) chỉ dành cho editor: nút tab hiện theo quyền (`updateTabs`), không nằm trong "Tab hiển thị" (`TAB_DEFAULT`); phần vẽ ở edit.js.
 - Hàm vẽ của tab đăng ký trong `TAB_ON_LOAD[<tab>]` và phải tự bỏ qua khi tab chưa tải (`if (!tabLoaded.<tab>) return;`).
 - CSS dùng chung (tokens, base, layout, popups) vẫn nằm trong `core/v1/css/`. CSS chỉ của một tab đặt trong `style.css` của tab đó.
 - Tăng `?v=N` trong `ensureTab()` khi sửa `index.html` hoặc `style.css` của tab.
@@ -60,7 +61,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
   - Kiểm tra ở trình duyệt chỉ để báo sớm; dữ liệu quan trọng nên có ràng buộc trong database (`check`) khi thêm bảng / cột mới.
 - **Ghi chú / thông báo dài có nhiều ý thì viết dạng danh sách** (`<ul><li>`), không nối các ý bằng dấu "·" hay câu dài (người dùng yêu cầu 23/12).
 - **Số tiền:** hiển thị có dấu chấm phân cách hàng nghìn (1.000.000), không hiện 1000000.
-- **Ô nhập tiền** (người dùng yêu cầu 15/12): luôn dựng bằng `moneyField(attrs, value, presets)` trong `core/v1/app.js` — có chữ "đ" và nút ✕ trong ô,
+- **Ô nhập tiền** (người dùng yêu cầu 15/12): luôn dựng bằng `moneyField(attrs, value, presets)` trong `core/v1/app.js` (dùng chung cho edit.js và payments.js) — có chữ "đ" và nút ✕ trong ô,
   hàng nút số có sẵn hợp ngữ cảnh (bộ số trong `MONEY_PRESETS`; bấm là điền số đó) — riêng ô Thành tiền của khoản chi không có hàng nút (người dùng bỏ 21/12 vì tiền toàn số lẻ), vẫn gõ được số lẻ (123.456) và gõ tắt "150k", "1,5tr", "2tr5"
   (đổi thành số khi rời ô, lúc gõ có dòng "= 1.500.000đ"). Đọc số tiền bằng `moneyValue()`, không bỏ chữ bằng `replace(/\D/g, "")` ("1,5tr" sẽ thành 15).
 - **Chữ hiển thị trên trang luôn tiếng Việt**, tên cột/bảng trong database viết tiếng Anh; chú thích cột viết tiếng Việt.
@@ -100,6 +101,8 @@ core/v1/plan-ui.js            hộp "✨ Tự lên kế hoạch" 3 bước trong
 core/v1/provinces.js          gợi ý tỉnh thành (63 cũ / 34 mới) + điểm du lịch khi gõ ô địa danh; dùng ở trang chủ (Chuyến mới) và plan-ui.js (Tự lên kế hoạch)
 core/v1/datepick.js           chọn ngày đi (3 ô Ngày / Tháng / Năm) + "Đi mấy ngày" + dòng tóm tắt; dùng ở trang chủ (Chuyến mới, Sửa chuyến) và plan-ui.js
 core/v1/live.js               chia sẻ vị trí với nhóm (db/026): chỉ tải khi người đăng nhập là thành viên chuyến (initLive trong app.js); nút 📡 + vị trí bạn bè trên mọi bản đồ
+core/v1/payments.js           phiếu chuyển khoản (db/044) trong tab Chi phí + css/payments.css: chỉ tải cho người đăng nhập là thành viên chuyến hoặc editor (initPay trong app.js); quyền thật trong database (RLS + trigger payments_guard, lịch sử payment_events)
+supabase/functions/places/      Edge Function tìm địa điểm (Geoapify → Overpass, lưu place_cache db/046); planner.js places() gọi trước khi đã đăng nhập, lỗi thì gọi thẳng
 supabase/functions/read-receipt/  Edge Function đọc ảnh hoá đơn bằng AI (GEMINI_API_KEY / ANTHROPIC_API_KEY trong Supabase Secrets); nút "📷 Đọc hoá đơn" trong edit.js; xem docs/read-receipt.md
 core/v1/directions.js         chỉ đường trong trang (Geoapify / OSRM, dẫn đường theo GPS); app.js tự tải cùng css/directions.css khi bấm "🧭 Chỉ đường" lần đầu
 manifest.webmanifest, sw.js   PWA: cài ra màn hình chính, service worker (cache file tĩnh, xem khi mất mạng); icon trong core/v1/media/icons/
@@ -149,7 +152,8 @@ template/                     khung để tạo chuyến mới
 ## Backend và database (Supabase)
 
 - **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
-- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` → `027_member_position` → `028_phan_thiet_day2_noon` → `029_phan_thiet_drop_white_dunes` → `030_phan_thiet_day2_final` → `031_phan_thiet_day2_castle` → `032_phan_thiet_day3_lunch` → `033_phan_thiet_day3_sights` → `034_phan_thiet_day2_doc_dai` → `035_cost_shares` → `036_cost_lines` → `037_cost_place` → `038_cost_note` → `039_cost_col_order` → `040_phan_thiet_day1_panda` → `041_phan_thiet_photos_coords` → `042_cost_adjust` → `043_trip_view_key` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` → `027_member_position` → `028_phan_thiet_day2_noon` → `029_phan_thiet_drop_white_dunes` → `030_phan_thiet_day2_final` → `031_phan_thiet_day2_castle` → `032_phan_thiet_day3_lunch` → `033_phan_thiet_day3_sights` → `034_phan_thiet_day2_doc_dai` → `035_cost_shares` → `036_cost_lines` → `037_cost_place` → `038_cost_note` → `039_cost_col_order` → `040_phan_thiet_day1_panda` → `041_phan_thiet_photos_coords` → `042_cost_adjust` → `043_trip_view_key` → `044_payments` → `045_audit_log` → `046_place_cache` → `047_place_cache_grant` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Bảng mới chỉ máy chủ dùng** (Edge Function đọc bằng khoá service_role): phải `grant … to service_role` rõ ràng — project không tự cấp (gặp 23/12 với place_cache, 403).
 - **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
 - **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.
 - **Tiền lưu số nguyên VND** (`bigint`), không lưu chữ.
@@ -159,7 +163,8 @@ template/                     khung để tạo chuyến mới
   Email thành viên nằm ở bảng `member_accounts` (không đọc công khai), không thêm cột email vào `members`. Không bao giờ lấy vị trí ngầm.
 - **Dữ liệu ảnh hoá đơn:** file trong bucket `receipts`, nén JPEG ~1600px trước khi tải; bảng `cost_receipts` lưu đường dẫn.
 - **Đường dự phòng:** nếu Supabase lỗi thì dùng Google Sheet (`TRIP.sheet`, nếu chuyến có), rồi bản lưu trên máy, rồi `data.js`. Chuyến có mã xem (db/043) không để Sheet công khai hay số tiền / tên người chi trong `data.js` (Phan Thiết đã bỏ `TRIP.sheet` và `COSTS` cũ 22/12). Khi thêm cột/bảng mới, bộ đọc phải chịu được trường hợp chưa chạy SQL (thử truy vấn đầy đủ, lỗi thì thử bản đơn giản).
-- **Giới hạn đã biết:** chưa có nhật ký sửa đổi; kiểm tra nghiệp vụ chủ yếu ở trình duyệt; gói miễn phí tạm dừng sau 1 tuần không dùng; email đăng nhập bị giới hạn nếu chưa cấu hình SMTP riêng.
+- **Nhật ký sửa đổi** (db/045): trigger `audit_row` ghi mọi thay đổi của 17 bảng chuyến vào `audit_log` (chỉ editor đọc, tự xoá sau 6 tháng). Bảng mới của chuyến → thêm vào danh sách trigger trong một migration mới.
+- **Giới hạn đã biết:** kiểm tra nghiệp vụ chủ yếu ở trình duyệt; gói miễn phí tạm dừng sau 1 tuần không dùng; email đăng nhập bị giới hạn nếu chưa cấu hình SMTP riêng.
 
 ## Dữ liệu và ảnh
 

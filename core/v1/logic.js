@@ -85,6 +85,130 @@
     return [...groups].sort((a, b) => b[0] - a[0]).map(([amount, ids]) => ({ amount, ids }));
   }
 
+  // giờ "HH:MM" ↔ số phút trong ngày
+  const hhmmMin = t => { const m = String(t || "").match(/^(\d{1,2})[:h](\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+  const minHhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  // loại hoạt động đoán từ tên khung giờ: "meal" (ăn uống) | "cafe" | "sight" (tham quan / khác)
+  function slotKind(title) {
+    const t = String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+    if (/\b(ca phe|cafe|coffee|tra sua)\b/.test(t)) return "cafe";
+    if (/\b(an|bua|com|bun|pho|quan|hai san|lau|nuong|banh|nha hang|buffet)\b/.test(t)) return "meal";
+    return "sight";
+  }
+  // chỗ trống trong một ngày: khoảng giữa các khung giờ (đã có giờ) dài ≥ minGap phút, cả đầu ngày (từ dayStart) và cuối ngày (tới dayEnd).
+  // times: giờ các khung theo thứ tự (null = khung không có giờ, bỏ qua). Trả về [{ from, to, minutes, after (chỉ số khung đứng trước, -1 = đầu ngày), meal }]
+  // meal: "lunch" / "dinner" nếu khoảng trống phủ giờ ăn trưa (11:00–13:30) / tối (17:30–19:30) mà quanh đó chưa có khung ăn (mealAt: mảng chỉ số khung là bữa ăn)
+  function dayGaps(times, opts = {}) {
+    const start = opts.dayStart ?? 8 * 60, end = opts.dayEnd ?? 21 * 60, minGap = opts.minGap ?? 120, meals = new Set(opts.mealAt || []);
+    const pts = times.map((t, i) => ({ i, m: hhmmMin(t) })).filter(x => x.m != null).sort((a, b) => a.m - b.m);
+    const near = (lo, hi) => pts.some(p => meals.has(p.i) && p.m >= lo - 60 && p.m <= hi + 60);
+    const out = [];
+    const push = (from, to, after) => {
+      if (to - from < minGap) return;
+      const meal = from <= 12 * 60 + 30 && to >= 12 * 60 + 30 && !near(11 * 60, 13 * 60 + 30) ? "lunch"
+        : from <= 18 * 60 + 30 && to >= 18 * 60 + 30 && !near(17 * 60 + 30, 19 * 60 + 30) ? "dinner" : null;
+      out.push({ from: minHhmm(from), to: minHhmm(to), minutes: to - from, after, meal });
+    };
+    if (!pts.length) { push(start, end, -1); return out; }
+    // khung đầu tiên trước dayStart (vd 06:00 đi xe): không có chỗ trống đầu ngày
+    if (pts[0].m > start) push(start, pts[0].m, -1);
+    for (let k = 0; k + 1 < pts.length; k++) push(pts[k].m + 60, pts[k + 1].m, pts[k].i);   // khung trước coi như kéo dài 1 giờ
+    if (pts[pts.length - 1].m + 60 < end) push(pts[pts.length - 1].m + 60, end, pts[pts.length - 1].i);
+    return out;
+  }
+  // giờ đặt khung mới trong một chỗ trống: giờ ăn nếu là bữa ăn, không thì đầu khoảng trống (làm tròn 15 phút)
+  function gapStart(g) {
+    if (g.meal === "lunch") return "12:00";
+    if (g.meal === "dinner") return "18:30";
+    const m = hhmmMin(g.from); return minHhmm(Math.ceil(m / 15) * 15);
+  }
+
+  /* ---------- Lịch trình dạng chữ (dán từ AI vào web) ----------
+     # Ngày 1 · 18/12 · chủ đề
+     07:00 | Tiêu đề | ghi chú | địa chỉ | chi phí
+       A. Tên lựa chọn | ghi chú | địa chỉ | chi phí
+     Thiếu phần sau thì bỏ trống. Chi phí chỉ là chữ (ghi vào cột chi phí dạng chữ, không tạo khoản chi). */
+  // chi phí: số + đơn vị (k, đ, nghìn, tr…) hoặc "miễn phí" / "vé"; địa chỉ: có dấu phẩy hoặc chữ chỉ đường / phường… (chỉ có số thì chưa chắc)
+  const ITX_COST = /(\d[\d.,]*\s*(k|đ|d|vnd|vnđ|nghìn|ngàn|tr|triệu)(?![a-z])|miễn phí|mien phi|free|(^|\s)vé(\s|$))/i;
+  const ITX_ADDR = /,|đường|phố|phường|quận|huyện|xã|tp\.|thành phố|tỉnh/i;
+  const itxClean = v => String(v || "").replace(/\*\*|__|`/g, "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "").normalize("NFC").replace(/\s+/g, " ").trim();
+  // các phần sau giờ / chữ cái → { title, note, addr, cost } (chi phí nhận ra theo nội dung nếu nằm cuối; 2 phần thì phần sau là địa chỉ nếu giống địa chỉ)
+  function itxFields(parts) {
+    const f = parts.map(itxClean);
+    while (f.length && !f[f.length - 1]) f.pop();
+    let cost = "";
+    if (f.length >= 2 && ITX_COST.test(f[f.length - 1]) && (f.length >= 4 || !ITX_ADDR.test(f[f.length - 1].replace(ITX_COST, "")))) cost = f.pop();
+    const [title = "", a = "", b = "", ...rest] = f;
+    let note = a, addr = b;
+    if (f.length === 2 && ITX_ADDR.test(a) && a.length > 6) { note = ""; addr = a; }
+    if (rest.length) note = [note, ...rest].filter(Boolean).join(" · ");
+    return { title, note, addr, cost };
+  }
+  // đọc chữ → { days: [{ n, date, theme, slots: [{ time, title, note, addr, cost, choices: [{ name, note, addr, cost }], line }], line }], errors, warnings }
+  // errors / warnings: [{ line (số dòng, từ 1), msg }]
+  function parseItineraryText(text) {
+    const days = [], errors = [], warnings = [];
+    let day = null, slot = null;
+    String(text || "").replace(/\r/g, "").split("\n").forEach((raw, i) => {
+      const line = i + 1, t = raw.replace(/\*\*/g, "").trim();
+      if (!t || /^```/.test(t) || /^[-=_*]{3,}$/.test(t)) return;
+      let m = t.match(/^#{0,4}\s*ngày\s*(\d{1,2})\s*(?:[·•\-–—:|]\s*(.*))?$/i);
+      if (m) {
+        const n = +m[1], rest = String(m[2] || "").split(/\s*[·•|]\s*|\s+[-–—]\s+/).map(itxClean).filter(Boolean);
+        const date = rest.length && /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(rest[0]) ? rest.shift() : "";
+        if (days.some(d => d.n === n)) errors.push({ line, msg: `Ngày ${n} bị lặp lại.` });
+        day = { n, date, theme: rest.join(" · "), slots: [], line }; days.push(day); slot = null;
+        return;
+      }
+      m = raw.match(/^\s*(?:[-*•]\s*)?([A-Ea-e])[.)]\s+(.+)$/);
+      if (m && slot) {
+        const f = itxFields(m[2].split("|"));
+        if (!f.title) errors.push({ line, msg: `Lựa chọn ${m[1].toUpperCase()} chưa có tên.` });
+        else slot.choices.push({ name: f.title.slice(0, 120), note: f.note.slice(0, 500), addr: f.addr.slice(0, 200), cost: f.cost.slice(0, 80), line });
+        return;
+      }
+      m = t.match(/^(?:[-*•]\s*)?(\d{1,2})\s*[:hH.]\s*(\d{2})\s*(?:[|\-–—:]\s*)?(.*)$/);
+      if (m) {
+        if (!day) { errors.push({ line, msg: "Khung giờ nằm trước dòng “# Ngày …”." }); return; }
+        const h = +m[1], mi = +m[2];
+        if (h > 23 || mi > 59) { errors.push({ line, msg: `Giờ “${m[1]}:${m[2]}” không đúng.` }); return; }
+        const f = itxFields(m[3].split("|"));
+        if (!f.title) { errors.push({ line, msg: "Khung giờ chưa có tiêu đề." }); return; }
+        slot = { time: `${String(h).padStart(2, "0")}:${m[2]}`, title: f.title.slice(0, 200), note: f.note.slice(0, 1000), addr: f.addr.slice(0, 200), cost: f.cost.slice(0, 80), choices: [], line };
+        day.slots.push(slot);
+        return;
+      }
+      if (day) warnings.push({ line, msg: `Không đọc được, bỏ qua: “${itxClean(t).slice(0, 60)}”` });
+    });
+    if (!days.length && !errors.length) errors.push({ line: 0, msg: "Không thấy dòng “# Ngày …” nào." });
+    for (const d of days) {
+      if (!d.slots.length) warnings.push({ line: d.line, msg: `Ngày ${d.n} chưa có khung giờ nào.` });
+      for (let k = 1; k < d.slots.length; k++) if (d.slots[k].time < d.slots[k - 1].time) warnings.push({ line: d.slots[k].line, msg: `Ngày ${d.n}: ${d.slots[k].time} đứng sau ${d.slots[k - 1].time} (sẽ giữ đúng thứ tự đã viết).` });
+      for (const sl of d.slots) if (sl.choices.length === 1) warnings.push({ line: sl.choices[0].line, msg: `Khung ${sl.time} chỉ có 1 lựa chọn.` });
+    }
+    days.sort((a, b) => a.n - b.n);
+    return { days, errors, warnings };
+  }
+  // dữ liệu → chữ theo khung (dùng khi AI trả về dạng có cấu trúc, để người dùng xem / sửa trước khi áp dụng)
+  function itineraryToText(days) {
+    const row = (...f) => { const a = f.map(x => itxClean(x).replace(/\|/g, "/")); while (a.length > 1 && !a[a.length - 1]) a.pop(); return a.join(" | "); };
+    return (days || []).map(d => [`# Ngày ${d.day ?? d.n}${d.date ? ` · ${itxClean(d.date)}` : ""}${d.theme ? ` · ${itxClean(d.theme)}` : ""}`,
+      ...(d.slots || []).flatMap(s => [`${itxClean(s.time)} | ${row(s.title, s.note, s.address ?? s.addr, s.cost)}`,
+        ...(s.choices || []).map((c, k) => `  ${String.fromCharCode(65 + k)}. ${row(c.name, c.note, c.address ?? c.addr, c.cost)}`)])].join("\n")).join("\n\n");
+  }
+
+  // nhật ký sửa đổi (db/045): gộp các dòng liền nhau (đã xếp mới → cũ) cùng người sửa, cùng đối tượng (keyOf), cách nhau ≤ gapSec giây
+  // → [{ key, actor, at (lần mới nhất), rows: [dòng…] }]. Vd lưu một khoản chi ghi khoản + phần chia + dòng món → một nhóm.
+  function groupAudit(rows, keyOf, gapSec = 90) {
+    const out = [];
+    for (const r of rows || []) {
+      const g = out[out.length - 1], k = keyOf(r), actor = r.actor_email || "";
+      if (g && g.actor === actor && g.key === k && Date.parse(g.first) - Date.parse(r.at) <= gapSec * 1000) { g.rows.push(r); g.first = r.at; continue; }
+      out.push({ key: k, actor, at: r.at, first: r.at, rows: [r] });
+    }
+    return out;
+  }
+
   // chênh lệch giữa số tiền khoản và tổng các phần nhập tay: > 0 còn thiếu, < 0 đang thừa, 0 khớp
   function shareGap(total, shares) {
     return total - Object.values(shares || {}).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -136,7 +260,7 @@
     return [a.service > 0 && `phí phục vụ ${a.service}%`, a.vat > 0 && `VAT ${a.vat}%`].filter(Boolean).join(" · ");
   }
 
-  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  const api = { MONEY_PRESETS, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

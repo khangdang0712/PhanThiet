@@ -1,0 +1,48 @@
+/* payments.css — phiếu chuyển khoản trong tab Chi phí (core/v1/payments.js, db/044).
+   Không nằm trong thẻ <link> của trang: payments.js tự nạp khi tải lần đầu, nên đứng cuối cascade.
+   Chỉ dùng selector .pay-* riêng (form dùng lại kiểu .cost-form, .rc-thumb, .rc-ai-res, .quick-row của popups.css / photos.css). */
+
+/* khung danh sách trong tab Chi phí */
+.pay-count { color: var(--warn); font-weight: var(--fw-bold); }
+.pay-note { margin: 4px 0 8px; color: var(--muted); font-size: var(--fs-xs); }
+.pay-tools { margin: 0 0 10px; }
+.pay-tools .pay-btn { padding: 7px 12px; border: 0; border-radius: var(--r-sm); background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); }
+.pay-h { margin: 12px 0 6px; font-size: var(--fs-sm); }
+.pay-h small { color: var(--muted); font-weight: normal; }
+.pay-h.st-pending { color: var(--warn); }
+.pay-h.st-rejected { color: var(--bad); }
+.pay-h.st-confirmed { color: var(--ok); }
+.pay-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+/* một phiếu: tên · số tiền, dòng phụ (ngày · nội dung), lý do từ chối, hàng nút */
+.pay-item { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-sm); background: var(--surface); }
+.pay-item.st-pending { border-left-color: var(--warn); }
+.pay-item.st-rejected { border-left-color: var(--bad); }
+.pay-item.st-confirmed { border-left-color: var(--ok); }
+.pay-top { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.pay-top b:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pay-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.pay-why { color: var(--bad); font-size: var(--fs-xs); }
+.pay-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pay-btn { font: inherit; cursor: pointer; }
+.pay-acts .pay-btn { padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font-size: var(--fs-xs); }
+.pay-acts .pay-btn[data-act="ok"] { border-color: var(--ok); color: var(--ok); font-weight: var(--fw-bold); }
+.pay-acts .pay-btn[data-act="no"], .pay-acts .pay-btn[data-act="del"] { color: var(--bad); }
+
+/* form gửi / sửa phiếu */
+.pay-form .pay-cam-hint { align-self: center; color: var(--muted); font-size: var(--fs-xs); }
+.pay-form .pay-due { color: var(--muted); font-size: var(--fs-xs); }
+.pay-form .pay-due:empty { display: none; }
+.pay-old { display: grid; place-items: center; background: var(--surface-2); }
+.pay-old-ico { font-size: var(--fs-lg); }
+.pay-read { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; border: 0; background: var(--overlay); color: var(--on-accent); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.pay-cfm .pay-reason { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.pay-cfm .pay-reason input { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+
+/* lịch sử */
+.pay-log-list { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: var(--fs-sm); }
+.pay-log-list small { color: var(--muted); }
+
+/* nút chính của form / hộp hỏi lại (Gửi phiếu, Lưu, Xác nhận…) cùng kiểu nút Lưu của hộp khoản chi */
+.pay-form .pay-btn[data-act="save"], .pay-cfm .pay-btn[data-act="cfm-go"] { border-color: transparent; background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); }
+.pay-form .pay-btn[data-act="save"]:disabled, .pay-cfm .pay-btn[data-act="cfm-go"]:disabled { opacity: .5; cursor: default; }

@@ -192,9 +192,22 @@
   // Quán ăn / cà phê / chỗ ở. kind: "food" | "cafe" | "stay". Trả về [{ name, ll, addr, hours, stars, type }]
   const GEO_CATS = { sight: "tourism.attraction,tourism.sights,beach,natural.mountain,natural.water,entertainment.museum,entertainment.theme_park,entertainment.zoo,leisure.park", food: "catering.restaurant", cafe: "catering.cafe", stay: "accommodation.hotel,accommodation.guest_house,accommodation.hostel,accommodation.motel,accommodation.apartment" };
   const OSM_Q = { sight: 'nwr["tourism"~"^(attraction|viewpoint|museum|theme_park|zoo)$"]', food: 'nwr["amenity"="restaurant"]', cafe: 'nwr["amenity"="cafe"]', stay: 'nwr["tourism"~"^(hotel|guest_house|hostel|motel|apartment)$"]' };
-  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  // máy chủ Overpass công khai (danh sách trên wiki OpenStreetMap); lỗi / quá tải thì thử máy chủ sau
+  // (kumi / private.coffee có lúc trả trang lỗi HTML: đọc JSON lỗi → thử máy chủ tiếp theo)
+  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
   const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;   // bỏ tên chỉ có chữ Nga, Trung, Hàn... (khách Việt khó tìm)
   async function places(kind, center, radiusKm, cfg) {
+    // 1) qua Edge Function "places" trên Supabase (db/046): khoá ở máy chủ (chạy được cả trên localhost), có lưu kết quả 14 ngày,
+    //    nguồn lỗi thì trả bản cũ. cfg.proxy() do trang đặt (cần đăng nhập editor); null / lỗi thì gọi thẳng như cũ bên dưới.
+    const px = typeof cfg.proxy === "function" ? cfg.proxy() : null;
+    if (px) {
+      try {
+        const j = await getJson(px.url, { method: "POST", headers: { ...px.headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ kind, lat: center[0], lng: center[1], radius_km: radiusKm }) }, 60000);
+        if (Array.isArray(j.list)) { const out = j.list.filter(x => x.name && x.ll); out.meta = { source: j.source, cached: !!j.cached, stale: !!j.stale, at: j.at }; return out; }
+      } catch (e) { /* function chưa cài / lỗi: gọi thẳng */ }
+    }
     const m = Math.round(radiusKm * 1000);
     // khoá Geoapify bị từ chối (401 / 403 — vd mở trên localhost, khoá chỉ cho phép trang chính): dùng OpenStreetMap bên dưới
     let keyOk = !!cfg.geoapifyKey;
@@ -524,7 +537,7 @@
   }
 
   const api = { budgetPlan, counts, prepare, build, geocode, drive, wikiSights, places, nearestOrder, km, vnd,
-    findStays, pickStays, stayPlaces, sightsCenter, bookingUrl, STAY_TYPE, errText };
+    findStays, pickStays, stayPlaces, sightsCenter, bookingUrl, STAY_TYPE, errText, illus, staticMap, kmText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripPlanner = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

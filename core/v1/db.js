@@ -26,7 +26,7 @@
 
   // Các hàng dạng DB → cấu trúc của app.js (ITINERARY / COSTS), giống hệt TripSheet.fromSheet
   function toItinerary(rows) {
-    const { days, members, costs, settings, trip } = rows;
+    const { days, members, costs, settings, trip, payments } = rows;
     const nameOf = id => (members.find(m => m.id === id) || {}).name;
     const imagesOf = list => (list || []).slice().sort(bySort("position")).map(r => {
       const im = put({ src: r.src, _id: r.id, _pos: r.position }, "label", r.label);   // _id, _pos: để editor xoá / thêm ảnh trên web
@@ -150,6 +150,11 @@
         lines: (c.cost_lines || []).length ? c.cost_lines.slice().sort(bySort("position")).map(l => ({ label: l.label, amount: Number(l.amount_vnd) || 0,
           members: (l.member_ids || []).filter(id => members.some(m => m.id === id)) })) : null,
         receipts: receiptsOf(c) })),
+      // phiếu chuyển khoản (db/044); undefined = chưa chạy 044 / không đọc được. member = tên người chuyển; mới nhất trước
+      payments: Array.isArray(payments) ? payments.map(p => ({ id: p.id, memberId: p.member_id, member: nameOf(p.member_id) || "?",
+        amount: Number(p.amount_vnd) || 0, paidOn: p.paid_on || null, note: p.note || "", images: p.image_paths || [],
+        status: p.status, statusNote: p.status_note || "", createdAt: p.created_at, updatedAt: p.updated_at || null, decidedAt: p.decided_at || null }))
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : undefined,
     };
   }
 
@@ -160,7 +165,9 @@
     `cost_settings(*),` +
     // slots ↔ choices có 2 đường nối từ db/025 (choices.slot_id và slots.chosen_choice_id): phải chỉ rõ khoá ngoại, không thì PostgREST trả 300 (PGRST201)
     `days(*,slots(*,choices:choices!choices_slot_id_fkey(*,stops(*),images(*)),images(*))),` +
-    `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""}${opts.shares ? ",cost_shares(member_id,amount_vnd)" : ""}${opts.lines ? ",cost_lines(label,amount_vnd,member_ids,position)" : ""})`;
+    `costs(*,cost_excluded_members(member_id)${opts.receipts ? ",cost_receipts(id,path,position)" : ""}${opts.shares ? ",cost_shares(member_id,amount_vnd)" : ""}${opts.lines ? ",cost_lines(label,amount_vnd,member_ids,position)" : ""})` +
+    // phiếu chuyển khoản (db/044): không lấy email người tạo / sửa (payments.js đọc riêng khi người xem đã đăng nhập)
+    (opts.payments ? `,payments(id,member_id,amount_vnd,paid_on,note,image_paths,status,status_note,created_at,updated_at,decided_at)` : "");
   async function load(cfg, fetchFn = fetch) {
     const q = (o) => `slug=eq.${encodeURIComponent(cfg.slug)}&${NESTED(o)}`;
     // thử từ đầy đủ đến đơn giản: thiếu cột/bảng nào (chưa chạy migration) thì bỏ phần đó
@@ -171,18 +178,19 @@
       { primary: true, receipts: true, extra: [] }, { primary: false, receipts: false, extra: [] }];
     let row, lastErr;
     // mỗi bước thử trước với bảng cost_shares (db/035) + cost_lines (db/036); chưa chạy migration nào thì bỏ dần bảng đó
-    for (const o of attempts.flatMap(a => [{ ...a, shares: true, lines: true }, { ...a, shares: true }, a])) {
+    // đầu tiên thử kèm phiếu chuyển khoản (db/044); chưa chạy 044 thì bỏ
+    for (const o of attempts.flatMap((a, i) => [...(i ? [] : [{ ...a, shares: true, lines: true, payments: true }]), { ...a, shares: true, lines: true }, { ...a, shares: true }, a])) {
       try { row = (await rest(cfg, "trips", q(o), fetchFn))[0]; break; }
       catch (e) { lastErr = e; }
     }
     if (!row && lastErr) throw lastErr;
     if (!row) throw new Error(`Không thấy chuyến "${cfg.slug}" trong Supabase`);
-    const { days = [], costs = [], cost_settings } = row;
+    const { days = [], costs = [], cost_settings, payments } = row;
     // thứ tự thành viên theo cột position (db/027); chưa có số thì đứng cuối, giữ thứ tự cũ
     const members = (row.members || []).map((m, i) => [m, i]).sort((a, b) => (a[0].position ?? 1e9) - (b[0].position ?? 1e9) || a[1] - b[1]).map(x => x[0]);
     const settings = Array.isArray(cost_settings) ? cost_settings[0] : cost_settings;
     const trip = { id: row.id, budget_vnd: row.budget_vnd, title: row.title, intro: row.intro, fund_holder_id: row.fund_holder_id, nights: row.nights, qr_path: row.qr_path, tab_visibility: row.tab_visibility, stays: row.stays, view_ok: row.view_ok };
-    return toItinerary({ trip, members, days, costs, settings, url: cfg.url });
+    return toItinerary({ trip, members, days, costs, settings, payments, url: cfg.url });
   }
 
   const api = { load, toItinerary };

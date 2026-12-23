@@ -1,85 +1,9 @@
 // edit.js — phần SỬA của trang chuyến (core v1): hộp sửa chi phí, nhóm chi phí, ô nhập tiền, sửa lịch trình (ngày, khung giờ),
-// sửa chỗ ở, gợi ý chỉnh lịch, tải ảnh hoá đơn / mã QR, các thao tác ở tab Thành viên.
+// sửa chỗ ở, ✨ gợi ý địa điểm, dán lịch trình, tải ảnh hoá đơn / mã QR, các thao tác ở tab Thành viên.
 // Chỉ tải cho editor: app.js gọi loadEdit() sau khi checkEditor() xác nhận quyền sửa (người chỉ xem không tải file này).
 // Chạy chung phạm vi với app.js (script thường): dùng thẳng biến / hàm của app.js (TRIP, ITINERARY, $, esc, sbFetch, render…);
 // hàm khai báo ở đây cũng gọi được từ app.js sau khi file đã tải (canEdit() chỉ đúng khi file đã tải xong).
 // Thêm hành vi bấm mới: một dòng trong CLICKS (app.js) để giữ thứ tự; thân xử lý dài đặt trong EDIT_CLICK ở cuối file này.
-
-/* ---------- Gợi ý chỉnh lịch (tab Lịch trình) ---------- */
-// gợi ý chỉnh theo quy tắc: mỗi gợi ý có danh sách khung liên quan để người dùng chọn cần sửa cái nào
-function suggestItems() {
-  const out = [], FOOD = /ăn|cà phê|cafe|uống/i;
-  ITINERARY.forEach((day, di) => {
-    const slots = (day.slots || []).filter(s => s.kind !== "rest");
-    const label = `Ngày: Ngày ${di + 1}`;
-    if (slots.length > 5) out.push({ text: `${label} có ${slots.length} khung giờ, có thể bớt bớt cho đỡ gấp.`, cands: slots.map((s, si) => ({ di, si, name: `${s.time || ""} ${s.title}`.trim() })) });
-    if (slots.length && slots.every(s => FOOD.test(s.title || ""))) out.push({ text: `${label} chỉ có ăn uống, có thể thêm một điểm tham quan.`, cands: [{ di, si: null, name: "Thêm khung mới cho ngày này" }] });
-    slots.forEach((s, si) => {
-      if (si === 0 || !s.ll || !slots[si - 1].ll) return;
-      const d = kmBetween(slots[si - 1].ll, s.ll);
-      if (d > 25) out.push({ text: `${label}: từ “${slots[si - 1].title}” đến “${s.title}” cách khoảng ${Math.round(d)} km, có thể đổi thứ tự hoặc bỏ một điểm.`, cands: [{ di, si: si - 1, name: slots[si - 1].title }, { di, si, name: s.title }] });
-    });
-    // đổi thứ tự: sắp các khung có toạ độ theo đường đi gần nhất (giữ khung đầu), nếu ngắn hơn rõ rệt thì gợi ý
-    const pts = slots.map((s, si) => ({ s, si })).filter(x => x.s.ll && !/^(Xuất phát|Về |Trả phòng|Nhận phòng)/.test(x.s.title || ""));   // bỏ điểm xuất phát / về / nhận, trả phòng (cố định)
-    if (pts.length >= 3) {
-      const len = seq => seq.slice(1).reduce((t, x, k) => t + kmBetween(seq[k].s.ll, x.s.ll), 0);
-      const left = pts.slice(1), route = [pts[0]];
-      while (left.length) {
-        const last = route[route.length - 1], k = left.reduce((b, x, i) => kmBetween(last.s.ll, x.s.ll) < kmBetween(last.s.ll, left[b].s.ll) ? i : b, 0);
-        route.push(left.splice(k, 1)[0]);
-      }
-      const now = len(pts), best = len(route);
-      if (now - best > 3 && best < now * 0.85) {
-        const order = route.map(x => x.s.title).join(" → ");
-        out.push({ text: `${label}: nên đi theo thứ tự ${order} (đi ngắn hơn khoảng ${Math.round(now - best)} km).`, cands: pts.map(x => ({ di, si: x.si, name: x.s.title })) });
-      }
-    }
-    slots.forEach((s, si) => { if (!s.ll && s.title) out.push({ text: `${label}: “${s.title}” chưa có toạ độ nên không hiện trên bản đồ.`, cands: [{ di, si, name: s.title }] }); });
-  });
-  // vượt ngân sách: tổng chi ước tính (khoản ước tính) so với ngân sách đã đặt; gợi ý bớt các khoản tốn nhất
-  if (TRIP.budget) {
-    const est = (TRIP.costRows || []).filter(r => r.kind === "estimate");
-    const total = est.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
-    if (total > TRIP.budget) {
-      const top = [...est.filter(r => r.day_number)].sort((a, b) => (Number(b.amount_vnd) || 0) - (Number(a.amount_vnd) || 0)).slice(0, 4);
-      // khoản gắn ngày (day_number = ngày thứ N) tìm được khung giờ thì mở đúng khung; khoản "Chung" không có khung
-      const cands = top.filter(r => r.day_number).map(r => {
-        const di = r.day_number - 1, si = (ITINERARY[di]?.slots || []).findIndex(s => s.time === r.time_label);
-        return { di, si: si >= 0 ? si : null, name: `${r.label} (${fmtVnd(r.amount_vnd)})` };
-      }).filter(c => ITINERARY[c.di] && c.si != null);   // chỉ những khoản tìm được đúng khung giờ
-      out.unshift({ text: `Tổng chi ước tính ${fmtVnd(total)} đang vượt ngân sách ${fmtVnd(TRIP.budget)} khoảng ${fmtVnd(total - TRIP.budget)}. Các khoản tốn nhất có thể cân nhắc bớt:`, cands });
-    }
-  }
-  return out;
-}
-
-function openSuggestions() {
-  const items = suggestItems();
-  const dlg = itinDialog("suggest-dlg");
-  // kiểu như hộp Gợi ý chỗ ở (tab Phòng): thẻ sug-item, nút bên phải, chân hộp là nút Đóng
-  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
-    <h3>✨ Gợi ý chỉnh lịch</h3>
-    ${items.length ? `<div class="sug-list">${items.map((it, i) => `<div class="sug-item">
-        <div class="sug-main">${esc(it.text)}</div>
-        <button type="button" class="gsug-pick" data-i="${i}">Chọn khung ›</button></div>`).join("")}</div>`
-      : `<p class="hint">Chưa có gợi ý nào, lịch đang khá ổn.</p>`}
-    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="gsug-close">Đóng</button></div></form>`;
-  dlg._items = items;
-  addCloseX(dlg); dlg.showModal();
-}
-
-// bước 2: hỏi người dùng muốn sửa khung nào trong các khung liên quan
-function openSuggestPick(i) {
-  const dlg = $("suggest-dlg"), it = dlg._items?.[i]; if (!it) return;
-  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
-    <h3>Bạn muốn sửa khung nào?</h3>
-    <p class="hint">${esc(it.text)}</p>
-    <div class="sug-list">${it.cands.map((c, k) => `<div class="sug-item">
-        <div class="sug-main">${esc(c.name)}</div>
-        <button type="button" class="gsug-cand" data-k="${k}">Sửa ›</button></div>`).join("")}</div>
-    <div class="cost-dlg-btns"><button type="button" class="gsug-back">‹ Quay lại gợi ý</button><span class="grow"></span><button type="button" class="gsug-close">Đóng</button></div></form>`;
-  dlg._pick = it; addCloseX(dlg);
-}
 
 /* ---------- Danh sách "Sửa khoản" và hộp sửa chi phí ---------- */
 let editCollapsed = true;   // thu gọn danh sách khoản để sửa (chỉ trên máy này, trong lúc mở trang)
@@ -90,8 +14,6 @@ const foldKeys = rows => costGroupOrder(rows).map(g => "edg:" + g);
 const allOpen = rows => foldKeys(rows).every(k => foldOpen.get(k) === true);
 
 /* ---------- Nhóm chi phí tự tạo (db/023) ---------- */
-// tên nhóm: chuẩn hoá NFC, bỏ ký tự điều khiển / vô hình, gộp khoảng trắng, bỏ khoảng trắng đầu cuối
-const cleanGroupName = v => String(v || "").normalize("NFC").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
 
 function groupNameProblem(v) {
   const name = cleanGroupName(v);
@@ -234,56 +156,6 @@ document.addEventListener("input", e => {
   renderPick(box);
 });
 
-/* ---------- Ô nhập tiền: moneyField() (đọc số bằng moneyValue() trong logic.js) ---------- */
-// HTML ô nhập tiền. attrs: thuộc tính thêm cho <input> (name, id, placeholder, data-req…); presets: khoá trong MONEY_PRESETS hoặc mảng số
-function moneyField(attrs, value, presets) {
-  const list = Array.isArray(presets) ? presets : MONEY_PRESETS[presets] || [], cur = moneyValue(value);
-  return `<span class="money-box"><input class="money-input" inputmode="numeric" autocomplete="off" ${attrs} value="${esc(value ?? "")}">` +
-    `<span class="money-unit" aria-hidden="true">đ</span><button type="button" class="money-clear" aria-label="Xoá số tiền"${value ? "" : " hidden"}>✕</button></span>` +
-    (list.length ? `<span class="money-chips">${list.map(n => `<button type="button" class="money-chip" data-v="${n}" aria-pressed="${n === cur}">${moneyShort(n)}</button>`).join("")}</span>` : "") +
-    `<small class="money-hint" hidden></small>`;
-}
-
-// cập nhật nút ✕, nút số đang chọn, dòng giải thích theo giá trị trong ô
-function syncMoney(el) {
-  const box = el.closest(".money-box"); if (!box) return;
-  const wrap = box.parentElement, v = moneyValue(el.value), raw = el.value.trim();
-  box.querySelector(".money-clear").hidden = !raw;
-  wrap.querySelectorAll(":scope > .money-chips .money-chip").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.v === v)));
-  const hint = wrap.querySelector(":scope > .money-hint"), typed = raw && !/^[\d.]+$/.test(raw);   // chỉ giải thích khi gõ tắt / có phần lẻ
-  if (hint) { hint.hidden = !typed; hint.classList.toggle("err", typed && v == null); hint.textContent = !typed ? "" : v == null ? "Chưa hiểu số tiền — vd 150.000, 150k, 1,5tr" : `= ${v.toLocaleString("vi-VN")}đ`; }
-}
-
-// đặt số tiền vào ô (nút số có sẵn, nút ✕) và báo cho form (input) như khi gõ
-function setMoney(el, n) {
-  el.value = n ? Number(n).toLocaleString("vi-VN") : "";
-  el.dispatchEvent(new Event("input", { bubbles: true }));
-  el.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-document.addEventListener("input", e => {
-  if (!e.target.matches?.(".money-input")) return;
-  const el = e.target;
-  // chỉ có chữ số và dấu chấm: định dạng ngay, giữ con trỏ sau đúng số chữ số đã gõ. Có chữ / dấu phẩy (gõ tắt): để nguyên tới khi rời ô
-  if (/^[\d.\s]*$/.test(el.value)) {
-    const digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, "").length;
-    const digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-    el.value = digits ? Number(digits).toLocaleString("vi-VN") : "";
-    let pos = 0, seen = 0;
-    while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
-    if (document.activeElement === el) el.setSelectionRange(pos, pos);
-  }
-  syncMoney(el);
-});
-
-// rời ô: đổi chữ gõ tắt thành số (không hiểu thì để nguyên và báo đỏ ở dòng dưới)
-document.addEventListener("change", e => {
-  if (!e.target.matches?.(".money-input")) return;
-  const el = e.target, v = moneyValue(el.value);
-  if (v != null && el.value !== v.toLocaleString("vi-VN")) { el.value = v.toLocaleString("vi-VN"); el.dispatchEvent(new Event("input", { bubbles: true })); }
-  syncMoney(el);
-});
-
 document.addEventListener("focusin", e => { if (e.target.matches?.(".pick-input")) renderPick(e.target.closest(".pick")); });
 
 document.addEventListener("click", e => {   // bấm ra ngoài thì đóng danh sách
@@ -306,16 +178,6 @@ function renderRcThumbs() {
   // mỗi ảnh có nút "✨ Đọc" (đọc bằng AI, điền form) — ảnh đã lưu dùng data-id, ảnh mới chờ tải dùng data-i
   box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.url)}" alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button><button type="button" class="rc-read" data-id="${esc(r.id)}">✨ Đọc</button></div>`).join("") +
     rcPending.map((p, i) => `<div class="rc-thumb new"><img src="${p.preview}" alt="Ảnh mới"><button type="button" class="rc-x rc-undo" data-i="${i}" aria-label="Bỏ ảnh">✕</button><button type="button" class="rc-read" data-i="${i}">✨ Đọc</button></div>`).join("");
-}
-
-// nén ảnh trước khi tải: cạnh dài tối đa 1600px, JPEG ~80% — vẽ lại qua canvas nên mất luôn thông tin GPS trong ảnh
-async function shrinkImage(file, max = 1600) {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
-  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", 0.8));
 }
 
 async function storageReq(method, path, body, bucket = "receipts") {
@@ -1165,16 +1027,27 @@ function slotEstimateHtml(di, si) {
 // tìm địa điểm qua Photon (dựa trên OpenStreetMap, miễn phí, gọi trực tiếp từ trình duyệt). Chỉ lấy địa điểm ở Việt Nam.
 const photonLabel = p => [...new Set([p.name, p.street, p.district || p.county, p.city, p.state].filter(Boolean))].join(", ");
 
-async function searchPlaces(q, limit = 6) {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${Math.min(limit * 3, 15)}&lang=default&lat=10.93&lon=108.1`;
+// tâm của chuyến để ưu tiên kết quả gần đó: chỗ ở → trung vị toạ độ các khung giờ / lựa chọn đã có → null (không ưu tiên)
+function tripCenter() {
+  if (TRIP.base?.ll) return TRIP.base.ll;
+  const pts = ITINERARY.flatMap(d => (d.slots || []).flatMap(s => [s.ll, ...(s.choices || []).map(c => c.ll)])).filter(Boolean);
+  if (!pts.length) return null;
+  const mid = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  return [mid(pts.map(p => p[0])), mid(pts.map(p => p[1]))];
+}
+// maxKm: bỏ kết quả cách tâm chuyến quá xa (vd "Hồ Xuân Hương" khớp nhầm nơi khác cùng tên); không biết tâm thì không lọc
+async function searchPlaces(q, limit = 6, maxKm = 0) {
+  const c = tripCenter();
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${Math.min(limit * 3, 15)}&lang=default${c ? `&lat=${c[0]}&lon=${c[1]}` : ""}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const items = (await res.json()).features
     .filter(f => f.properties?.countrycode === "VN")
-    .map(f => ({ label: photonLabel(f.properties), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
-  // địa điểm trong khu vực Phan Thiết – Mũi Né – Hàm Tiến xếp lên đầu; nơi khác vẫn hiện sau
-  const near = it => it.lat >= 10.7 && it.lat <= 11.3 && it.lng >= 107.8 && it.lng <= 108.6;
-  return [...items.filter(near), ...items.filter(it => !near(it))].slice(0, limit);
+    .map(f => ({ label: photonLabel(f.properties), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }))
+    .map(it => ({ ...it, km: c ? TripLogic.kmBetween(c, [it.lat, it.lng]) : 0 }));
+  // gần chuyến xếp lên đầu (trong 30 km theo thứ tự Photon, rồi tới nơi khác); maxKm thì bỏ hẳn nơi quá xa
+  const near = it => it.km <= 30;
+  return [...items.filter(near), ...items.filter(it => !near(it))].filter(it => !maxKm || !c || it.km <= maxKm).slice(0, limit);
 }
 
 // tìm toạ độ theo tên (kết quả đầu tiên). Kết quả là ước lượng: người sửa kiểm tra lại trên bản đồ rồi mới lưu
@@ -1879,6 +1752,496 @@ function viewKeyCardHtml() {
     <div class="vk-acts"><button type="button" class="vk-new mt-btn">Bật mã xem</button></div>`}
     <p id="vk-card-msg" class="mt-msg"></p></section>`;
 }
+/* ---------- ✨ Gợi ý địa điểm (người dùng chọn 23/12, lịch trình đã có vẫn gợi ý được — không xoá gì cũ) ----------
+   Cách 1 — cho một khung giờ ("⋯" → "✨ Gợi ý lựa chọn khác"): tìm quán / cà phê / điểm tham quan quanh khung đó → thêm làm lựa chọn A/B/C.
+     Khung chưa có lựa chọn: nội dung hiện tại của khung thành lựa chọn A, gợi ý thành B (không mất thông tin cũ).
+   Cách 2 — cho chỗ trống trong ngày (thanh ngày "✨ Gợi ý chỗ trống"): khoảng ≥ 2 giờ chưa có hoạt động (TripLogic.dayGaps) →
+     tìm quanh khung trước đó → thêm khung giờ mới (giờ ăn nếu chỗ trống phủ bữa trưa / tối).
+   Nguồn: planner.js (Geoapify, dự phòng OpenStreetMap; tham quan thêm Wikipedia). Ảnh theo quy tắc: ảnh thật (Wikipedia) trước, không có thì
+   ảnh minh hoạ đúng loại (ghi rõ "Ảnh minh hoạ"), điểm tham quan không có ảnh thì ảnh bản đồ vị trí. Giờ mở cửa / giá ghi "cần kiểm tra lại". */
+const SUG_KINDS = { meal: ["🍜", "Quán ăn", "food"], cafe: ["☕", "Cà phê", "cafe"], sight: ["📍", "Tham quan", "sight"] };
+let sug = null;   // { mode: "slot" | "gap", di, si, gap, kind, anchor: { ll, name }, list, err, loading }
+const llOfSlot = sl => sl?.ll || (sl?.choices || [])[sl?.chosen ?? 0]?.ll || (sl?.choices || []).find(c => c.ll)?.ll || null;
+// điểm neo để tìm: chính khung → khung gần nhất trước đó → sau đó → chỗ ở
+function sugAnchor(di, si) {
+  const d = ITINERARY[di], slots = d.slots || [], at = si ?? -1;
+  const pick = sl => sl && llOfSlot(sl) ? { ll: llOfSlot(sl), name: `${sl.time ? sl.time + " " : ""}${sl.title || ""}`.trim() } : null;
+  if (si != null && pick(slots[si])) return pick(slots[si]);
+  for (let k = Math.min(at, slots.length - 1); k >= 0; k--) if (pick(slots[k])) return pick(slots[k]);
+  for (let k = at + 1; k < slots.length; k++) if (pick(slots[k])) return pick(slots[k]);
+  if (TRIP.base?.ll) return { ll: TRIP.base.ll, name: TRIP.base.name || "chỗ ở" };
+  return null;
+}
+// tên đã có trong lịch trình (không gợi ý lại)
+function usedNames() {
+  const set = new Set();
+  for (const d of ITINERARY) for (const sl of d.slots || []) { set.add(fold(sl.title || "")); for (const c of sl.choices || []) set.add(fold(c.name || "")); }
+  return set;
+}
+async function sugSearch() {
+  if (!sug.anchor) { sug.err = "Không có điểm nào trong ngày có toạ độ để tìm quanh đó."; sugRender(); return; }
+  const mine = sug.seq = (sug.seq || 0) + 1, cur = sug;   // đổi loại / chỗ trống giữa chừng: bỏ kết quả của lần tìm cũ
+  sug.loading = true; sug.err = ""; sug.list = []; sugRender();
+  let list = [], err = "";
+  try {
+    await loadPlanner();
+    const cfg = PLANNER_CONFIG, P = TripPlanner, at = cur.anchor.ll, kind = cur.kind;
+    if (kind === "sight") {
+      const wiki = await P.wikiSights(at, TRIP.title || "", { ...cfg, searchRadiusKm: 8 }).catch(() => []);
+      const geo = await P.places("sight", at, 8, cfg).catch(e => { if (!wiki.length) throw e; return []; });
+      list = [...wiki, ...geo];
+    } else {
+      list = await P.places(SUG_KINDS[kind][2], at, 2, cfg);
+      if (list.length < 6) list = await P.places(SUG_KINDS[kind][2], at, 5, cfg);
+    }
+    const used = usedNames(), seen = new Set();
+    list = list.filter(x => x.name && x.ll && !used.has(fold(x.name)) && !seen.has(fold(x.name)) && seen.add(fold(x.name)))
+      .map(x => ({ ...x, dist: P.km(at, x.ll) })).sort((a, b) => a.dist - b.dist).slice(0, 10);
+    list.forEach((x, i) => { x.img = x.image || (kind === "sight" ? P.staticMap(x.ll, cfg.geoapifyKey) : P.illus(kind === "meal" ? "meal" : "cafe", x.name, i, cfg)); });
+  } catch (e) { err = "Không tìm được: " + (typeof TripPlanner !== "undefined" ? TripPlanner.errText(e) : e.message); }
+  if (sug !== cur || sug.seq !== mine) return;   // đã có lần tìm mới hơn
+  sug.list = list; sug.err = err; sug.loading = false; sugRender();
+}
+// giờ khung mới: giờ ăn chỉ khi đang tìm quán ăn trong chỗ trống phủ bữa ăn; loại khác đặt ở đầu chỗ trống
+const sugTime = () => TripLogic.gapStart(sug.kind === "meal" ? sug.gap : { ...sug.gap, meal: null });
+// tiêu đề khung giờ mới theo loại / bữa
+const sugTitle = (x, kind, gap) => kind === "meal" ? `${gap?.meal === "dinner" ? "Ăn tối" : gap?.meal === "lunch" ? "Ăn trưa" : "Ăn"} · ${x.name}` : kind === "cafe" ? `Cà phê · ${x.name}` : x.name;
+const sugNote = x => [x.addr && `Địa chỉ: ${x.addr}`, `Giờ mở cửa: ${x.hours || "chưa rõ"} (theo ${x.src || "dữ liệu bản đồ"}, cần kiểm tra lại)`, x.desc].filter(Boolean).join(". ");
+function sugRender() {
+  const dlg = itinDialog("sug-dlg"), d = ITINERARY[sug.di], P = typeof TripPlanner !== "undefined" ? TripPlanner : null;
+  const sl = sug.mode === "slot" ? d.slots[sug.si] : null;
+  const head = sug.mode === "slot" ? `cho khung “${esc(`${sl.time || ""} ${sl.title || ""}`.trim())}”` : `chỗ trống ${esc(sug.gap.from)}–${esc(sug.gap.to)}`;
+  const letterNext = sl ? String.fromCharCode(65 + Math.max(sl.choices?.length || 0, sl.choices?.length ? 0 : 1)) : "";
+  const items = sug.list.map((x, k) => `<div class="sug-item">
+      ${x.img ? `<img src="${esc(x.img.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="sug-noimg" aria-hidden="true">${SUG_KINDS[sug.kind][0]}</span>`}
+      <div class="sug-info"><b>${esc(x.name)}</b>
+        <small>${esc([P ? P.kmText(x.dist) : "", x.addr].filter(Boolean).join(" · "))}</small>
+        ${x.hours ? `<small>Giờ: ${esc(x.hours)} (cần kiểm tra lại)</small>` : ""}
+        ${x.img?.label?.startsWith("Ảnh minh hoạ") || x.img?.caption ? `<small class="sug-ill">${esc(x.img.label || x.img.caption)}</small>` : ""}
+        <a class="sug-map" href="${esc(gmapsSearch(x.addr ? `${x.name} ${x.addr}` : `${x.ll[0]},${x.ll[1]}`))}" target="_blank" rel="noopener">Xem trên Google Maps ↗</a></div>
+      <button type="button" class="sug-add" data-k="${k}">＋ ${sug.mode === "slot" ? `Thêm (${letterNext})` : "Thêm khung"}</button></div>`).join("");
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>✨ Gợi ý ${head}</h3>
+    ${sug.anchor ? `<p class="sug-near">Tìm quanh: ${esc(sug.anchor.name)}</p>` : ""}
+    <div class="sug-kinds" role="group" aria-label="Loại">${Object.entries(SUG_KINDS).map(([k, [ico, lab]]) => `<button type="button" class="sug-kind${k === sug.kind ? " on" : ""}" data-k="${k}" aria-pressed="${k === sug.kind}">${ico} ${lab}</button>`).join("")}</div>
+    ${sug.mode === "gap" ? `<p class="sug-near">${sug.gap.meal && sug.kind === "meal" ? `Chỗ trống này phủ giờ ${sug.gap.meal === "lunch" ? "ăn trưa" : "ăn tối"}: k` : "K"}hung mới đặt lúc ${esc(sugTime())} (sửa giờ sau được).</p>` : ""}
+    <div class="sug-list">${sug.loading ? `<p class="ed-msg">Đang tìm…</p>` : sug.err ? `<p class="ed-msg err">${esc(sug.err)}</p>` : items || `<p class="ed-msg">Không tìm thấy chỗ mới quanh đây (đã bỏ những chỗ có sẵn trong lịch).</p>`}</div>
+    <p class="ed-msg" id="sug-msg"></p>
+    <p class="sug-note">Từ dữ liệu bản đồ mở (Geoapify / OpenStreetMap / Wikipedia): giờ mở cửa, giá, địa chỉ cần kiểm tra lại. Thêm vào lịch không xoá gì cũ.</p>
+    <div class="cost-dlg-btns">${sug.mode === "gap" ? `<button type="button" class="gap-back">‹ Chỗ trống khác</button>` : ""}<span class="grow"></span><button type="button" class="sug-close">Đóng</button></div></form>`;
+  addCloseX(dlg); if (!dlg.open) dlg.showModal();
+}
+function openSlotSuggest(di, si) {
+  const sl = ITINERARY[di].slots[si];
+  sug = { mode: "slot", di, si, kind: TripLogic.slotKind(`${sl.title || ""} ${(sl.choices || []).map(c => c.name).join(" ")}`), anchor: sugAnchor(di, si), list: [] };
+  sugSearch();
+}
+// cách 2: danh sách chỗ trống của ngày
+function openGaps(di) {
+  const d = ITINERARY[di], slots = d.slots || [];
+  const gaps = TripLogic.dayGaps(slots.map(s => s.time), { mealAt: slots.map((s, i) => TripLogic.slotKind(`${s.title} ${(s.choices || []).map(c => c.name).join(" ")}`) === "meal" ? i : -1).filter(i => i >= 0) });
+  sug = { mode: "gaps", di, gaps };
+  const dlg = itinDialog("sug-dlg"), dur = m => `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ""}`;
+  dlg.innerHTML = `<form method="dialog" class="cost-form sug-form">
+    <h3>✨ Gợi ý chỗ trống · ${esc(d.day)}</h3>
+    ${gaps.length ? `<p class="sug-near">Khoảng từ 2 giờ trở lên chưa có hoạt động (khung trước coi như kéo dài 1 giờ):</p>
+      <div class="sug-gaps">${gaps.map((g, k) => `<div class="sug-gap"><div><b>${esc(g.from)} – ${esc(g.to)}</b> <small>· ${dur(g.minutes)}</small>
+        ${g.meal ? `<small class="sug-meal">🍜 chưa có ${g.meal === "lunch" ? "bữa trưa" : "bữa tối"}</small>` : ""}
+        <small>${g.after >= 0 ? `sau “${esc(`${slots[g.after].time || ""} ${slots[g.after].title || ""}`.trim())}”` : "đầu ngày"}</small></div>
+        <button type="button" class="gap-pick" data-k="${k}">Tìm ›</button></div>`).join("")}</div>`
+      : `<p class="ed-msg">Ngày này không còn khoảng trống từ 2 giờ trở lên (08:00–21:00).</p>`}
+    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="sug-close">Đóng</button></div></form>`;
+  addCloseX(dlg); if (!dlg.open) dlg.showModal();
+}
+function pickGap(k) {
+  const g = sug.gaps[k], di = sug.di;
+  sug = { mode: "gap", di, gap: g, gaps: sug.gaps, kind: g.meal ? "meal" : "sight", anchor: sugAnchor(di, g.after >= 0 ? g.after : null), list: [] };
+  sugSearch();
+}
+// ảnh gợi ý → dòng bảng images (label: tên / "Ảnh minh hoạ…" / "Vị trí trên bản đồ…")
+const sugImage = x => x.img ? { src: x.img.src, label: x.img.label || x.img.caption || x.name, credit: x.img.credit || null, source_page: x.img.page || null, position: 0 } : null;
+async function addSuggestion(k) {
+  const x = sug.list[k], msg = $("sug-msg"); if (!x) return;
+  await checkEditor();
+  if (!canEdit()) { msg.textContent = "Chưa có quyền sửa."; return; }
+  const btns = document.querySelectorAll("#sug-dlg .sug-add"); btns.forEach(b => { b.disabled = true; });
+  const d = ITINERARY[sug.di], img = sugImage(x), note = sugNote(x);
+  try {
+    if (sug.mode === "slot") {
+      const sl = d.slots[sug.si], have = sl.choices || [];
+      let pos = Math.max(0, ...have.map(c => c._pos || 0)) + 1;
+      // khung chưa có lựa chọn: giữ nội dung hiện tại làm lựa chọn A
+      if (!have.length) {
+        await sbFetch(`/rest/v1/choices`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ slot_id: sl._id, position: pos++,
+          name: sl.title || "Như cũ", note: sl.note || null, map_query: sl.map || null, lat: sl.ll?.[0] ?? null, lng: sl.ll?.[1] ?? null, is_approximate: !!sl.approx }) });
+      }
+      const [c] = await sbFetch(`/rest/v1/choices?select=id`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ slot_id: sl._id, position: pos,
+        name: x.name, note, map_query: x.addr ? `${x.name} ${x.addr}` : x.name, lat: x.ll[0], lng: x.ll[1] }) });
+      if (img) await sbFetch(`/rest/v1/images`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...img, choice_id: c.id }) });
+    } else {
+      // khung mới chèn ngay sau khung đứng trước chỗ trống: đẩy thứ tự các khung sau lên 1
+      const slots = d.slots || [], prev = sug.gap.after >= 0 ? slots[sug.gap.after] : null;
+      const newPos = (prev?._pos ?? 0) + 1;
+      for (const s2 of slots.filter(s2 => (s2._pos ?? 0) >= newPos).sort((a, b) => b._pos - a._pos))
+        await sbFetch(`/rest/v1/slots?id=eq.${s2._id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ position: s2._pos + 1 }) });
+      const [s] = await sbFetch(`/rest/v1/slots?select=id`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ day_id: d._id, position: newPos,
+        time_label: sugTime(), title: sugTitle(x, sug.kind, sug.gap), note, map_query: x.addr ? `${x.name} ${x.addr}` : x.name, lat: x.ll[0], lng: x.ll[1] }) });
+      if (img) await sbFetch(`/rest/v1/images`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...img, slot_id: s.id }) });
+    }
+    $("sug-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) { msg.textContent = "Không thêm được: " + e.message; msg.classList.add("err"); btns.forEach(b => { b.disabled = false; }); }
+}
+
+/* ---------- 📥 Dán lịch trình (người dùng chọn 23/12): lên lịch với AI bên ngoài theo khung → dán vào → xem trước → chọn ngày nào thay ----------
+   Khung: TripLogic.parseItineraryText (logic.js). "📋 Chép mẫu cho AI": đoạn hướng dẫn kèm thông tin chuyến để AI xuất đúng khung.
+   "✨ Nhờ AI sắp lại": gửi chữ cho Edge Function read-receipt (mode "itinerary") → AI chỉ đổi định dạng → chữ theo khung để xem / sửa.
+   Áp dụng: mỗi ngày được tick thì xoá khung giờ cũ của ngày đó (lựa chọn, ảnh xoá theo; nhật ký db/045 vẫn giữ) rồi thêm khung mới;
+   chi phí chỉ ghi chữ (cột cost_text), không tạo khoản chi; toạ độ tìm theo địa chỉ (Photon), đánh dấu gần đúng. */
+let imp = { step: "input", text: "", parsed: null, pick: new Set(), geo: new Map(), geoRun: 0, busy: false, msg: "" };
+function impPrompt() {
+  const n = ITINERARY.length, dates = ITINERARY.map((d, i) => `Ngày ${i + 1}${d.date ? ` = ${d.date}` : ""}`).join(", ");
+  return `Bạn giúp mình lên lịch trình chuyến đi "${TRIP.title || "chuyến đi"}" (${n} ngày: ${dates}; ${TRIP.people || (TRIP.members || []).length || "?"} người${TRIP.base?.name ? `; ở ${TRIP.base.name}` : ""}).
+Khi mình bảo "xuất theo khung", hãy viết lịch trình ĐÚNG khung sau, không thêm chữ nào khác:
+
+# Ngày 1 · dd/mm · chủ đề của ngày
+HH:MM | Tiêu đề | ghi chú | địa chỉ để tìm trên Google Maps | chi phí
+  A. Tên lựa chọn | ghi chú | địa chỉ | chi phí
+  B. Tên lựa chọn | ghi chú | địa chỉ | chi phí
+
+Quy tắc:
+- Mỗi ngày bắt đầu bằng dòng "# Ngày N · dd/mm · chủ đề". Đủ ${n} ngày, đúng ngày như trên.
+- Mỗi hoạt động một dòng, mở đầu bằng giờ 24h (07:00, 13:30), các phần cách nhau bằng dấu |. Thiếu phần nào để trống (vd "12:00 | Ăn trưa |  | 12 Nguyễn Đình Chiểu, Mũi Né").
+- Khung có nhiều phương án (quán A hoặc B): viết các dòng lựa chọn ngay dưới, thụt vào 2 dấu cách, mở đầu "A.", "B.", "C.".
+- Chỉ dùng địa điểm có thật, ghi rõ địa chỉ. Không bịa giờ mở cửa. Giá ghi "~" và hiểu là cần kiểm tra lại.
+- Không dùng bảng, không in đậm, không thêm lời giải thích trước / sau.`;
+}
+function openImport() { imp.step = "input"; imp.msg = ""; impRender(); }
+function impRender() {
+  const dlg = itinDialog("imp-dlg");
+  if (imp.step === "input") {
+    dlg.innerHTML = `<form method="dialog" class="cost-form imp-form">
+      <h3>📥 Dán lịch trình</h3>
+      <p class="sug-near">Lên lịch với AI (ChatGPT, Claude, Gemini…) theo mẫu, sửa thoải mái; chốt xong bảo AI "xuất theo khung" rồi dán vào đây. Web cho xem trước, bạn chọn ngày nào thay rồi mới lưu.</p>
+      <div class="imp-tools"><button type="button" class="imp-copy">📋 Chép mẫu cho AI</button><small id="imp-copied" role="status"></small></div>
+      <textarea id="imp-text" rows="12" maxlength="20000" spellcheck="false" placeholder="# Ngày 1 · 18/12 · Đến Mũi Né&#10;07:00 | Xuất phát | Đi xe 4 tiếng&#10;11:30 | Ăn trưa&#10;  A. Quán A |  | 12 Nguyễn Đình Chiểu, Mũi Né | ~120.000đ/người">${esc(imp.text)}</textarea>
+      <small class="imp-count" id="imp-count">${imp.text.length.toLocaleString("vi-VN")} / 20.000 ký tự</small>
+      <p class="ed-msg${imp.msg ? " err" : ""}" id="imp-msg">${esc(imp.msg)}</p>
+      <div class="cost-dlg-btns"><button type="button" class="imp-ai"${imp.text.trim() && !imp.busy ? "" : " disabled"}>✨ Nhờ AI sắp lại</button><span class="grow"></span>
+        <button type="button" class="imp-close">Huỷ</button><button type="button" class="imp-next"${imp.text.trim() ? "" : " disabled"}>Xem trước ›</button></div></form>`;
+  } else {
+    const r = imp.parsed, n = ITINERARY.length;
+    const geoTag = a => !a ? "" : imp.geo.has(a) ? (imp.geo.get(a) ? `<span class="imp-geo ok" title="Đã có toạ độ (gần đúng)">📍</span>` : `<span class="imp-geo no" title="Không tìm được toạ độ">❔</span>`) : `<span class="imp-geo wait" title="Đang tìm toạ độ">…</span>`;
+    const dayCard = d => {
+      const cur = ITINERARY[d.n - 1], over = d.n > n || !cur?._id;
+      return `<div class="imp-day${over ? " off" : ""}">
+        <label class="chk"><input type="checkbox" class="imp-pick" value="${d.n}"${imp.pick.has(d.n) ? " checked" : ""}${over ? " disabled" : ""}>
+          <b>Thay Ngày ${d.n}</b>${cur?.date ? ` · ${esc(cur.date)}` : ""}</label>
+        <small>${over ? `Chuyến chỉ có ${n} ngày — thêm ngày ở trang chủ (Sửa chuyến) trước.` : `Hiện có ${cur.slots?.length || 0} khung giờ → mới ${d.slots.length} khung${d.theme ? ` · chủ đề “${esc(d.theme)}”` : ""}`}</small>
+        <ol class="imp-slots">${d.slots.map(sl => `<li><b>${esc(sl.time)}</b> ${esc(sl.title)} ${geoTag(sl.addr)}${sl.cost ? ` <small>· ${esc(sl.cost)}</small>` : ""}
+          ${sl.choices.length ? `<ul>${sl.choices.map((c, k) => `<li>${String.fromCharCode(65 + k)}. ${esc(c.name)} ${geoTag(c.addr)}${c.cost ? ` <small>· ${esc(c.cost)}</small>` : ""}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol></div>`;
+    };
+    const picked = [...imp.pick].filter(x => x <= n), bad = r.errors.length;
+    dlg.innerHTML = `<form method="dialog" class="cost-form imp-form">
+      <h3>📥 Xem trước lịch trình</h3>
+      ${bad ? `<div class="imp-err"><b>Cần sửa trước khi áp dụng:</b><ul>${r.errors.map(e => `<li>${e.line ? `Dòng ${e.line}: ` : ""}${esc(e.msg)}</li>`).join("")}</ul></div>` : ""}
+      ${r.warnings.length ? `<details class="imp-warn"><summary>${r.warnings.length} lưu ý</summary><ul>${r.warnings.map(e => `<li>${e.line ? `Dòng ${e.line}: ` : ""}${esc(e.msg)}</li>`).join("")}</ul></details>` : ""}
+      ${r.days.map(dayCard).join("")}
+      <p class="sug-near">Ngày được tick: xoá khung giờ, lựa chọn, ảnh cũ của ngày đó rồi thêm khung mới (xem lại bản cũ ở tab 🕘 Lịch sử). Khoản chi giữ nguyên; chi phí trong khung chỉ ghi chữ. Toạ độ 📍 tìm theo địa chỉ, là gần đúng.</p>
+      <p class="ed-msg" id="imp-msg">${esc(imp.msg)}</p>
+      <div class="cost-dlg-btns"><button type="button" class="imp-back">‹ Sửa lại</button><span class="grow"></span>
+        <button type="button" class="imp-apply"${bad || !picked.length || imp.busy ? " disabled" : ""}>Áp dụng ${picked.length ? `(${picked.length} ngày)` : ""}</button></div></form>`;
+  }
+  addCloseX(dlg); if (!dlg.open) dlg.showModal();
+}
+document.addEventListener("input", e => {
+  if (e.target.id !== "imp-text") return;
+  imp.text = e.target.value;
+  $("imp-count").textContent = `${imp.text.length.toLocaleString("vi-VN")} / 20.000 ký tự`;
+  const has = !!imp.text.trim(); e.target.closest("form").querySelector(".imp-next").disabled = !has; e.target.closest("form").querySelector(".imp-ai").disabled = !has || imp.busy;
+});
+document.addEventListener("change", e => {
+  if (!e.target.matches?.(".imp-pick")) return;
+  if (e.target.checked) imp.pick.add(+e.target.value); else imp.pick.delete(+e.target.value);
+  impRender();
+});
+async function impCopy() {
+  const t = impPrompt(), out = $("imp-copied");
+  try { await navigator.clipboard.writeText(t); out.textContent = "Đã chép — dán vào ChatGPT / Claude / Gemini."; }
+  catch { out.textContent = "Không chép tự động được: đã điền mẫu vào ô bên dưới, chọn hết rồi chép."; $("imp-text").value = t; imp.text = t; }
+}
+function impPreview() {
+  imp.parsed = TripLogic.parseItineraryText(imp.text);
+  // mặc định tick mọi ngày đọc được nằm trong chuyến
+  imp.pick = new Set(imp.parsed.days.filter(d => d.n <= ITINERARY.length && ITINERARY[d.n - 1]?._id).map(d => d.n));
+  imp.step = "preview"; imp.msg = ""; impRender();
+  impGeocode();
+}
+// tìm toạ độ cho từng địa chỉ (lần lượt, nghỉ 300 ms để không dồn Photon); kết quả nhớ theo địa chỉ
+async function impGeocode() {
+  const run = ++imp.geoRun, addrs = [...new Set(imp.parsed.days.flatMap(d => d.slots.flatMap(s => [s.addr, ...s.choices.map(c => c.addr)])).filter(Boolean))];
+  for (const a of addrs) {
+    if (imp.geo.has(a)) continue;
+    let ll = null;
+    // thêm tên nơi đến nếu địa chỉ chưa có (vd "Hồ Xuân Hương" → "Hồ Xuân Hương Đà Lạt"); bỏ kết quả cách chuyến > 40 km
+    const area = TRIP.mapsArea || TRIP.title || "", q = area && !fold(a).includes(fold(area)) ? `${a} ${area}` : a;
+    try { const [hit] = await searchPlaces(q, 1, 40); if (hit) ll = [hit.lat, hit.lng]; } catch { /* để trống */ }
+    if (run !== imp.geoRun) return;
+    imp.geo.set(a, ll);
+    if (imp.step === "preview" && $("imp-dlg")?.open) impRender();
+    await new Promise(r => setTimeout(r, 300));
+  }
+}
+async function impAi() {
+  if (imp.busy || !imp.text.trim()) return;
+  imp.busy = true; imp.msg = ""; impRender(); $("imp-msg").textContent = "AI đang sắp lại…";
+  busyStart();
+  try {
+    const d = await aiCall({ mode: "itinerary", text: imp.text });
+    if (!Array.isArray(d.days) || !d.days.length) throw new Error("AI không đọc ra ngày nào");
+    imp.text = TripLogic.itineraryToText(d.days);
+    imp.msg = "";
+    imp.busy = false; impRender();
+    $("imp-msg").classList.remove("err");
+    $("imp-msg").textContent = `AI đã sắp lại theo khung${d.note ? ` — lưu ý: ${d.note}` : ""}. Xem lại rồi bấm "Xem trước".`;
+  } catch (e) { imp.busy = false; imp.msg = "AI không sắp lại được: " + e.message; impRender(); }
+  finally { busyEnd(); }
+}
+async function impApply() {
+  const r = imp.parsed; if (!r || r.errors.length) return;
+  await checkEditor();
+  if (!canEdit()) { imp.msg = "Chưa có quyền sửa."; impRender(); return; }
+  const days = r.days.filter(d => imp.pick.has(d.n) && ITINERARY[d.n - 1]?._id);
+  if (!days.length) return;
+  imp.busy = true; impRender();
+  const ll = a => (a && imp.geo.get(a)) || null, done = [];
+  busyStart();
+  try {
+    for (const d of days) {
+      const day = ITINERARY[d.n - 1];
+      $("imp-msg").textContent = `Đang thay Ngày ${d.n}…`;
+      await sbFetch(`/rest/v1/slots?day_id=eq.${day._id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      if (d.theme) await sbFetch(`/rest/v1/days?id=eq.${day._id}`, { method: "PATCH", body: JSON.stringify({ theme: d.theme }), headers: { Prefer: "return=minimal" } });
+      if (d.slots.length) {
+        const rows = await sbFetch(`/rest/v1/slots?select=id,position`, { method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify(d.slots.map((s, k) => { const p = ll(s.addr); return { day_id: day._id, position: k + 1, time_label: s.time, title: s.title,
+            note: s.note || null, map_query: s.addr || null, cost_text: s.cost || null, lat: p?.[0] ?? null, lng: p?.[1] ?? null, is_approximate: !!p }; })) });
+        const idOf = new Map(rows.map(x => [x.position, x.id]));
+        const choices = d.slots.flatMap((s, k) => s.choices.map((c, j) => { const p = ll(c.addr); return { slot_id: idOf.get(k + 1), position: j + 1, name: c.name,
+          note: c.note || null, map_query: c.addr || null, cost_text: c.cost || null, lat: p?.[0] ?? null, lng: p?.[1] ?? null, is_approximate: !!p }; }));
+        if (choices.length) await sbFetch(`/rest/v1/choices`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(choices) });
+      }
+      done.push(d.n);
+    }
+    imp = { step: "input", text: "", parsed: null, pick: new Set(), geo: imp.geo, geoRun: imp.geoRun + 1, busy: false, msg: "" };
+    $("imp-dlg").close();
+    await reloadAfterEdit();
+  } catch (e) {
+    imp.busy = false;
+    imp.msg = `Không lưu hết được: ${e.message}.${done.length ? ` Đã thay xong ngày ${done.join(", ")}.` : ""}`;
+    impRender();
+  } finally { busyEnd(); }
+}
+
+/* ---------- Tab 🕘 Lịch sử: nhật ký sửa đổi cả chuyến (db/045, bảng audit_log do trigger ghi) ----------
+   Chỉ editor của chuyến (tab chỉ hiện cho editor). Bộ lọc: thời gian, người sửa, khu vực, thao tác (lọc ở server), tìm chữ (trong các dòng đã tải).
+   Các dòng liền nhau cùng người, cùng đối tượng, cách nhau ≤ 90 giây gộp thành một mục (TripLogic.groupAudit); bấm mục để xem chi tiết. */
+const HS_PAGE = 200;   // số dòng nhật ký mỗi lần tải
+const HS_AREAS = {
+  cost: { label: "Chi phí", tables: ["costs", "cost_shares", "cost_lines", "cost_excluded_members", "cost_receipts", "cost_settings"] },
+  plan: { label: "Lịch trình", tables: ["days", "slots", "choices", "stops", "images"] },
+  member: { label: "Thành viên", tables: ["members", "member_accounts"] },
+  pay: { label: "Chuyển khoản", tables: ["payments"] },
+  trip: { label: "Chuyến & cài đặt", tables: ["trips", "trip_keys", "trip_access"] },
+};
+const HS_CHILD = ["cost_shares", "cost_lines", "cost_excluded_members", "cost_receipts", "stops", "images"];   // gộp theo dòng cha
+let hs = { range: "7d", from: "", to: "", who: "", area: "", op: "", q: "", rows: [], done: false, loading: false, err: "", actors: new Map() };
+
+// tên dễ đọc: thành viên theo id, khoản chi / ngày / khung giờ / lựa chọn theo id trong dữ liệu đang có (đã xoá thì lấy trong chính dòng nhật ký)
+function hsLookups() {
+  const mem = new Map(Object.entries(TRIP.memberIds || {}).map(([n, id]) => [id, n]));
+  const cost = new Map((TRIP.costRows || []).map(r => [r.id, r.label]));
+  const day = new Map(), slot = new Map(), choice = new Map();
+  for (const d of ITINERARY) {
+    if (d._id) day.set(d._id, d.day);
+    for (const sl of d.slots || []) {
+      if (sl._id) slot.set(sl._id, `${sl.time ? sl.time + " " : ""}${sl.title || ""}`.trim());
+      for (const c of sl.choices || []) if (c._id) choice.set(c._id, c.name);
+    }
+  }
+  return { mem, cost, day, slot, choice };
+}
+const HS_FIELDS = {
+  amount_vnd: ["số tiền", "money"], per_person_vnd: ["đơn giá / người", "money"], deposit_amount: ["tiền cọc", "money"],
+  label: ["tên"], group_name: ["nhóm"], day_number: ["ngày"], time_label: ["giờ"], payer_member_id: ["người chi", "member"], member_id: ["người", "member"],
+  place: ["địa điểm"], note: ["ghi chú"], is_optional: ["tuỳ chọn", "bool"], is_fund_payment: ["quỹ chung", "bool"], kind: ["loại"], adjust: ["VAT / phí phục vụ", "json"],
+  position: ["thứ tự"], name: ["tên"], title: ["tiêu đề"], theme: ["chủ đề"], date_label: ["nhãn ngày"], is_primary: ["người chi chính", "bool"],
+  map_query: ["địa điểm (bản đồ)"], map_label: ["nhãn bản đồ"], lat: ["vĩ độ"], lng: ["kinh độ"], is_approximate: ["toạ độ gần đúng", "bool"],
+  price_text: ["giá"], cost_text: ["chi phí"], status: ["trạng thái"], status_note: ["lý do"], paid_on: ["ngày chuyển"], image_paths: ["ảnh", "count"],
+  stays: ["chỗ ở", "json"], tab_visibility: ["tab hiển thị", "json"], view_key: ["mã xem"], intro: ["giới thiệu"], src: ["ảnh"], credit: ["nguồn ảnh"],
+  chosen_choice_id: ["lựa chọn đã chốt", "choice"], email: ["email"], nights: ["số đêm"], date_range: ["ngày đi"], is_public: ["khách xem được", "bool"],
+  budget_vnd: ["ngân sách", "money"], cost_groups: ["nhóm chi phí", "json"], col_order: ["thứ tự cột quyết toán", "json"], reserve_percent: ["dự phòng %"],
+  qr_path: ["mã QR", "json"], cover_path: ["ảnh bìa", "json"], member_ids: ["ai dùng", "count"], path: ["ảnh hoá đơn"],
+};
+const HS_SKIP = new Set(["id", "trip_id", "cost_id", "day_id", "slot_id", "choice_id", "created_at", "updated_at", "created_by", "updated_by", "decided_by", "decided_at", "fund_holder_id"]);
+const HS_STATUS = { pending: "chờ xác nhận", confirmed: "đã xác nhận", rejected: "từ chối" };
+function hsVal(v, type, L) {
+  if (v === null || v === undefined || v === "") return "trống";
+  if (type === "money") return fmtVnd(Number(v) || 0);
+  if (type === "member") return L.mem.get(v) || "người đã xoá";
+  if (type === "choice") return L.choice.get(v) || "lựa chọn khác";
+  if (type === "bool") return v ? "có" : "không";
+  if (type === "count") return Array.isArray(v) ? `${v.length}` : "?";
+  if (type === "json") return "(đã đổi)";
+  if (HS_STATUS[v]) return HS_STATUS[v];
+  const t = typeof v === "object" ? JSON.stringify(v) : String(v);
+  return t.length > 60 ? t.slice(0, 57) + "…" : t;
+}
+// các cột đổi của một dòng sửa → "số tiền 350.000đ → 400.000đ"
+function hsChanges(r, L) {
+  const b = r.before || {}, a = r.after || {};
+  return Object.keys(a).filter(k => !HS_SKIP.has(k)).map(k => {
+    const [lab, type] = HS_FIELDS[k] || [k];
+    return type === "json" ? `${lab}: đã đổi` : `${lab} ${hsVal(b[k], type, L)} → ${hsVal(a[k], type, L)}`;
+  });
+}
+// tên đối tượng của một dòng (khoản "…", khung giờ "…", thành viên "…")
+function hsEntity(r, L) {
+  const x = { ...(r.before || {}), ...(r.after || {}) }, id = r.row_key, q = t => `“${t}”`;
+  switch (r.table_name) {
+    case "costs": return `khoản ${q(x.label || L.cost.get(id) || "?")}`;
+    case "cost_shares": case "cost_lines": case "cost_excluded_members": case "cost_receipts": return `khoản ${q(L.cost.get(r.parent_id) || "đã xoá")}`;
+    case "cost_settings": return "cài đặt chi phí";
+    case "days": return `ngày ${x.day_number || String(L.day.get(id) || "?").replace(/^Ngày\s*/i, "")}`;
+    case "slots": return `khung giờ ${q(L.slot.get(id) || `${x.time_label || ""} ${x.title || ""}`.trim() || "?")}`;
+    case "choices": return `lựa chọn ${q(x.name || L.choice.get(id) || "?")}`;
+    case "stops": return `điểm dừng của lựa chọn ${q(L.choice.get(r.parent_id) || "?")}`;
+    case "images": return `ảnh của ${L.slot.get(r.parent_id) ? `khung giờ ${q(L.slot.get(r.parent_id))}` : L.choice.get(r.parent_id) ? `lựa chọn ${q(L.choice.get(r.parent_id))}` : "lịch trình"}`;
+    case "members": return `thành viên ${q(x.name || L.mem.get(id) || "?")}`;
+    case "member_accounts": return `email của ${q(L.mem.get(x.member_id) || "thành viên")}`;
+    case "payments": return `phiếu chuyển khoản của ${q(L.mem.get(x.member_id) || "?")}${x.amount_vnd ? ` ${fmtVnd(x.amount_vnd)}` : ""}`;
+    case "trips": return "thông tin chuyến";
+    case "trip_keys": return "mã xem";
+    case "trip_access": return `quyền sửa của ${x.email || "?"}`;
+    default: return r.table_name;
+  }
+}
+// các trường có giá trị của một dòng (thêm / xoá) → "số tiền: 400.000đ", tối đa 8 trường
+function hsFields(row, L) {
+  return Object.entries(row || {}).filter(([k, v]) => !HS_SKIP.has(k) && HS_FIELDS[k] && v !== null && v !== "" && v !== false && !(Array.isArray(v) && !v.length))
+    .slice(0, 8).map(([k, v]) => { const [lab, type] = HS_FIELDS[k]; return `${lab}: ${hsVal(v, type, L)}`; });
+}
+const HS_CHILD_LABEL = { cost_shares: "phần chia từng người", cost_lines: "dòng món", cost_excluded_members: "người không góp", cost_receipts: "ảnh hoá đơn", stops: "điểm dừng", images: "ảnh" };
+const HS_OP = { insert: "thêm", update: "sửa", delete: "xoá" };
+// một mục (nhóm dòng) → tiêu đề + danh sách chi tiết
+function hsDescribe(g, L) {
+  const main = g.rows.find(r => !HS_CHILD.includes(r.table_name)) || g.rows[0];
+  const isChildOnly = HS_CHILD.includes(main.table_name);
+  let verb = isChildOnly ? "sửa" : HS_OP[main.op];
+  if (main.table_name === "payments" && main.op === "update" && main.after?.status) verb = { confirmed: "xác nhận", rejected: "từ chối", pending: main.before?.status === "confirmed" ? "huỷ xác nhận" : "gửi lại" }[main.after.status] || verb;
+  const lines = [];
+  for (const r of g.rows) {
+    if (HS_CHILD.includes(r.table_name)) continue;
+    if (r.op === "update") lines.push(...hsChanges(r, L));
+    else lines.push(...hsFields(r.op === "insert" ? r.after : r.before, L));   // thêm / xoá: các trường chính của dòng (xoá: để còn biết đã mất gì)
+  }
+  // dòng con: đếm theo loại ("phần chia từng người: thêm 9, xoá 9")
+  const kids = new Map();
+  for (const r of g.rows) if (HS_CHILD.includes(r.table_name)) {
+    const m = kids.get(r.table_name) || {}; m[r.op] = (m[r.op] || 0) + 1; kids.set(r.table_name, m);
+  }
+  for (const [t, m] of kids) lines.push(`${HS_CHILD_LABEL[t]}: ${Object.entries(m).map(([op, n]) => `${HS_OP[op]} ${n}`).join(", ")}`);
+  return { title: `${verb} ${hsEntity(main, L)}`, lines, op: isChildOnly ? "update" : main.op };
+}
+const hsActorName = (r, L) => (r.actor_member_id && L.mem.get(r.actor_member_id)) || r.actor_email || "SQL Editor / hệ thống";
+
+function hsQuery(offset) {
+  const p = [`trip_id=eq.${TRIP.tripId}`, "order=id.desc", `limit=${HS_PAGE}`, `offset=${offset}`,
+    "select=id,at,table_name,op,row_key,parent_id,actor_email,actor_member_id,before,after"];
+  const day = n => new Date(Date.now() - n * 864e5).toISOString();
+  const start = d => new Date(d + "T00:00:00").toISOString();
+  if (hs.range === "today") p.push(`at=gte.${start(new Date().toLocaleDateString("en-CA"))}`);
+  else if (hs.range === "7d") p.push(`at=gte.${day(7)}`);
+  else if (hs.range === "30d") p.push(`at=gte.${day(30)}`);
+  else if (hs.range === "custom") {
+    if (hs.from) p.push(`at=gte.${start(hs.from)}`);
+    if (hs.to) p.push(`at=lt.${new Date(Date.parse(start(hs.to)) + 864e5).toISOString()}`);
+  }
+  if (hs.who === "__sys__") p.push("actor_email=is.null");
+  else if (hs.who) p.push(`actor_email=eq.${encodeURIComponent(hs.who)}`);
+  if (hs.area) p.push(`table_name=in.(${HS_AREAS[hs.area].tables.join(",")})`);
+  if (hs.op) p.push(`op=eq.${hs.op}`);
+  return `/rest/v1/audit_log?${p.join("&")}`;
+}
+async function hsLoad(reset) {
+  if (hs.loading) return;
+  if (reset) { hs.rows = []; hs.done = false; hs.err = ""; }
+  hs.loading = true; renderHistory();
+  try {
+    const rows = await sbFetch(hsQuery(hs.rows.length));
+    hs.rows.push(...rows); hs.done = rows.length < HS_PAGE;
+    const L = hsLookups();
+    for (const r of rows) if (!hs.actors.has(r.actor_email || "__sys__")) hs.actors.set(r.actor_email || "__sys__", hsActorName(r, L));
+  } catch (e) { hs.err = /audit_log/.test(e.message) && /404|42P01|PGRST/.test(e.message) ? "Chưa chạy db/045 (nhật ký sửa đổi)." : "Không tải được lịch sử: " + e.message; }
+  hs.loading = false; renderHistory();
+}
+
+function renderHistory() {
+  const box = $("history-tab"); if (!box) return;
+  if (!canEdit() && !isEditorNow) { box.innerHTML = `<p class="ed-msg">Chỉ người sửa chuyến xem được lịch sử.</p>`; return; }
+  if (!hs.rows.length && !hs.done && !hs.loading && !hs.err) { hsLoad(true); return; }
+  const L = hsLookups(), q = fold(hs.q.trim());
+  const groups = TripLogic.groupAudit(hs.rows, r => (HS_CHILD.includes(r.table_name) ? r.parent_id : r.row_key) || r.table_name)
+    .map(g => ({ g, d: hsDescribe(g, L), who: hsActorName(g.rows[0], L) }))
+    .filter(x => !q || fold(`${x.who} ${x.d.title} ${x.d.lines.join(" ")}`).includes(q));
+  const dayOf = t => new Date(t).toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" });
+  const time = t => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  let lastDay = "", html = "";
+  for (const { g, d, who } of groups) {
+    const day = dayOf(g.at);
+    if (day !== lastDay) { html += `${lastDay ? "</ul>" : ""}<h4 class="hs-day">${esc(day)}</h4><ul class="hs-list">`; lastDay = day; }
+    html += `<li class="hs-item op-${d.op}"><details><summary><small class="hs-time">${esc(time(g.at))}</small> <b>${esc(who)}</b> ${esc(d.title)}${g.rows.length > 1 ? ` <small class="hs-n">${g.rows.length} thay đổi</small>` : ""}</summary>
+      ${d.lines.length ? `<ul class="hs-lines">${d.lines.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="hs-lines-none">Không có chi tiết thêm.</p>`}</details></li>`;
+  }
+  if (lastDay) html += "</ul>";
+  const opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
+  box.innerHTML = `
+    <div class="hs-filters">
+      <div class="hs-row">
+        <label class="hs-f"><span class="lbl">Thời gian</span><span class="sel"><select id="hs-range">${[["today", "Hôm nay"], ["7d", "7 ngày qua"], ["30d", "30 ngày qua"], ["all", "Tất cả (6 tháng)"], ["custom", "Chọn ngày…"]].map(([v, t]) => opt(v, t, hs.range)).join("")}</select></span></label>
+        <label class="hs-f"><span class="lbl">Người sửa</span><span class="sel"><select id="hs-who">${opt("", "Tất cả", hs.who)}${[...hs.actors].map(([v, t]) => opt(v, t, hs.who)).join("")}</select></span></label>
+      </div>
+      <div class="hs-row hs-dates"${hs.range === "custom" ? "" : " hidden"}>
+        <label class="hs-f"><span class="lbl">Từ ngày</span><input type="date" id="hs-from" value="${esc(hs.from)}"></label>
+        <label class="hs-f"><span class="lbl">Đến ngày</span><input type="date" id="hs-to" value="${esc(hs.to)}"></label>
+      </div>
+      <div class="hs-chips" role="group" aria-label="Khu vực">${[["", "Tất cả"], ...Object.entries(HS_AREAS).map(([k, a]) => [k, a.label])].map(([k, t]) => `<button type="button" class="hs-area${hs.area === k ? " on" : ""}" data-k="${k}" aria-pressed="${hs.area === k}">${esc(t)}</button>`).join("")}</div>
+      <div class="hs-row">
+        <label class="hs-f"><span class="lbl">Thao tác</span><span class="sel"><select id="hs-op">${[["", "Tất cả"], ["insert", "Thêm"], ["update", "Sửa"], ["delete", "Xoá"]].map(([v, t]) => opt(v, t, hs.op)).join("")}</select></span></label>
+        <label class="hs-f"><span class="lbl">Tìm chữ</span><input type="search" id="hs-q" value="${esc(hs.q)}" maxlength="80" placeholder="vd Ăn trưa" autocomplete="off"></label>
+      </div>
+    </div>
+    <p class="hs-count">${hs.loading && !hs.rows.length ? "Đang tải…" : `${groups.length} mục${hs.q ? " khớp (trong các dòng đã tải)" : ""}`}</p>
+    ${hs.err ? `<p class="ed-msg err">${esc(hs.err)}</p>` : ""}
+    ${html || (hs.loading || hs.err ? "" : `<p class="ed-msg">Không có thay đổi nào trong khoảng này.</p>`)}
+    ${!hs.done && hs.rows.length ? `<button type="button" class="hs-more"${hs.loading ? " disabled" : ""}>${hs.loading ? "Đang tải…" : "Xem thêm"}</button>` : ""}
+    <p class="hs-foot">Nhật ký do hệ thống tự ghi từ khi bật (db/045), không ai sửa / xoá được; tự xoá sau 6 tháng.</p>`;
+}
+// bộ lọc: đổi thì tải lại từ server (tìm chữ: chỉ lọc trên trang, không tải lại)
+document.addEventListener("change", e => {
+  const id = e.target.id; if (!/^hs-(range|who|op|from|to)$/.test(id)) return;
+  hs[id.slice(3)] = e.target.value;
+  if (id === "hs-range" && hs.range === "custom") { renderHistory(); return; }   // chờ chọn ngày
+  hsLoad(true);
+});
+let hsTyping = null;
+document.addEventListener("input", e => {
+  if (e.target.id !== "hs-q") return;
+  hs.q = cleanGroupName(e.target.value).slice(0, 80);
+  clearTimeout(hsTyping);
+  hsTyping = setTimeout(() => { const pos = e.target.selectionStart; renderHistory(); const el = $("hs-q"); el?.focus(); el?.setSelectionRange(pos, pos); }, 250);
+});
+
 const EDIT_CLICK = {
   ".vk-copy": async el => {
     const link = inviteLink(vkState.key), msg = $("vk-card-msg");
@@ -1917,6 +2280,22 @@ const EDIT_CLICK = {
   ".rc-ai-lines": el => receiptLines(el),
   ".rc-read": el => readThumb(el),
   ".quick-go": () => quickFill(),
+  ".sl-sug": el => openSlotSuggest(+el.dataset.d, +el.dataset.s),
+  ".gap-open": el => openGaps(+el.dataset.d),
+  ".gap-pick": el => pickGap(+el.dataset.k),
+  ".gap-back": () => openGaps(sug.di),
+  ".sug-kind": el => { sug.kind = el.dataset.k; sugSearch(); },
+  ".sug-add": el => addSuggestion(+el.dataset.k),
+  ".sug-close": el => el.closest("dialog").close(),
+  ".imp-open": () => openImport(),
+  ".imp-copy": () => impCopy(),
+  ".imp-next": () => impPreview(),
+  ".imp-back": () => { imp.step = "input"; imp.msg = ""; impRender(); },
+  ".imp-ai": () => impAi(),
+  ".imp-apply": () => impApply(),
+  ".imp-close": el => el.closest("dialog").close(),
+  ".hs-area": el => { hs.area = el.dataset.k; hsLoad(true); },
+  ".hs-more": () => hsLoad(false),
 
   // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống
   ".line-add": el => {

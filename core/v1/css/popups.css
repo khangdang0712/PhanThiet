@@ -321,12 +321,6 @@ form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margi
 .veh-row .sel { display: flex; min-width: 0; }
 .veh-row label[hidden] { display: none; }
 
-/* gợi ý chỉnh lịch (tab Lịch trình, chế độ Sửa): nút trong thẻ sug-item như hộp Gợi ý chỗ ở (tab Phòng) */
-.gsug-pick, .gsug-cand { border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 6px 10px; cursor: pointer; white-space: nowrap; }
-.gsug-back { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 7px 12px; cursor: pointer; }
-.gsug-pick:focus-visible, .gsug-cand:focus-visible, .gsug-back:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
-.sug-item .gsug-pick, .sug-item .gsug-cand { align-self: center; }   /* nút căn giữa theo chiều dọc trong thẻ gợi ý */
-
 /* nút 🎨 Màu trên đầu trang (cùng kiểu nút đăng nhập, đặt trên nền đậm) */
 .palette-open { border: 1px solid color-mix(in srgb, var(--on-hero) 45%, transparent); background: color-mix(in srgb, var(--on-hero) 16%, transparent); color: var(--on-hero); font: inherit; font-size: var(--fs-xs); font-weight: 700; padding: 5px 10px; border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; margin-left: 6px; }
 .palette-open:focus-visible { outline: 2px solid var(--on-hero); outline-offset: 2px; }
@@ -378,3 +372,45 @@ dialog.place-dlg::backdrop { background: var(--scrim); }
 .place-acts .btn-map { margin: 0; }
 .place-close { margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .place-close:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+
+/* ✨ Gợi ý địa điểm cho khung giờ / chỗ trống trong ngày (edit.js openSlotSuggest, openGaps) */
+.sug-near, .sug-note { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+.sug-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.sug-kind { padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.sug-kind.on { border-color: var(--sea); background: var(--sea-soft); font-weight: var(--fw-bold); }
+.sug-list, .sug-gaps { display: grid; gap: 8px; }
+.sug-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 10px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.sug-item img, .sug-noimg { grid-row: span 2; width: 64px; height: 64px; border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
+.sug-noimg { display: grid; place-items: center; font-size: var(--fs-lg); }
+.sug-info { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.sug-info small { color: var(--muted); font-size: var(--fs-xs); }
+.sug-info .sug-ill { font-style: italic; }
+.sug-map { color: var(--sea); font-size: var(--fs-xs); }
+.sug-add { justify-self: start; padding: 5px 12px; border: 0; border-radius: var(--r-pill); background: var(--sea); color: var(--on-accent); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+.sug-add:disabled { opacity: .5; cursor: default; }
+.sug-gap { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.sug-gap > div { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); }
+.sug-gap small { color: var(--muted); font-size: var(--fs-xs); }
+.sug-gap .sug-meal { color: var(--warn); }
+.gap-pick { flex: none; padding: 5px 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+
+/* 📥 Dán lịch trình (edit.js openImport): ô dán, xem trước từng ngày, lỗi / lưu ý theo dòng */
+.imp-form textarea { min-height: 220px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: 1.5; resize: vertical; }
+.imp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imp-tools small, .imp-count { color: var(--muted); font-size: var(--fs-xs); }
+.imp-copy, .imp-ai { padding: 6px 12px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.imp-ai:disabled { opacity: .5; cursor: default; }
+.imp-next, .imp-apply { border-color: transparent; background: var(--sea); color: var(--on-accent); font-weight: var(--fw-bold); }
+.imp-next:disabled, .imp-apply:disabled { opacity: .5; cursor: default; }
+.imp-err { padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); font-size: var(--fs-sm); }
+.imp-err ul, .imp-warn ul { margin: 4px 0 0; padding-left: 18px; }
+.imp-warn { color: var(--muted); font-size: var(--fs-xs); }
+.imp-warn summary { cursor: pointer; }
+.imp-day { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.imp-day.off { opacity: .6; }
+.imp-day > small { color: var(--muted); font-size: var(--fs-xs); }
+.imp-slots { margin: 0; padding-left: 20px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.imp-slots ul { margin: 2px 0 0; padding-left: 14px; list-style: none; }
+.imp-slots small { color: var(--muted); }
+.imp-geo { font-size: var(--fs-xs); }
+.imp-geo.no { opacity: .7; }

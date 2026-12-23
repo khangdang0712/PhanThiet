@@ -377,3 +377,6 @@ button.ed-item { cursor: pointer; }
 .cost-total-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: var(--r-md);
   background: var(--deep); color: var(--on-deep); font-size: var(--fs-sm); }
 .cost-total-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* phiếu chuyển khoản chờ xác nhận (db/044): nhãn nhỏ dưới tên trong bảng / thẻ quyết toán — chưa trừ vào Cần phải đóng */
+.pay-wait { display: block; color: var(--warn); font-size: var(--fs-xs); font-weight: normal; }

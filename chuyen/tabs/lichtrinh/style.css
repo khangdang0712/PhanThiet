@@ -72,10 +72,14 @@
 .tab:focus-visible, .day-btn:focus-visible, .opt-chip:focus-visible, .next-day:focus-visible,
 .map-btn:focus-visible, .jump-map:focus-visible, .mp-chip:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
-/* thanh công cụ của ngày: Bản đồ, Mở hết; editor thêm Sửa ngày, Khung giờ, Gợi ý chỉnh lịch — một hàng nút nhỏ */
+/* thanh công cụ của ngày: Bản đồ, Mở hết; editor thêm nút "✏️ Sửa lịch ▾" (menu) — một hàng nút nhỏ */
 .day-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .day-bar button { width: auto; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
-.day-bar .day-edit, .day-bar .sl-add, .day-bar .gsug-open { border-style: dashed; color: var(--sea); }
+/* nút "✏️ Sửa lịch ▾" (gộp các việc sửa của ngày) và menu của nó: nút trong menu không theo kiểu viên thuốc của thanh ngày */
+.day-bar .day-wrap { margin-left: 0; }
+.day-bar .day-more { width: auto; height: auto; padding: 5px 11px; border-style: dashed; border-radius: var(--r-pill); color: var(--sea); font-size: var(--fs-xs); }
+.day-bar .sl-pop { min-width: 210px; max-width: calc(100vw - 32px); }   /* mở sang trái từ mép phải của nút (nút thường nằm cuối hàng) */
+.day-bar .sl-pop button { padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; font-size: var(--fs-sm); font-weight: normal; white-space: normal; }
 .day-bar button:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 /* khung giờ dạng thẻ gọn: bấm tiêu đề để mở / gập */
@@ -235,8 +239,6 @@
 .nt-stay-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 10px 8px; font-size: var(--fs-xs); }
 .nt-stay-links a { color: var(--sea); font-weight: var(--fw-bold); }
 
-/* nút ✨ Gợi ý chỉnh lịch: đúng kiểu nút Gợi ý chỗ ở (tab Phòng, .st-suggest) */
-.gsug-open { width: 100%; padding: 7px 12px; border: 1px solid var(--sea); border-radius: var(--r-sm); background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; white-space: nowrap; }
 
 /* tuyến A/B/C của bản đồ: không đủ chỗ thì xuống dòng (cả nút lẫn chữ trong nút) */
 .map-variants .opt-chip { max-width: 100%; white-space: normal; text-align: left; }
@@ -311,3 +313,6 @@ body.map-full-open { overflow: hidden; }
 
 /* nút ⠿ kéo thả khung giờ (chế độ Sửa; kiểu chung ở base.css) */
 .tl-head .drag-handle { width: 24px; margin-left: -6px; }
+/* nút ✏️ sửa chủ đề / ghi chú ngày, ngay cạnh dòng chủ đề (chỉ editor); chưa có chủ đề thì hiện chữ nhạt */
+.day-theme .day-edit { padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-sm); cursor: pointer; vertical-align: baseline; }
+.day-theme-none { color: var(--muted); font-style: italic; }
