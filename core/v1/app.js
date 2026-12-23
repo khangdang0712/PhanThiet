@@ -2111,6 +2111,47 @@ function updateTabs(fix = false) {
   const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
   if (fix && cur && !shown[cur]) { const first = Object.keys(shown).find(k => shown[k]); if (first) showTab(first); }
   renderVisBar();
+  layoutTabs();
+}
+/* ---------- Thanh tab dưới đáy trên điện thoại (người dùng chọn 23/12: 7 tab phải kéo ngang lâu) ----------
+   Màn ≤ 600px (CSS layout.css): thanh tab thành thanh dưới đáy kiểu app, tối đa 4 tab chính theo giai đoạn chuyến + "☰ Thêm"
+   (mở tấm chọn các tab còn lại); hiện ≤ 5 tab thì hiện hết, không có "Thêm". Máy tính: thanh trên đầu như cũ (thứ tự không đổi).
+   Thứ tự trên thanh đáy đặt qua biến CSS --bn-order (không đổi thứ tự trên máy tính). */
+const TAB_MAIN = { before: ["lichtrinh", "phong", "chiphi", "anh"], during: ["homnay", "lichtrinh", "chiphi", "anh"], after: ["chiphi", "anh", "lichtrinh", "phong"] };
+let tabExtra = [];   // tab đang nằm trong "☰ Thêm"
+function layoutTabs() {
+  const nav = document.querySelector(".tabs"); if (!nav) return;
+  // tách biểu tượng / chữ của nút tab một lần ("🗺 Lịch trình" → icon trên, chữ dưới ở thanh đáy)
+  nav.querySelectorAll(".tab:not([data-split])").forEach(b => {
+    const t = b.textContent.trim(), i = t.indexOf(" ");
+    b.innerHTML = i > 0 ? `<span class="t-ico" aria-hidden="true">${esc(t.slice(0, i))}</span><span class="t-lbl">${esc(t.slice(i + 1))}</span>` : esc(t);
+    b.dataset.split = "1";
+  });
+  let more = $("tabbtn-more");
+  if (!more) {
+    nav.insertAdjacentHTML("beforeend", `<button class="tab tab-more" id="tabbtn-more" type="button" aria-haspopup="dialog" data-split="1"><span class="t-ico" aria-hidden="true">☰</span><span class="t-lbl">Thêm</span></button>`);
+    more = $("tabbtn-more");
+  }
+  const vis = Object.keys(TABS).filter(k => $("tabbtn-" + k) && !$("tabbtn-" + k).hidden);
+  const pri = TAB_MAIN[tripPhase()] || TAB_MAIN.before;
+  const main = vis.length <= 5 ? vis : [...pri.filter(k => vis.includes(k)), ...vis.filter(k => !pri.includes(k))].slice(0, 4);
+  tabExtra = vis.filter(k => !main.includes(k));
+  vis.forEach(k => { const b = $("tabbtn-" + k); b.classList.toggle("t-extra", !main.includes(k)); b.style.setProperty("--bn-order", main.includes(k) ? main.indexOf(k) : 50); });
+  more.hidden = !tabExtra.length;
+  const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
+  more.setAttribute("aria-selected", String(tabExtra.includes(cur)));   // đang mở tab nằm trong "Thêm" → nút Thêm sáng
+}
+// tấm "☰ Thêm": các tab không nằm trên thanh đáy
+function openTabSheet() {
+  let dlg = $("tab-sheet");
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="tab-sheet" class="cost-dlg tab-sheet"></dialog>`); dlg = $("tab-sheet"); }
+  const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
+  dlg.innerHTML = `<div class="cost-cfm"><h3>Các mục khác</h3><div class="tab-sheet-list">${tabExtra.map(k => {
+    const b = $("tabbtn-" + k);
+    return `<button type="button" class="tab-sheet-btn${k === cur ? " on" : ""}" data-k="${k}">${b.querySelector(".t-ico")?.outerHTML || ""}<span>${esc(b.querySelector(".t-lbl")?.textContent || b.textContent)}</span></button>`;
+  }).join("")}</div></div>`;
+  addCloseX(dlg); dlg.showModal();
+  dlg.onclick = e => { if (e.target === dlg) dlg.close(); };   // bấm ra ngoài tấm thì đóng
 }
 // tab 🕘 Lịch sử: phần vẽ nằm trong edit.js (renderHistory, chỉ tải cho editor); chưa tải xong thì hiện chữ chờ
 function renderHistoryTab() {
@@ -2256,13 +2297,6 @@ function costGroupsHtml(rows, edit) {
 // ô chọn có tìm kiếm: gõ để lọc (không phân biệt dấu), bấm để chọn; chữ chưa có thì mục đầu là "Dùng mới"
 const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 // nút ✕ ở góc trên bên phải của mọi popup (bấm để đóng)
-function addCloseX(dlg) {
-  if (dlg.querySelector(":scope > .dlg-x, :scope form > .dlg-x")) return;
-  const x = document.createElement("button");
-  x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "Đóng"); x.textContent = "✕";
-  (dlg.querySelector(":scope > form") || dlg).prepend(x);
-}
-document.addEventListener("click", e => { const x = e.target.closest?.(".dlg-x"); if (x) x.closest("dialog").close(); });
 // ô số nguyên không âm (data-int: số người, số phòng…): chỉ giữ chữ số khi gõ / dán — không nhập được số âm, "e", ","
 // (chạy ở pha capture, trước các bộ kiểm tra của form)
 document.addEventListener("input", e => {
@@ -2661,7 +2695,8 @@ function showTab(name, push) {
     $(id).hidden = key !== name;
     $("tabbtn-" + key).setAttribute("aria-selected", key === name);
   });
-  $("tabbtn-" + name)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });   // đưa tab đang chọn vào giữa thanh tab
+  if (!document.body.classList.contains("bnav-on")) $("tabbtn-" + name)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });   // đưa tab đang chọn vào giữa thanh tab (thanh trên đầu)
+  layoutTabs();
   if (name === "lichtrinh" && tripMap) setTimeout(() => { tripMap.invalidateSize(); fitMap(); }, 0);
   if (name === "lichsu" && tabLoaded.lichsu && editReady && typeof hsLoad === "function") hsLoad(true);   // mở lại tab: tải nhật ký mới nhất
   if (push) store(() => history.replaceState(null, "", name === "lichtrinh" ? location.pathname + location.search : "#" + name));
@@ -2698,6 +2733,8 @@ const CLICKS = [
   [".pay-btn", el => window.TripPay?.click(el)],   // phiếu chuyển khoản (payments.js): mọi nút có data-act
   [".money-chip", el => { const inp = el.parentElement.parentElement.querySelector(".money-input"); if (inp) setMoney(inp, +el.dataset.v); }],
   [".money-clear", el => { const inp = el.closest(".money-box").querySelector(".money-input"); setMoney(inp, 0); inp.focus(); }],
+  [".tab-more", () => openTabSheet()],   // ☰ Thêm (thanh tab dưới đáy, điện thoại) — trước ".tab"
+  [".tab-sheet-btn", el => { $("tab-sheet").close(); showTab(el.dataset.k, true); window.scrollTo({ top: 0 }); }],
   [".tab", el => { showTab(el.id.replace("tabbtn-", ""), true); window.scrollTo({ top: 0 }); }],
   [".dir-go", el => openDirections(el)],                                                        // trước [data-from]
   [".st-suggest", () => openStaySuggest()],
@@ -2915,7 +2952,11 @@ document.addEventListener("click", e => {
 });
 // chiều cao thanh tab (dính trên đầu) → biến CSS --tabs-h, để thanh chọn ngày dính ngay bên dưới
 const tabsBar = document.querySelector(".tabs");
-if (tabsBar && "ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--tabs-h", tabsBar.offsetHeight + "px")).observe(tabsBar);
+// thanh tab ở dưới đáy (điện thoại, position: fixed) thì thanh chọn ngày dính sát mép trên (--tabs-h = 0); body.bnav-on cho JS biết
+const tabsAtBottom = () => tabsBar && getComputedStyle(tabsBar).position === "fixed";
+const syncTabsH = () => { const bottom = tabsAtBottom(); document.body.classList.toggle("bnav-on", !!bottom); document.documentElement.style.setProperty("--tabs-h", (bottom ? 0 : tabsBar.offsetHeight) + "px"); };
+if (tabsBar && "ResizeObserver" in window) new ResizeObserver(syncTabsH).observe(tabsBar);
+if (tabsBar) { addEventListener("resize", syncTabsH); syncTabsH(); }
 document.addEventListener("click", e => {
   for (const [sel, fn] of CLICKS) { const el = e.target.closest(sel); if (el) { fn(el); return; } }
 });

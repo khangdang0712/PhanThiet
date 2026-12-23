@@ -52,6 +52,36 @@ h2 { font-size: var(--fs-lg); margin: 28px 0 10px; }
 @media (max-width: 380px) { .tab { padding: 6px 8px; } }
 header { position: relative; }
 .tab[hidden] { display: none; }
+.tab-more { display: none; }   /* nút "☰ Thêm" chỉ dùng ở thanh tab dưới đáy (điện thoại) */
+.t-ico { margin-right: 4px; }
+
+/* Điện thoại (≤ 600px): thanh tab dưới đáy kiểu app — tối đa 4 tab chính (theo giai đoạn chuyến, thứ tự --bn-order do app.js đặt) + "☰ Thêm".
+   Biểu tượng trên, chữ nhỏ dưới; nội dung trang chừa chỗ để thanh không che (body padding-bottom). */
+@media (max-width: 600px) {
+  .tabs {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 900;
+    gap: 2px; margin: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line); border-bottom: 0; overflow: visible;
+    background: var(--bg); box-shadow: 0 -4px 16px color-mix(in srgb, var(--text) 10%, transparent);
+  }
+  .tab, .tab-more { order: var(--bn-order, 50); flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 5px 2px; border: 0; border-radius: var(--r-md); background: none; font-size: var(--fs-xs); line-height: 1.2; }
+  .tab-more { order: 40; }
+  .tab-more[hidden], .tab.t-extra { display: none; }
+  .t-ico { margin: 0; font-size: var(--fs-lg); line-height: 1.1; }
+  .t-lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .tab[aria-selected="true"] { background: var(--sea-soft); color: var(--sea); border: 0; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  /* tấm "☰ Thêm" trượt lên từ đáy màn hình (che thanh tab trong lúc mở) */
+  dialog.tab-sheet[open] { margin: auto 0 0; width: 100%; max-width: none; border-radius: var(--r-md) var(--r-md) 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+  html #app-notes { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }   /* html: thắng rule gốc #app-notes đứng sau trong file */
+}
+/* tấm "☰ Thêm": các tab không nằm trên thanh đáy, mỗi tab một hàng lớn dễ bấm */
+.tab-sheet-list { display: grid; gap: 6px; }
+.tab-sheet-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: var(--fw-bold); text-align: left; cursor: pointer; }
+.tab-sheet-btn .t-ico { font-size: var(--fs-lg); }
+.tab-sheet-btn.on { border-color: var(--sea); background: var(--sea-soft); color: var(--sea); }
 
 /* thanh ẩn / hiện tab và nút chế độ: nằm trên nền tiêu đề (hero), nên dùng màu hero để đọc rõ ở cả hai giao diện */
 .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }

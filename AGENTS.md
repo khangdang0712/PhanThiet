@@ -50,6 +50,8 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 ## Quy ước giao diện (theo lời người dùng dặn)
 
 - **Popup:** không dùng `confirm()` / `alert()` mặc định của trình duyệt. Dùng popup riêng trong trang, có nút ✕ ở góc trên bên phải, bấm ✕ hoặc Huỷ là đóng.
+  **Bấm ra ngoài popup là đóng** (người dùng chọn 23/12), trừ popup đang nhập liệu đã có thay đổi chưa lưu: không đóng, hiện dòng nhắc
+  "Đang có thay đổi chưa lưu…". Hành vi này nằm trong `core/v1/dialogs.js` (dùng chung mọi trang) — popup mới tự có, không viết riêng.
 - **Form nhập:** trường bắt buộc có dấu `*` đỏ cùng dòng với nhãn; thiếu trường thì nút Lưu bị khoá và có dòng thông báo đỏ "Còn thiếu: …".
 - **Kiểm tra dữ liệu nhập (bắt buộc với mọi ô nhập, mới và cũ khi sửa tới):** sai thì khoá nút Lưu và hiện dòng đỏ nói rõ lỗi, như "Còn thiếu".
   - **Số:** chặn số âm (trừ trường có nghĩa âm rõ ràng), chặn chữ / ký tự lạ, có giới hạn nhỏ nhất – lớn nhất; số người, số ngày là số nguyên; tiền là số nguyên VND ≥ 0. Kiểm tra cả khi dán, không chỉ dựa vào `min` của ô `number`.
@@ -68,6 +70,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Màu và cỡ chữ theo quy ước chung** trong `core/v1/css/tokens.css` (biến `--fs-*`, `--r-*`, `--act`, `--bad`, `--on-accent`). Không viết cứng màu mới.
 - **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
 - **Thanh cuộn:** mỏng, mờ, mềm (xem `core/v1/css/base.css`).
+- **Thanh tab trên điện thoại** (người dùng chọn 23/12): ≤ 600px là thanh dưới đáy, tối đa 4 tab chính theo giai đoạn chuyến (`TAB_MAIN` trong app.js) + "☰ Thêm" cho các tab còn lại. Tab mới: thêm vào `TABS`; muốn nó thành tab chính thì thêm vào `TAB_MAIN`, không thì tự vào "Thêm". Phần tử cố định dưới đáy mới phải chừa chỗ cho thanh (≈ 64px + safe area).
 
 ## Dữ liệu chi phí (theo lời người dùng dặn)
 
@@ -86,6 +89,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 ```
 index.html, trips.js          trang chủ: danh sách chuyến (+ DEFAULT_TRIP)
 core/v1/app.js                phần XEM: dựng giao diện, tải dữ liệu, bản đồ, Hôm nay, Chi phí, đăng nhập; dùng chung cho mọi chuyến
+core/v1/dialogs.js            hành vi chung của mọi popup (addCloseX, bấm ra ngoài để đóng, giữ popup khi có thay đổi chưa lưu); nạp ở mọi trang ngay sau palette.js
 core/v1/edit.js               phần SỬA (hộp sửa chi phí / lịch trình / chỗ ở, tab Thành viên…): chỉ tải cho editor sau checkEditor() (loadEdit())
 core/v1/logic.js              hàm tính THUẦN (tiền, khoảng cách, chia đều…): không DOM, không mạng; dùng lại cho app React Native
 core/v1/css/                  CSS chia theo chức năng (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home)
@@ -113,6 +117,11 @@ template/                     khung để tạo chuyến mới
 ```
 
 ## Quy tắc code
+
+- **Luôn làm hàm chung, logic chung (người dùng yêu cầu 23/12): sửa một lần là áp dụng mọi nơi.** Hành vi / giao diện lặp ở nhiều chỗ
+  (nhiều popup, nhiều ô chọn người, nhiều trang) thì viết **một** hàm / thành phần dùng chung rồi gọi lại, không chép bản sao.
+  Trang chủ (`index.html`) và trang chuyến cần cùng hành vi thì đặt vào file chung trong `core/v1/` nạp ở mọi trang (vd `dialogs.js`),
+  không chép vào `<script>` của từng trang. Gặp bản sao cũ khi sửa tới thì gom lại.
 
 - **Tách XEM / SỬA / LOGIC (chuẩn bị chuyển sang app React Native):**
   - Code chỉ editor dùng (hộp sửa, lưu, xoá, thao tác thành viên…) đặt trong `core/v1/edit.js`, không thêm vào `app.js`.

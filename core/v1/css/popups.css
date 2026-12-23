@@ -414,3 +414,8 @@ dialog.place-dlg::backdrop { background: var(--scrim); }
 .imp-slots small { color: var(--muted); }
 .imp-geo { font-size: var(--fs-xs); }
 .imp-geo.no { opacity: .7; }
+
+/* bấm ra ngoài popup đang có thay đổi chưa lưu: dòng nhắc đỏ ở đầu popup (app.js / index.html, tự ẩn sau 3 giây) */
+.dlg-dirty { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 14%, var(--surface)); color: var(--bad); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+form.cost-form > .dlg-dirty { position: sticky; top: 0; z-index: 3; margin: 0; padding-right: 52px; border-radius: 0; }   /* chừa chỗ nút ✕ góc phải */
+.dlg-dirty[hidden] { display: none; }
