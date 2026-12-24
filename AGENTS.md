@@ -22,10 +22,16 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 ## Làm việc qua nhiều phiên và nhiều máy (bắt buộc)
 
 - **Luôn cập nhật `docs/HANDOFF.md`** mỗi khi hoàn thành một thay đổi có ý nghĩa (tính năng, migration, quy tắc, quyết định của người dùng), không đợi cuối phiên. Ghi cả trạng thái đã push hay chưa.
+  **Ghi gọn** (người dùng yêu cầu 25/12 sau khi HANDOFF phình tới 244 kB): chỉ cập nhật trạng thái (mục 7), việc còn dở / quyết định (mục 6), migration (mục 5), lỗi dễ mắc (mục 8);
+  **không** chép chi tiết từng thay đổi (đã có trong commit / `git log`). Việc xong thì xoá khỏi "Việc còn dở", trạng thái cũ thì thay bằng trạng thái mới.
 - **Đầu phiên:** chạy `git pull` ở nhánh `main` trước khi sửa, rồi đọc `docs/HANDOFF.md` để biết việc đang dở.
 - **Cuối phiên** (hoặc khi người dùng chuyển máy): cập nhật `docs/HANDOFF.md` gồm: việc đã làm, mục **"Đang làm"** (file nào đang sửa dở), migration Supabase đã chạy hoặc cần chạy, và thay đổi chưa push. Chỉ commit và push khi người dùng nói "push".
 - **Thay đổi chưa commit** không đồng bộ giữa các máy. Phải báo người dùng liệt kê những gì chưa push.
 - **Không sửa cùng một file ở hai máy cùng lúc.** Nếu phát hiện file đang ghi trong mục "Đang làm" của máy khác, hỏi người dùng trước.
+- **Ghi lại mọi lỗi dễ mắc (người dùng yêu cầu 25/12, bắt buộc):** gặp lỗi nào — lỗi có sẵn trong code, lỗi do chính agent gây ra rồi sửa,
+  hay cách kiểm tra từng cho kết quả sai — thì ghi ngay một dòng vào `docs/HANDOFF.md` mục **"8. Những chỗ dễ sai (đã gặp)"**:
+  **triệu chứng → nguyên nhân → cách tránh** (kèm tên hàm / file). Ghi ngay khi gặp, không đợi cuối phiên; trùng dòng cũ thì bổ sung dòng đó.
+  **Đọc mục 8 trước khi sửa code** (cùng lúc đọc HANDOFF đầu phiên). Không ghi số liệu chưa đo / chưa tính vào tài liệu.
 - **Không chuyển được qua git:** `package-lock.json` (không commit), bộ nhớ riêng của công cụ AI (ví dụ bộ nhớ tự động của Claude), dữ liệu localStorage trên trình duyệt, và máy chủ thử `localhost`. Mọi thông tin cần cho phiên sau phải nằm trong repo (AGENTS.md, HANDOFF.md) hoặc trên Supabase.
 
 ## Cấu trúc tab (bắt buộc)
@@ -179,7 +185,8 @@ template/                     khung để tạo chuyến mới
 ## Backend và database (Supabase)
 
 - **Không có máy chủ riêng.** Backend là Supabase: Postgres + Auth + Storage + API REST tự sinh. Trang gọi trực tiếp bằng khoá publishable (`core/v1/db.js`, `core/v1/app.js`).
-- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` → `027_member_position` → `028_phan_thiet_day2_noon` → `029_phan_thiet_drop_white_dunes` → `030_phan_thiet_day2_final` → `031_phan_thiet_day2_castle` → `032_phan_thiet_day3_lunch` → `033_phan_thiet_day3_sights` → `034_phan_thiet_day2_doc_dai` → `035_cost_shares` → `036_cost_lines` → `037_cost_place` → `038_cost_note` → `039_cost_col_order` → `040_phan_thiet_day1_panda` → `041_phan_thiet_photos_coords` → `042_cost_adjust` → `043_trip_view_key` → `044_payments` → `045_audit_log` → `046_place_cache` → `047_place_cache_grant` → `048_phan_thiet_short_notes` → `049_audit_drop_sql_editor` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 6). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Thứ tự chạy SQL trong `db/`:** `001_schema` → `002_editors` → … → `013_choices_edit` → `014_create_trip_rights` → `015_trip_stays` → `016_phan_thiet_stays` → `017_trip_covers` → `018_cost_per_person` → `019_phan_thiet_cost_groups` → `020_phan_thiet_per_person` → `021_trip_budget` → `022_trip_access` → `023_cost_groups` → `024_site_palette` → `025_chosen_choice` → `026_live_locations` → `027_member_position` → `028_phan_thiet_day2_noon` → `029_phan_thiet_drop_white_dunes` → `030_phan_thiet_day2_final` → `031_phan_thiet_day2_castle` → `032_phan_thiet_day3_lunch` → `033_phan_thiet_day3_sights` → `034_phan_thiet_day2_doc_dai` → `035_cost_shares` → `036_cost_lines` → `037_cost_place` → `038_cost_note` → `039_cost_col_order` → `040_phan_thiet_day1_panda` → `041_phan_thiet_photos_coords` → `042_cost_adjust` → `043_trip_view_key` → `044_payments` → `045_audit_log` → `046_place_cache` → `047_place_cache_grant` → `048_phan_thiet_short_notes` → `049_audit_drop_sql_editor` → `050_storage_editor_read` (theo số thứ tự; trạng thái từng file ghi trong `docs/HANDOFF.md` mục 5). Chạy trong SQL Editor, không chạy lại file seed nếu đã sửa dữ liệu trên web.
+- **Kho file (Storage) mới:** muốn xoá / ghi đè file thì người gọi phải có cả quyền `select` trên file (Supabase) — tạo đủ 4 quyền select / insert / update / delete (gặp 25/12: receipts, qr, covers thiếu select → xoá ảnh trả 403, db/050).
 - **Bảng mới chỉ máy chủ dùng** (Edge Function đọc bằng khoá service_role): phải `grant … to service_role` rõ ràng — project không tự cấp (gặp 23/12 với place_cache, 403).
 - **Tên bảng, tên cột viết tiếng Anh; chú thích cột viết tiếng Việt** (`comment on column`).
 - **Quyền truy cập:** đọc công khai; ghi chỉ cho email trong bảng `editors` qua hàm `is_editor()`. Không đưa `service_role` key vào repo hay trình duyệt.

@@ -6,6 +6,11 @@
 .ph-pick select { min-width: 0; padding-left: 10px; font-size: var(--fs-sm); }
 .ph-pick:has(#ph-payer) { flex-grow: 1.15; }   /* tên người chi dài hơn "Ngày n": ô rộng hơn một chút (320px vẫn đủ "Phương Quỳnh") */
 .ph-pick .sel.has select { padding-right: 32px; }   /* chừa chỗ nút ✕ khi đã chọn */
+/* editor: báo có ảnh chưa có ảnh nhỏ + nút tạo (chỉ hiện khi ảnh nhỏ lỗi → #photos.need-thumbs) */
+.ph-thumbs-fix { display: none; margin: 4px 0 12px; color: var(--muted); font-size: var(--fs-xs); }
+#photos.need-thumbs .ph-thumbs-fix { display: block; }
+.rc-mkthumb { margin-left: 4px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--sea);
+  font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 .ph-empty { margin: 8px 0 16px; color: var(--muted); font-size: var(--fs-sm); }
 .ph-clear { margin-left: 4px; padding: 4px 0; border: 0; background: none; color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 .ph-tools { display: flex; justify-content: flex-end; margin: 0 0 2px; }

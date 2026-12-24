@@ -546,14 +546,20 @@ function renderItinerary() {
   // trước chuyến → Lịch trình; trong chuyến → Hôm nay; sau chuyến → Chi phí. Tab đó bị ẩn với khách thì về Lịch trình.
   if (!autoTabDone) {
     autoTabDone = true;
-    if (!location.hash) {
-      const want = { before: "lichtrinh", during: "homnay", after: "chiphi" }[tripPhase()];
-      if (tabOn(want)) showTab(want, false);
-    }
-    updateTabs(true);   // lần đầu: tab đang mở (từ link) mà bị ẩn với người xem này thì chuyển về tab hiển thị đầu tiên
+    pickStartTab();
+    // "Tab hiển thị" cho khách chỉ biết khi dữ liệu Supabase về (lần đầu mở link, máy chưa có bản lưu): chọn lại tab một lần lúc đó,
+    // nếu người xem chưa tự bấm tab — trước đây tab mặc định đã bị admin ẩn (vd Lịch trình) vẫn hiện nội dung cho khách (sửa 25/12)
+    tripReady.then(() => { if (!userTabPicked) pickStartTab(); });
   }
 }
-let autoTabDone = false;
+let autoTabDone = false, userTabPicked = false;
+function pickStartTab() {
+  if (!location.hash) {
+    const want = { before: "lichtrinh", during: "homnay", after: "chiphi" }[tripPhase()];
+    if (tabOn(want)) showTab(want, false);
+  }
+  updateTabs(true);   // tab đang mở (từ link) mà bị ẩn với người xem này thì chuyển về tab hiển thị đầu tiên
+}
 // nút "✨ Tự lên kế hoạch": chỉ editor, chỉ khi chuyến có ngày nhưng chưa có khung giờ nào (không ghi đè lịch trình đã có)
 function renderPlanCta() {
   const box = $("plan-cta"); if (!box) return;
@@ -718,7 +724,7 @@ async function reloadData(lock = true) {
     dataSource.failed = false;
     await loadItinerary({ fresh: true });
     const ok = !dataSource.failed, changed = ok && dataSig() !== before;
-    if (changed) { renderHeader(); renderRooms(); renderItinerary(); renderCosts(); renderPhotos(); renderMembersTab(); window.scrollTo(0, y); }
+    if (changed) { renderHeader(); renderTabs(); window.scrollTo(0, y); }
     return { ok, changed };
   };
   return lock ? trackBusy(run()) : run();
@@ -1157,14 +1163,22 @@ function meDot(map) {
 /* ---------- Dùng chung cho edit.js và payments.js ---------- */
 // chữ người dùng nhập (tên nhóm, ghi chú…): chuẩn hoá NFC, bỏ ký tự điều khiển / vô hình, gộp khoảng trắng, bỏ khoảng trắng đầu cuối
 const cleanGroupName = v => String(v || "").normalize("NFC").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
+// ảnh nhỏ chưa có (hoá đơn tải lên trước 25/12, hoặc tải ảnh nhỏ lỗi): <img data-full> lỗi thì dùng ảnh gốc;
+// trong tab Ảnh thì đánh dấu #photos.need-thumbs để editor thấy nút "Tạo ảnh nhỏ" (edit.js)
+document.addEventListener("error", e => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.dataset.full || im.src === im.dataset.full) return;
+  im.src = im.dataset.full;
+  im.closest("#photos")?.classList.add("need-thumbs");
+}, true);
 // nén ảnh trước khi tải: cạnh dài tối đa 1600px, JPEG ~80% — vẽ lại qua canvas nên mất luôn thông tin GPS trong ảnh
-async function shrinkImage(file, max = 1600) {
+async function shrinkImage(file, max = 1600, quality = 0.8) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", 0.8));
+  return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("không nén được ảnh"))), "image/jpeg", quality));
 }
 
 /* ---------- Ô nhập tiền: moneyField() (đọc số bằng moneyValue() trong logic.js) — dùng chung cho edit.js và payments.js (thành viên không tải edit.js) ---------- */
@@ -1898,7 +1912,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=80", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=84", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 // tải phần sửa khi thật sự cần (người dùng chọn 24/12 — trước đây editor ở chế độ Xem cũng tải edit.js ~60KB nén):
 // đang ở chế độ Sửa (checkEditor), bấm 👁 chuyển sang Sửa, hoặc mở tab 🕘 Lịch sử (phần vẽ nằm trong edit.js)
@@ -2537,7 +2551,7 @@ function collectReceiptGroups() {
     const day = c.day_number ?? null, payer = c.payer_member_id || null;
     // tag = loại bữa ("Ăn tối") ở hàng đầu thẻ, phía trên ảnh; name = phần còn lại ("Mr.Crab") dưới ảnh
     const { tag, name } = TripLogic.splitCostLabel(day != null ? c.label.replace(/\s+ngày \d+$/i, "") : dayTag(c.label));
-    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: dayTag(c.label), amount: c.amount_vnd, kind: c.kind,
+    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, thumb: r.thumb, label: dayTag(c.label), amount: c.amount_vnd, kind: c.kind,
       day, payer, payerName: payer ? memberNameById(payer) : "", tag, name })));
   });
   return [...groups].map(([name, list]) => ({ name, list }));
@@ -2582,6 +2596,7 @@ function renderPhotos() {
   const nGroups = shownReceiptGroups.length + (showTrip ? 1 : 0);
   const phGroup = (key, title, n, body) => `<details class="ph-group" data-key="${esc(key)}"${foldAttr(key, true)}>
       <summary class="rc-group-title">${title} <small>${n} ảnh</small></summary>${body}</details>`;
+  $("photos").classList.remove("need-thumbs");   // ảnh nhỏ thiếu: listener "error" (gần shrinkImage) đánh dấu lại khi ảnh lỗi
   $("photos").innerHTML = `
     ${filterBar}
     ${nGroups > 1 ? `<div class="ph-tools"><button type="button" class="cg-toggle-all">${[...foldOpen].some(([k, v]) => k.startsWith("ph:") && !v) ? "Mở tất cả" : "Thu gọn tất cả"}</button></div>` : ""}
@@ -2589,7 +2604,7 @@ function renderPhotos() {
     ${shownReceiptGroups.map((g, gi) => phGroup(`ph:rc:${g.name}`, `🧾 ${esc(g.name)}`, g.list.length,
       `<div class="rc-grid">${g.list.map((r, i) => `<button type="button" class="rc-cell" data-group="${gi}" data-i="${i}" aria-label="Hoá đơn ${esc(r.label)}">
         <span class="rc-head"><b>${esc(r.tag)}</b>${r.day != null ? `<span class="rc-day">Ngày ${r.day}</span>` : ""}</span>
-        <img src="${esc(r.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <img src="${esc(r.thumb || r.src)}"${r.thumb ? ` data-full="${esc(r.src)}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer">
         <span class="rc-cap"><b class="rc-name">${esc(r.name)}</b>
           ${r.amount ? `<span class="rc-amt">${fmtVnd(r.amount)}${r.kind === "estimate" ? ` <small>ước tính</small>` : ""}</span>` : ""}
           ${r.payerName ? `<small class="rc-meta">${PERSON_ICO}${esc(r.payerName)}</small>` : ""}</span></button>`).join("")}</div>`)).join("")}
@@ -2597,7 +2612,8 @@ function renderPhotos() {
       <button type="button" class="pg-item" data-photo="${i}" aria-label="${esc(p.caption || "Ảnh " + (i + 1))}">
         <img src="${esc(p.thumb || p.src)}" alt="${esc(p.caption || "")}" loading="lazy">
       </button>`).join("")}</div>`) : ""}
-    ${TRIP.albumUrl ? extLink(TRIP.albumUrl, "📷 Xem album đầy đủ", "btn-link album-link") : ""}`;
+    ${TRIP.albumUrl ? extLink(TRIP.albumUrl, "📷 Xem album đầy đủ", "btn-link album-link") : ""}
+    ${canEdit() && receiptGroups.length ? `<p class="ph-thumbs-fix">Có ảnh hoá đơn chưa có ảnh nhỏ nên tải chậm. <button type="button" class="rc-mkthumb">🖼 Tạo ảnh nhỏ</button></p>` : ""}`;
 }
 
 /* ---------- Xem ảnh toàn màn hình ---------- */
@@ -2668,11 +2684,14 @@ function openLightbox(list, start, title) {
   }
   const track = lb.querySelector(".lb-track"), thumbs = lb.querySelector(".lb-thumbs"), count = lb.querySelector(".lb-count");
   resetZoom();
-  track.innerHTML = list.map(p => `<div class="lb-slide"><img src="${esc(p.src)}" alt="${esc(p.alt || "")}" referrerpolicy="no-referrer" draggable="false"></div>`).join("");
-  thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"${p.group && p.group !== list[i - 1]?.group ? ` class="grp-start" data-g="${esc(p.group)}"` : ""}><img src="${esc(p.thumb || p.src)}" alt="" referrerpolicy="no-referrer"></button>`).join("") : "";
+  // chỉ tải ảnh gốc của ảnh đang xem và 2 ảnh kề bên (sửa 25/12: trước tải mọi ảnh gốc cùng lúc, ~3 MB khi mở 1 hoá đơn); ảnh khác có data-src, tải khi vuốt tới
+  const near = i => Math.abs(i - start) <= 1;
+  track.innerHTML = list.map((p, i) => `<div class="lb-slide"><img ${near(i) ? "src" : "data-src"}="${esc(p.src)}" alt="${esc(p.alt || "")}" referrerpolicy="no-referrer" draggable="false"></div>`).join("");
+  thumbs.innerHTML = list.length > 1 ? list.map((p, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"${p.group && p.group !== list[i - 1]?.group ? ` class="grp-start" data-g="${esc(p.group)}"` : ""}><img src="${esc(p.thumb || p.src)}"${p.thumb ? ` data-full="${esc(p.src)}"` : ""} loading="lazy" alt="" referrerpolicy="no-referrer"></button>`).join("") : "";
   const sync = () => {
     const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
     lbCur = i;
+    for (const k of [i - 1, i, i + 1]) { const im = track.children[k]?.querySelector("img[data-src]"); if (im) { im.src = im.dataset.src; im.removeAttribute("data-src"); } }
     const it = list[i];
     // ảnh nhiều nhóm (vd lựa chọn A/B/C): tiêu đề, số đếm theo nhóm; sang nhóm khác thì hiện nhãn lớn "Lựa chọn B" một lúc
     count.textContent = it?.group ? `${it.group} · ${it.gi}/${it.gn}` : `${i + 1} / ${list.length}`;
@@ -2770,6 +2789,19 @@ TAB_ON_LOAD.chiphi = () => renderCosts();
 TAB_ON_LOAD.anh = () => renderPhotos();
 TAB_ON_LOAD.lichsu = () => renderHistoryTab();
 TAB_ON_LOAD.lichtrinh = () => { renderItinerary(); initMap(); };
+// vẽ lại sau khi dữ liệu đổi (lưu / sửa / xoá, đổi Xem ↔ Sửa, đăng nhập, tải lại khi có bản mới) — sửa 25/12, trước đây vẽ lại mọi tab:
+// tab đang mở vẽ ngay; tab khác đã tải HTML thì đánh dấu "cần vẽ" (tabDirty) và vẽ khi mở (showTab). Phần dùng chung luôn tính ngay:
+// danh sách ảnh hoá đơn → ẩn / hiện tab Ảnh (receiptGroups, updateTabs).
+const TAB_RENDER = { lichtrinh: () => renderItinerary(), homnay: () => renderToday(), chiphi: () => renderCosts(), anh: () => renderPhotos(), phong: () => renderRooms(), thanhvien: () => renderMembersTab() };
+const tabDirty = new Set();
+function renderTabs() {
+  const cur = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
+  for (const [k, draw] of Object.entries(TAB_RENDER)) {
+    if (k === cur) { tabDirty.delete(k); draw(); }
+    else if (tabLoaded[k]) tabDirty.add(k);
+  }
+  if (cur !== "anh") { receiptGroups = collectReceiptGroups(); updateTabs(); }
+}
 const TAB_MODULES = ["lichtrinh", "homnay", "phong", "thanhvien", "chiphi", "anh", "lichsu"];   // tab đã chuyển sang thư mục riêng (tabs/<tab>/); các tab khác vẫn nằm sẵn trong index.html
 function ensureTab(key) {
   if (tabLoaded[key] || !TAB_MODULES.includes(key)) return Promise.resolve();
@@ -2777,7 +2809,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=229` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=230` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2821,6 +2853,7 @@ function showTab(name, push) {
   }
   if (push) autoTabDone = true;   // người dùng đã tự chọn tab: không tự chuyển tab mặc định nữa (vd tab Lịch trình tải xong sau)
   ensureTab(name);
+  if (tabDirty.delete(name) && tabLoaded[name]) TAB_RENDER[name]();   // dữ liệu đã đổi lúc tab này ẩn (renderTabs): vẽ lại khi mở
   Object.entries(TABS).forEach(([key, id]) => {
     $(id).hidden = key !== name;
     $("tabbtn-" + key).setAttribute("aria-selected", key === name);
@@ -2835,6 +2868,7 @@ function showTab(name, push) {
 // bấm lại tab đang mở thì cuộn lên đầu (người dùng chọn 23/12)
 const tabScroll = {};
 function goTab(name) {
+  userTabPicked = true;   // người xem tự chọn tab: không tự đổi tab nữa (pickStartTab)
   const prev = Object.keys(TABS).find(k => !$(TABS[k]).hidden);
   if (prev === name) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (prev) tabScroll[prev] = window.scrollY;
@@ -2849,6 +2883,7 @@ const CLICKS = [
   [".install-btn", () => installApp()],   // 📲 Cài app (đầu trang)
   [".app-reload", () => location.reload()],   // thanh "Có bản cập nhật mới"
   [".vk-open", () => unlockView()],   // nhập mã xem (khung "Cần mã xem")
+  [".rc-mkthumb", el => EDIT_CLICK[".rc-mkthumb"](el)],   // tab Ảnh: "🖼 Tạo ảnh nhỏ" cho hoá đơn cũ (editor)
   [".soft-short", el => EDIT_CLICK[".soft-short"](el)],   // ✨ Rút gọn ghi chú (AI) trong hộp sửa khung giờ
   [".soft-undo", el => EDIT_CLICK[".soft-undo"](el)],
   [".vk-copy", el => EDIT_CLICK[".vk-copy"](el)],
@@ -2919,7 +2954,7 @@ const CLICKS = [
       const j = await res.json();
       saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email: j.user?.email || email });
       await checkEditor(); initLive();
-      $("acct-dlg").close(); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms();
+      $("acct-dlg").close(); updateAcctBtn(); renderTabs();
     } catch (e) { msg.textContent = "Không đăng nhập được: " + e.message; }
   }],
   [".cost-login", async () => {
@@ -2993,7 +3028,7 @@ const CLICKS = [
   [".eye-btn", async () => {   // 👁 Xem ↔ Sửa: sang Sửa lần đầu thì tải phần sửa trước (vòng "đang xử lý" + khoá thao tác)
     setViewOnly(!viewOnly);
     if (!viewOnly && isEditorNow && !editReady) await trackBusy(ensureEdit()).catch(e => console.warn("Không tải được phần sửa:", e));
-    updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); renderToday(); renderMembersTab();
+    updateAcctBtn(); renderTabs();
   }],
   [".sl-edit", el => openSlotDialog(+el.dataset.d, +el.dataset.s)],
   [".sl-add", el => openSlotDialog(+el.dataset.d, null)],
@@ -3036,7 +3071,7 @@ const CLICKS = [
   [".formula-close", () => $("formula-dlg").close()],
   // tiêu đề theo từng ảnh (tên khoản), đổi theo khi vuốt sang ảnh khác
   [".ph-clear", () => { photoFilter = { day: null, payer: null }; renderPhotos(); }],
-  [".rc-cell", el => { const g = shownReceiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r, title: `🧾 ${r.label}` })), +el.dataset.i, `🧾 ${g.list[+el.dataset.i].label}`); }],
+  [".rc-cell", el => { const g = shownReceiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, thumb: r.thumb, alt: r.label, del: r, title: `🧾 ${r.label}` })), +el.dataset.i, `🧾 ${g.list[+el.dataset.i].label}`); }],
   [".lb-del", () => askReceiptDelete()],
   [".rc-confirm-no", () => $("rc-confirm").close()],
   [".rc-confirm-yes", () => deleteReceipt()],

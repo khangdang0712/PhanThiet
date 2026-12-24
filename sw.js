@@ -2,14 +2,14 @@
 // Nạp: core/v1/app.js (trang chuyến) và index.html (trang chủ) gọi navigator.serviceWorker.register.
 // Chiến lược:
 //  • Trang HTML (điều hướng): mạng trước, mất mạng thì dùng bản đã lưu — luôn lấy bản mới nhất khi có mạng (số ?v= mới).
-//  • File tĩnh cùng site (js, css, ảnh, tab html) và Leaflet trên cdnjs: có bản lưu thì dùng ngay (URL có ?v= nên đổi file là URL mới;
+//  • File tĩnh cùng site (js, css, ảnh, tab html), Leaflet (cdnjs) và leaflet-rotate (jsDelivr): có bản lưu thì dùng ngay, không tải lại (URL có ?v= nên đổi file là URL mới;
 //    file không có ?v= thì vẫn tải bản mới về thay cho lần sau);
 //    lưu bản mới thì xoá bản cùng đường dẫn khác ?v= để bộ nhớ không phình.
 //  • Supabase, Google, bản đồ, ảnh ngoài: không đụng tới (đi thẳng mạng). Dữ liệu chuyến khi mất mạng lấy từ bản lưu localStorage của app.js;
 //    không lưu dữ liệu riêng tư (chi phí, mã xem) trong cache của service worker.
 // Đổi cách lưu → tăng CACHE để xoá cache cũ.
 const CACHE = "chuyen-di-v1";
-const CDN = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/";
+const CDN = ["https://cdnjs.cloudflare.com/ajax/libs/leaflet/", "https://cdn.jsdelivr.net/npm/leaflet-rotate@"];   // Leaflet + leaflet-rotate (có số phiên bản trong đường dẫn)
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => {
@@ -47,15 +47,17 @@ self.addEventListener("fetch", e => {
     })());
     return;
   }
-  if (!(same || req.url.startsWith(CDN))) return;
+  if (!(same || CDN.some(c => req.url.startsWith(c)))) return;
   if (same && u.pathname.endsWith("/sw.js")) return;
   // có ?v= (hoặc Leaflet có số phiên bản trong đường dẫn): lưu rồi dùng mãi; không có số phiên bản (vd trips.js): dùng bản lưu ngay,
   // đồng thời tải bản mới về thay cho lần sau
   const versioned = u.searchParams.has("v") || !same;
+  // sửa 25/12: trước đây luôn gọi fetch (cả khi đã có bản lưu của file có ?v=) → mỗi lần mở trang tải lại mọi file, tốn mạng gấp đôi
   e.respondWith((async () => {
     const hit = await caches.match(req);
+    if (hit && versioned) return hit;
     const fresh = fetch(req).then(res => { if (res.ok && (res.type === "basic" || res.type === "cors")) put(req, res.clone()); return res; });
-    if (hit) { if (!versioned) fresh.catch(() => {}); return hit; }
+    if (hit) { fresh.catch(() => {}); return hit; }   // file không có ?v= (vd trips.js): dùng bản lưu, tải bản mới cho lần sau
     return fresh;
   })());
 });

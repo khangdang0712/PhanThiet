@@ -177,8 +177,43 @@ function renderRcThumbs() {
   const box = $("rc-thumbs"); if (!box) return;
   const kept = (editing?.receipts || []).filter(r => !rcRemoved.includes(r));
   // mỗi ảnh có nút "✨ Đọc" (đọc bằng AI, điền form) — ảnh đã lưu dùng data-id, ảnh mới chờ tải dùng data-i
-  box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.url)}" alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button><button type="button" class="rc-read" data-id="${esc(r.id)}">✨ Đọc</button></div>`).join("") +
+  box.innerHTML = kept.map(r => `<div class="rc-thumb"><img src="${esc(r.thumb || r.url)}"${r.thumb ? ` data-full="${esc(r.url)}"` : ""} alt="Hoá đơn" loading="lazy"><button type="button" class="rc-x rc-del" data-id="${esc(r.id)}" aria-label="Xoá ảnh">✕</button><button type="button" class="rc-read" data-id="${esc(r.id)}">✨ Đọc</button></div>`).join("") +
     rcPending.map((p, i) => `<div class="rc-thumb new"><img src="${p.preview}" alt="Ảnh mới"><button type="button" class="rc-x rc-undo" data-i="${i}" aria-label="Bỏ ảnh">✕</button><button type="button" class="rc-read" data-i="${i}">✨ Đọc</button></div>`).join("");
+}
+
+// ảnh hoá đơn: tải ảnh gốc (1600px) + ảnh nhỏ (cạnh dài 400px, JPEG 70% ≈ 20–30 kB; TripLogic.receiptThumbPath) cho lưới tab Ảnh.
+// Ảnh nhỏ lỗi thì bỏ qua (trang tự dùng ảnh gốc). Xoá hoá đơn thì xoá cả hai file.
+const RC_THUMB_MAX = 400, RC_THUMB_Q = 0.7;
+async function uploadReceipt(path, file) {
+  await storageReq("POST", path, await shrinkImage(file));
+  await storageReq("POST", TripLogic.receiptThumbPath(path), await shrinkImage(file, RC_THUMB_MAX, RC_THUMB_Q)).catch(e => console.warn("Không tải được ảnh nhỏ:", e));
+}
+async function deleteReceiptFiles(r) {
+  // không xoá được file thì vẫn xoá dòng, nhưng ghi lỗi ra console (trước 25/12 lỗi 403 bị nuốt im lặng — xem HANDOFF mục 8)
+  await storageReq("DELETE", r.path).catch(e => console.warn("Không xoá được ảnh hoá đơn:", r.path, e));
+  await storageReq("DELETE", TripLogic.receiptThumbPath(r.path)).catch(() => {});       // ảnh nhỏ (có thể chưa có — lỗi là bình thường)
+}
+// nút "🖼 Tạo ảnh nhỏ" (tab Ảnh, chỉ editor, hiện khi có ảnh chưa có ảnh nhỏ — hoá đơn tải lên trước 25/12): tạo từ ảnh gốc công khai
+async function makeReceiptThumbs(btn) {
+  await checkEditor();
+  if (!canEdit()) { toast("Chưa có quyền sửa — đăng nhập lại", { kind: "err" }); return; }
+  const all = receiptGroups.flatMap(g => g.list);
+  let made = 0, failed = 0;
+  busyStart();
+  try {
+    for (const [k, r] of all.entries()) {
+      if (btn) btn.textContent = `Đang kiểm tra ${k + 1}/${all.length}…`;
+      const has = await fetch(r.thumb, { method: "HEAD", cache: "no-store" }).then(x => x.ok).catch(() => false);
+      if (has) continue;
+      try {
+        const full = await fetch(r.src, { cache: "no-store" }).then(x => { if (!x.ok) throw new Error(x.status); return x.blob(); });
+        await storageReqRaw("POST", TripLogic.receiptThumbPath(r.path), await shrinkImage(full, RC_THUMB_MAX, RC_THUMB_Q), "receipts");
+        made++;
+      } catch (e) { failed++; console.warn("Không tạo được ảnh nhỏ:", r.path, e); }
+    }
+  } finally { busyEnd(); }
+  renderPhotos();
+  toast(failed ? `Đã tạo ${made} ảnh nhỏ, ${failed} ảnh lỗi` : made ? `Đã tạo ${made} ảnh nhỏ ✓` : "Ảnh nào cũng đã có ảnh nhỏ", failed ? { kind: "err" } : {});
 }
 
 async function storageReq(method, path, body, bucket = "receipts") {
@@ -459,15 +494,15 @@ async function reloadAfterEdit() {
 }
 async function reloadAfterEditRaw() {
   // dựng lại cả trang làm trang tạm ngắn lại, trình duyệt kẹp vị trí cuộn xuống cuối: giữ nguyên vị trí của người dùng
+  // chỉ vẽ lại tab đang mở, tab khác vẽ khi mở (renderTabs, sửa 25/12). Kiểm tra quyền SAU khi tải xong — không chạy song song:
+  // trong lúc tải, dataSource tạm không phải "supabase" nên checkEditor sẽ coi là không có quyền (thử 25/12: tự thoát chế độ Sửa)
+  // fresh: không vẽ bản lưu cũ trên máy trước khi có bản mới (trước đây mỗi lần lưu vẽ cả trang 2 lần, lần đầu bằng dữ liệu cũ)
   const y = window.scrollY;
-  await loadItinerary();
+  await loadItinerary({ fresh: true });
   await checkEditor();
   updateAcctBtn();
   renderHeader();
-  renderRooms();
-  renderItinerary();
-  renderCosts();
-  renderPhotos();
+  renderTabs();
   window.scrollTo(0, y);
 }
 
@@ -819,14 +854,14 @@ async function saveCost() {
         body: JSON.stringify(lines.map((l, i) => ({ cost_id: id, position: i, label: l.label || `Món ${i + 1}`, amount_vnd: l.amount, member_ids: l.members }))) });
     }
     for (const r of rcRemoved) {
-      await storageReq("DELETE", r.path).catch(() => {});        // file đã mất thì vẫn xoá dòng
+      await deleteReceiptFiles(r);
       await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     }
     let pos = (editing?.receipts || []).length;
     for (const [i, p] of rcPending.entries()) {
       msg.textContent = `Đang tải ảnh ${i + 1}/${rcPending.length}…`;
       const path = `${TRIP.slug}/${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      await storageReq("POST", path, await shrinkImage(p.file));
+      await uploadReceipt(path, p.file);
       await sbFetch(`/rest/v1/cost_receipts`, { method: "POST", headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ cost_id: id, path, position: pos++ }) });
     }
@@ -851,7 +886,7 @@ function deleteCostUndoable(row) {
       if (!canEdit()) throw new Error("chưa có quyền sửa — đăng nhập lại");
       // xoá dòng trước, xong mới dọn file ảnh: xoá dòng lỗi thì khoản hiện lại vẫn còn đủ ảnh
       await sbFetch(`/rest/v1/costs?id=eq.${row.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-      for (const r of row.receipts || []) await storageReq("DELETE", r.path).catch(() => {});
+      for (const r of row.receipts || []) await deleteReceiptFiles(r);
       await reloadAfterEdit();
     },
     // rời trang khi đang chờ: gửi ngay lệnh xoá dòng (keepalive); file ảnh hoá đơn để lại (không hỏng gì, chỉ tốn chỗ)
@@ -880,7 +915,7 @@ async function deleteReceipt() {
   await checkEditor();
   if (!canEdit()) { if (msg) msg.textContent = "Chưa có quyền sửa. Đăng nhập lại bằng tài khoản được phép."; return; }
   try {
-    await storageReq("DELETE", r.path).catch(() => {});       // file đã mất thì vẫn xoá dòng
+    await deleteReceiptFiles(r);
     await sbFetch(`/rest/v1/cost_receipts?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     $("rc-confirm")?.close();
     closeLightbox();
@@ -2425,6 +2460,7 @@ document.addEventListener("input", e => {
 });
 
 const EDIT_CLICK = {
+  ".rc-mkthumb": el => makeReceiptThumbs(el),   // tab Ảnh: tạo ảnh nhỏ cho hoá đơn cũ
   // ✨ Rút gọn ghi chú bằng AI (Edge Function read-receipt, mode "shorten"): chỉ thay chữ trong ô, chưa lưu; ↺ Bản cũ để lấy lại
   ".soft-short": async el => {
     const box = el.closest("label, div"), ta = box?.querySelector("[data-soft-max]"), out = box?.querySelector(".soft-count"); if (!ta) return;

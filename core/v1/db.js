@@ -88,9 +88,10 @@
     };
     // phần từng người của một khoản (để cộng nhiều khoản cùng khung giờ): chia riêng, hoặc chia đều cho người góp
     const perMember = (c, amt) => sharesOf(c) || (globalThis.TripLogic || require("./logic.js")).evenShares(amt, memberNames.filter(n => !excluded(c).includes(n)));
-    // ảnh hoá đơn (db/004_receipts.sql): file công khai trong bucket receipts
+    // ảnh hoá đơn (db/004_receipts.sql): file công khai trong bucket receipts; thumb = ảnh nhỏ cùng thư mục (có thể chưa có — trang tự dùng ảnh gốc)
+    const L = globalThis.TripLogic || require("./logic.js"), pub = p => `${rows.url}/storage/v1/object/public/receipts/${p}`;
     const receiptsOf = c => (c.cost_receipts || []).slice().sort(bySort("position"))
-      .map(r => ({ id: r.id, path: r.path, url: `${rows.url}/storage/v1/object/public/receipts/${r.path}` }));
+      .map(r => ({ id: r.id, path: r.path, url: pub(r.path), thumb: pub(L.receiptThumbPath(r.path)) }));
     const items = [], actual = [], slotShares = new Map();
     // khoản theo đơn giá mỗi người (db/018): tổng = đơn giá × số thành viên hiện tại, nên thêm / bớt người thì tự đổi
     const amountOf = c => c.per_person_vnd != null ? Number(c.per_person_vnd) * members.length : c.amount_vnd;

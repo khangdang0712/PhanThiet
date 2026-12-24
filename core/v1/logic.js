@@ -114,6 +114,9 @@
   function filterReceipts(list, f = {}) {
     return list.filter(r => (f.day == null || r.day === f.day) && (f.payer == null || r.payer === f.payer));
   }
+  // ảnh nhỏ của ảnh hoá đơn (lưới tab Ảnh, ô ảnh trong form): cùng thư mục, tên file thêm "t_" — "slug/khoản/123.jpg" → "slug/khoản/t_123.jpg"
+  // (cùng thư mục đầu = slug nên quyền kho receipts áp dụng y như ảnh gốc). Thêm 25/12: ảnh gốc 300–770 kB, ô hiện chỉ ~110px.
+  const receiptThumbPath = path => String(path || "").replace(/([^/]+)$/, "t_$1");
   // tách tên khoản thành loại bữa + tên quán: "Ăn tối Mr.Crab" → { tag: "Ăn tối", name: "Mr.Crab" } (thẻ hoá đơn tab Ảnh, thử 25/12).
   // Chỉ tách các loại bữa / đồ uống quen thuộc ở đầu tên; không khớp → { tag: "", name: label }.
   const LABEL_TAGS = ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn khuya", "Ăn vặt", "Ăn nhẹ", "Cà phê", "Cafe", "Đồ uống", "Nhậu"];
@@ -459,7 +462,7 @@
     return { label: m[1].trim(), rest: m[2] };
   }
 
-  const api = { MONEY_PRESETS, NOTE_SHORT, shareSlotText, shareDayText, noteParts, noteLabel, dateRangeOf, tripStatus, slotType, dayPart, filterReceipts, receiptFacets, splitCostLabel, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  const api = { MONEY_PRESETS, NOTE_SHORT, shareSlotText, shareDayText, noteParts, noteLabel, dateRangeOf, tripStatus, slotType, dayPart, filterReceipts, receiptFacets, splitCostLabel, receiptThumbPath, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
