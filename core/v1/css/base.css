@@ -129,7 +129,8 @@ footer { color: var(--muted); font-size: var(--fs-sm); text-align: center; margi
   border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); pointer-events: none; }
 .sel select:focus-visible { outline: 2px solid var(--sea); outline-offset: 1px; }
 .req { color: var(--bad); font-weight: var(--fw-bold); }
-.table-wrap { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.table-wrap { overflow-x: auto; overscroll-behavior-x: none; margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+/* overscroll-behavior-x: none — kéo quá mép bảng iPhone "nảy" cả bảng, còn cột ghim (sticky) đứng theo khung → tách ra, lộ khoảng trắng (người dùng báo 25/12) */
 .how-note b.owe { color: var(--warn); }
 .cc-pp { white-space: nowrap; }
 .cc-pp b { font-size: 26px; }

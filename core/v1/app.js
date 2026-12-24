@@ -2737,9 +2737,13 @@ function openRotated(table) {
 }
 // xem ngang: ghim dòng tiêu đề, dòng Tổng, cột đầu và cột cuối bằng cách dịch ô theo vị trí cuộn.
 // Không dùng position: sticky vì Safari iPhone tính sai vị trí ghim trong khung đã xoay. Trả về hàm đo lại (khi đổi cỡ màn hình).
+// Sửa 25/12 (người dùng: "kéo bị rung rung bảng"): trước dùng thanh cuộn của trình duyệt + dời ô ghim sau sự kiện scroll →
+// trên iPhone bảng cuộn trước (cả quán tính), ô ghim đuổi theo sau một nhịp → rung. Nay tự xử lý kéo (pointer) + quán tính:
+// mỗi khung hình dời cả bảng (transform) và ô ghim cùng lúc. Kéo quá 6px thì không tính là bấm (swallowClick, ui.js).
 function pinRotated(inner) {
   const t = inner.querySelector("table");
   if (!t) return null;
+  const view = inner.closest(".rot-view");
   const pins = [];
   t.querySelectorAll("th, td").forEach(c => {
     const tr = c.parentElement;
@@ -2750,23 +2754,66 @@ function pinRotated(inner) {
     if ((p.top || p.bottom) && (p.left || p.right)) c.classList.add("pin-corner");
     pins.push(p);
   });
+  let sl = 0, st = 0, maxL = 0, maxT = 0;
   const update = () => {
-    const sl = inner.scrollLeft, st = inner.scrollTop, w = inner.clientWidth, h = inner.clientHeight;
+    const w = inner.clientWidth, h = inner.clientHeight;
+    t.style.transform = sl || st ? `translate(${-sl}px, ${-st}px)` : "";
     for (const p of pins) {
       const dx = p.left ? Math.max(0, sl - p.x) : p.right ? Math.min(0, sl + w - p.x - p.w) : 0;
       const dy = p.top ? Math.max(0, st - p.y) : p.bottom ? Math.min(0, st + h - p.y - p.h) : 0;
       p.c.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
     }
   };
+  const clamp = () => { sl = Math.min(maxL, Math.max(0, sl)); st = Math.min(maxT, Math.max(0, st)); };
+  // ngón tay kéo (fx, fy) trên màn hình → dời bảng theo trục của khung đã xoay (−90°: trục x của bảng hướng lên; .cw: ngược lại)
+  const moveBy = (fx, fy) => { const k = view?.classList.contains("cw") ? -1 : 1; sl += k * fy; st -= k * fx; clamp(); update(); };
   const measure = () => {
     for (const p of pins) {
       let x = 0, y = 0;   // vị trí ô trong vùng cuộn (offset không bị ảnh hưởng bởi transform)
       for (let e = p.c; e && e !== inner; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
       Object.assign(p, { x, y, w: p.c.offsetWidth, h: p.c.offsetHeight });
     }
-    update();
+    const cs = getComputedStyle(t);
+    maxL = Math.max(0, t.offsetLeft + t.offsetWidth + parseFloat(cs.marginRight) - inner.clientWidth);
+    maxT = Math.max(0, t.offsetTop + t.offsetHeight + parseFloat(cs.marginBottom) - inner.clientHeight);
+    clamp(); update();
   };
-  inner.addEventListener("scroll", update, { passive: true });
+  let drag = null, vel = { x: 0, y: 0 }, raf = 0;
+  inner.addEventListener("pointerdown", e => {
+    cancelAnimationFrame(raf);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false };
+    vel = { x: 0, y: 0 };
+  });
+  inner.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const fx = e.clientX - drag.x, fy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(fx, fy) < 6) return;
+      drag.moved = true; inner.setPointerCapture?.(e.pointerId); swallowClick();
+    }
+    const dt = Math.max(1, e.timeStamp - drag.t);
+    vel = { x: 0.8 * fx / dt + 0.2 * vel.x, y: 0.8 * fy / dt + 0.2 * vel.y };   // px / ms, làm mượt
+    moveBy(fx, fy);
+    Object.assign(drag, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const fling = drag.moved && e.type === "pointerup" && e.timeStamp - drag.t < 80;   // dừng tay rồi mới nhấc thì không trôi
+    drag = null;
+    if (!fling) return;
+    let last = performance.now();
+    const step = now => {
+      const dt = Math.min(32, now - last); last = now;
+      moveBy(vel.x * dt, vel.y * dt);
+      const f = Math.pow(0.995, dt); vel.x *= f; vel.y *= f;
+      if (Math.hypot(vel.x, vel.y) > 0.02) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
+  inner.addEventListener("pointerup", end);
+  inner.addEventListener("pointercancel", end);
+  // chuột / bàn di (máy tính): lăn để dời bảng
+  inner.addEventListener("wheel", e => { e.preventDefault(); cancelAnimationFrame(raf); moveBy(-e.deltaX, -e.deltaY); }, { passive: false });
   measure();
   return measure;
 }

@@ -20,7 +20,9 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .rot-view { position: fixed; inset: 0; z-index: 1000; background: var(--bg); overflow: hidden; isolation: isolate; }
 .rot-view[hidden] { display: none; }
 .rot-inner { position: absolute; top: 0; left: 0; width: calc(100vh - 56px); height: 100vw; box-sizing: border-box; padding: 0;
-  transform-origin: 0 0; transform: translate(0, calc(100vh - 56px)) rotate(-90deg); overflow: auto; }
+  transform-origin: 0 0; transform: translate(0, calc(100vh - 56px)) rotate(-90deg); overflow: hidden; touch-action: none; }
+/* kéo bảng do app.js pinRotated tự xử lý (không dùng thanh cuộn của trình duyệt — iPhone bị rung cột ghim, sửa 25/12) */
+.rot-inner > table { will-change: transform; }
 /* dvh = chiều cao nhìn thấy thật (Safari iPhone: 100vh tính cả phần sau thanh công cụ); trình duyệt cũ bỏ qua, dùng vh ở trên */
 @supports (height: 100dvh) {
   .rot-inner { width: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px)); transform: translate(0, calc(100dvh - 56px - env(safe-area-inset-bottom, 0px))) rotate(-90deg); }

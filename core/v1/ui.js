@@ -8,6 +8,7 @@
    • uiLock(on): khoá mọi bấm / gõ trong lúc đang xử lý (app.js busyStart / busyEnd gọi; người dùng yêu cầu 23/12).
    • actionSheet() tấm menu từ đáy, shareText() chia sẻ / chép, onLongPress() chạm giữ, setPullRefresh() kéo xuống để tải lại (app đã cài).
    • Tự cập nhật khi có bản mới (cuối file): so ?v= với trang trên máy chủ khi quay lại trang / 15 phút một lần.
+   • Chống thoát nhầm trong Zalo / Messenger (cuối file): vuốt "quay lại" lần đầu chỉ báo, lần hai mới thoát.
    CSS đi kèm: .dlg-dirty (popups.css), .to-top, .toast (layout.css), html.ui-locked (base.css), .act-item, .ptr (layout.css). */
 function addCloseX(dlg) {
   if (dlg.querySelector(":scope > .dlg-x, :scope form > .dlg-x")) return;
@@ -195,11 +196,12 @@ function onLongPress(sel, fn, { ms = 500, skip } = {}) {
    Không bắt khi đang mở popup, đang khoá thao tác, hay kéo trên bản đồ / bảng cuộn ngang. CSS .ptr trong layout.css. */
 let ptrFn = () => location.reload();
 function setPullRefresh(fn) { ptrFn = fn; }
+// trình duyệt trong ứng dụng (Zalo, Messenger, Facebook, Instagram, TikTok, Line) — dùng chung: kéo để tải lại, chống thoát nhầm
+const IN_APP_RE = /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|musical_ly|BytedanceWebview|\bLine\//i;
 (() => {
   const PULL = 60, MAX = 90;
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  const IN_APP = /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|musical_ly|BytedanceWebview|\bLine\//i;   // trình duyệt trong ứng dụng
-  const wanted = () => standalone() || IN_APP.test(navigator.userAgent);
+  const wanted = () => standalone() || IN_APP_RE.test(navigator.userAgent);
   let st = null, ind = null;
   const draw = d => {
     if (!ind) { ind = Object.assign(document.createElement("div"), { className: "ptr" }); ind.setAttribute("aria-hidden", "true"); document.body.appendChild(ind); }
@@ -274,4 +276,25 @@ function setPullRefresh(fn) { ptrFn = fn; }
     if (away >= 60000) check(true);
   });
   setInterval(() => { if (!document.hidden) check(false); }, 15 * 60000);
+})();
+
+/* ---------- Chống thoát nhầm trong Zalo / Messenger… (người dùng báo 25/12) ----------
+   Trong trình duyệt của Zalo, vuốt từ mép trái sang phải (Android: nút quay lại) = "quay lại"; trang mở từ link chat không có trang trước
+   → web bị đóng, về lại Zalo. Web không tắt được thao tác này, nên thêm sẵn một mục lịch sử: vuốt lần đầu chỉ quay về mục đó
+   (trang không đổi gì) và báo "Vuốt thêm lần nữa để thoát"; vuốt lần nữa trong 3 giây mới thoát thật. Sau 3 giây tự chặn lại.
+   Giữ nguyên địa chỉ (#tab) khi quay về mục cũ — theo dõi replaceState của trang — để trang không nhảy tab. */
+(() => {
+  if (!IN_APP_RE.test(navigator.userAgent)) return;
+  let armed = false, timer = 0, url = location.href;
+  const rs = history.replaceState.bind(history);
+  history.replaceState = (state, title, u) => { rs(state, title, u); url = location.href; };   // địa chỉ mới nhất của trang (đổi tab…)
+  const arm = () => { if (armed) return; try { history.pushState({ exitGuard: 1 }, "", url); armed = true; } catch { /* bị chặn */ } };
+  addEventListener("load", () => setTimeout(arm, 300));
+  addEventListener("popstate", () => {
+    if (!armed) return;
+    armed = false;
+    rs(null, "", url);   // quay về mục cũ nhưng giữ địa chỉ đang xem (không đổi tab)
+    toast("Vuốt thêm lần nữa để thoát trang", { ms: 3000 });
+    clearTimeout(timer); timer = setTimeout(arm, 3000);
+  });
 })();
