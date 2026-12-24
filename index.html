@@ -19,12 +19,12 @@
 <script src="core/v1/palette.js?v=15"></script>
 <script src="core/v1/ui.js?v=7"></script>
 <script src="core/v1/auth.js?v=1"></script>
-<link rel="stylesheet" href="core/v1/css/base.css?v=29">
+<link rel="stylesheet" href="core/v1/css/base.css?v=30">
 <link rel="stylesheet" href="core/v1/css/layout.css?v=47">
 <link rel="stylesheet" href="core/v1/css/photos.css?v=6">
 <link rel="stylesheet" href="core/v1/css/popups.css?v=113">
 <link rel="stylesheet" href="core/v1/css/auth.css?v=3">
-<link rel="stylesheet" href="core/v1/css/home.css?v=34">
+<link rel="stylesheet" href="core/v1/css/home.css?v=35">
 </head>
 <body>
 <header>
@@ -150,7 +150,8 @@
     <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="pw-close">Đóng</button><button type="button" class="pw-yes" disabled>Lưu mật khẩu</button></div>
   </div>
 </dialog>
-<script src="trips.js?v=4"></script>
+<script src="trips.js?v=5"></script>
+<script src="core/v1/logic.js?v=16"></script>
 <script src="core/v1/provinces.js?v=1"></script>
 <script src="core/v1/datepick.js?v=1"></script>
 <script>
@@ -219,7 +220,8 @@
   const tools = t => editorNow && t.id ? `<div class="trip-tools"><button type="button" class="trip-edit" data-id="${esc(t.id)}">✏️ Sửa</button>${t.folder ? "" : `<button type="button" class="trip-del" data-id="${esc(t.id)}">🗑 Xoá</button>`}</div>` : "";
   const card = t => `<div class="trip-item">
     <a class="trip-card" href="${t.folder ? `trips/${esc(t.slug)}/` : `chuyen/?slug=${encodeURIComponent(t.slug)}`}">
-      <div class="cover">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
+      ${t.cover ? `<div class="cover"><img src="${esc(t.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`
+        : `<div class="cover cover-ph" aria-hidden="true"><span>${esc(t.emoji || "🧳")}</span></div>`}
       <div class="tc-body">
         <h3>${esc(t.emoji || "")} ${esc(t.title)}${t.is_public === false ? ` <small class="trip-private">🔒 Riêng tư</small>` : ""}</h3>
         <p class="tc-meta">${esc(t.dates || "")}${t.people ? ` · ${t.people} người` : ""}${t.nights ? ` · ${t.nights} đêm` : ""}</p>
@@ -253,6 +255,8 @@
       tripRows = rows;
       const list = rows.filter(r => !(meta[r.slug]?.hidden)).map(r => ({
         status: "upcoming", ...meta[r.slug], folder: !!meta[r.slug], id: r.id, slug: r.slug, title: r.title, dates: r.date_range,
+        // trạng thái tự tính theo ngày đi / về (logic.js tripStatus; người dùng chọn 24/12) — không đọc được ngày thì giữ status trong trips.js
+        ...(TripLogic.tripStatus(r.date_range) ? { status: TripLogic.tripStatus(r.date_range) } : {}),
         people: r.people_count, nights: r.nights, is_public: r.is_public,
         ...(r.cover_path ? { cover: coverUrl(r.cover_path) } : {}),   // ảnh bìa tải lên trên web thay ảnh trong trips.js
       }));

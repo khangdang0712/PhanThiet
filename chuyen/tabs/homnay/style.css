@@ -84,3 +84,7 @@
 .today-card.next.solo h3 { font-size: var(--fs-lg); }
 /* màn hẹp (≈320px): "📍 Maps" để Chỉ đường · Maps · 📤 nằm một hàng */
 @media (max-width: 400px) { #today .gm-long { display: none; } #today .today-acts { gap: 6px; } #today .today-acts .today-btn { padding: 0 10px; } }
+
+/* trước / sau chuyến: hàng nút đi thẳng tới tab nên xem (app.js renderToday, người dùng chọn 24/12) */
+.today-go-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.today-go-row .today-open { margin: 0; }

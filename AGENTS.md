@@ -72,6 +72,7 @@ Người dùng chủ yếu xem trên **điện thoại**. Mọi chữ hiển th�
 - **Phần chi phí:** ưu tiên hiện ngắn gọn; bảng chi tiết để gập lại; trên điện thoại quyết toán hiện dạng thẻ theo người, bảng ngang chỉ dùng khi bấm "Bảng".
 - **Mọi thứ bấm được** (quy tắc hệ thống, người dùng yêu cầu 23/12): máy tính có con trỏ bàn tay (`cursor: pointer`), điện thoại có hiệu ứng khi chạm (hơi thu nhỏ + mờ).
   Đã có sẵn cho mọi `button`, `a[href]`, `summary`, `select`, ô tick, `[role=button]` trong `base.css` (`:where`, thuộc tính `scale`) + `touchstart` trong ui.js — phần tử bấm được kiểu khác (div, ảnh…) phải tự thêm `cursor: pointer` (ảnh phóng to dùng `zoom-in`) hoặc dùng `<button>`.
+- **Vùng bấm và cỡ chữ tối thiểu** (rà 24/12): nút nhỏ hơn ~28px thì thêm selector vào danh sách vùng bấm vô hình trong `states.css`; chữ không dưới `--fs-xs` (12px) — `<small>` đã được nâng tự động trong base.css, đừng viết cứng `font-size: 10px / 11px`.
 - **Đầu trang chuyến:** tên chuyến + ✏️ và dòng ngày / người / đêm căn giữa (người dùng chọn 23/12); dòng nút trên cùng và "Tab hiển thị" căn trái.
 - **Thanh cuộn:** mỏng, mờ, mềm (xem `core/v1/css/base.css`).
 - **Đang loading thì khoá thao tác** (người dùng yêu cầu 23/12): mọi việc gửi / tải dữ liệu phải chạy trong `busyStart()` / `busyEnd()` (hoặc `trackBusy`, `sbFetch` ghi đã tự có) — vòng xoay hiện và `uiLock` (ui.js) chặn mọi bấm / gõ tới khi xong. Bước chờ mạng đầu tiên của một thao tác lưu cũng phải nằm trong busy (vd `checkEditor`), không thì bấm 2 lần sẽ lưu 2 lần.
@@ -99,7 +100,7 @@ index.html, trips.js          trang chủ: danh sách chuyến (+ DEFAULT_TRIP)
 core/v1/app.js                phần XEM: dựng giao diện, tải dữ liệu, bản đồ, Hôm nay, Chi phí, đăng nhập; dùng chung cho mọi chuyến
 core/v1/ui.js                 hành vi giao diện chung MỌI trang: popup (addCloseX, bấm ra ngoài để đóng, giữ popup khi có thay đổi chưa lưu), nút ↑ lên đầu trang, toast / deferAction (xoá có Hoàn tác), uiLock (khoá thao tác khi đang xử lý), actionSheet (tấm menu từ đáy), shareText (chia sẻ), onLongPress (chạm giữ), setPullRefresh (kéo xuống tải lại, app đã cài); nạp ở mọi trang ngay sau palette.js
 core/v1/auth.js               phiên đăng nhập dùng chung MỌI trang (TripAuth: đọc / lưu / gia hạn mã 1 giờ; chỉ đăng xuất khi Supabase từ chối mã gia hạn hoặc server trả lời rõ không phải editor, không đăng xuất vì lỗi mạng); nạp sau ui.js
-core/v1/edit.js               phần SỬA (hộp sửa chi phí / lịch trình / chỗ ở, tab Thành viên…): chỉ tải cho editor sau checkEditor() (loadEdit())
+core/v1/edit.js               phần SỬA (hộp sửa chi phí / lịch trình / chỗ ở, tab Thành viên, vẽ tab Lịch sử…): chỉ tải cho editor KHI CẦN — ensureEdit() lúc ở chế độ Sửa, bấm 👁 sang Sửa, mở tab Lịch sử (chế độ Xem không tải)
 core/v1/logic.js              hàm tính THUẦN (tiền, khoảng cách, chia đều…): không DOM, không mạng; dùng lại cho app React Native
 core/v1/css/                  CSS chia theo chức năng (tokens, base, layout, itinerary, map, rooms, photos, costs, members, popups, auth, home)
                               mỗi file có comment đầu file; thứ tự nạp trong thẻ <link> của trang là quan trọng

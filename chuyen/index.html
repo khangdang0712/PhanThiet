@@ -20,14 +20,14 @@
 <script src="../core/v1/palette.js?v=15"></script>
 <script src="../core/v1/ui.js?v=7"></script>
 <script src="../core/v1/auth.js?v=1"></script>
-<link rel="stylesheet" href="../core/v1/css/base.css?v=29">
+<link rel="stylesheet" href="../core/v1/css/base.css?v=30">
 <link rel="stylesheet" href="../core/v1/css/layout.css?v=47">
 <link rel="stylesheet" href="../core/v1/css/buttons.css?v=4">
 <link rel="stylesheet" href="../core/v1/css/photos.css?v=6">
 <link rel="stylesheet" href="../core/v1/css/popups.css?v=113">
-<link rel="stylesheet" href="../core/v1/css/states.css?v=5">
+<link rel="stylesheet" href="../core/v1/css/states.css?v=7">
 <link rel="stylesheet" href="../core/v1/css/auth.css?v=7">
-<link rel="stylesheet" href="../core/v1/css/home.css?v=34">
+<link rel="stylesheet" href="../core/v1/css/home.css?v=35">
 </head>
 <body>
 
@@ -98,7 +98,7 @@
   <p class="lb-hint">Vuốt ngang để đổi ảnh · chụm hai ngón hoặc chạm hai lần để phóng to</p>
 </div>
 
-<script src="../trips.js?v=4"></script>
+<script src="../trips.js?v=5"></script>
 <script>
 // Chuyến dùng chung: đọc theo ?slug= từ database (không có file dữ liệu riêng). Lịch trình, chi phí, thành viên... lấy từ Supabase.
 const SLUG = new URLSearchParams(location.search).get("slug") || "";
@@ -117,7 +117,7 @@ const TRIP = { slug: SLUG, title: "Chuyến đi", fromDb: true, supabase: { ...S
 const PLACES = [], ITINERARY = [], COSTS = { items: [] };
 </script>
 <script src="../core/v1/db.js?v=29"></script>
-<script src="../core/v1/logic.js?v=15"></script>
-<script src="../core/v1/app.js?v=690"></script>
+<script src="../core/v1/logic.js?v=16"></script>
+<script src="../core/v1/app.js?v=693"></script>
 </body>
 </html>

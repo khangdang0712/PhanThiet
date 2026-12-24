@@ -83,12 +83,15 @@
 
 /* danh sách thành viên: vòng tròn chữ cái, nhãn vai trò, nút biểu tượng (sửa / xoá) */
 .mt-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.mt-av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--on-accent); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-.mt-av-0 { background: var(--act); color: var(--on-act); }
-.mt-av-1 { background: var(--sea); color: var(--on-sea); }
-.mt-av-2 { background: var(--deep); color: var(--on-deep); }
-.mt-av-3 { background: var(--ok); }
-.mt-av-4 { background: var(--warn); }
+.mt-av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+/* màu ảnh đại diện (người dùng chọn 24/12): nền nhạt pha màu + chữ màu chữ thường + viền màu — trước đây chữ trắng trên nền
+   --ok / --warn sáng chỉ 1,8:1 ở nền tối. --av là màu riêng của từng kiểu */
+.mt-av { background: color-mix(in srgb, var(--av) 26%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--av) 75%, transparent); }
+.mt-av-0 { --av: var(--act); }
+.mt-av-1 { --av: var(--sea); }
+.mt-av-2 { --av: var(--deep); }
+.mt-av-3 { --av: var(--ok); }
+.mt-av-4 { --av: var(--warn); }
 .mt-tag { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font-size: var(--fs-xs); font-weight: 600; }
 .mt-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); font-size: var(--fs-sm); cursor: pointer; line-height: 1; }
 .mt-icon:hover { background: var(--sea-soft); }
@@ -130,7 +133,7 @@
 #members-tab .mt-av { width: 28px; height: 28px; font-size: var(--fs-xs); }
 #members-tab .mt-list .mt-icon { width: 28px; height: 28px; font-size: var(--fs-xs); }
 #members-tab .mt-acts { gap: 4px; }
-#members-tab .mt-sum .mem-total-edit { width: 22px; height: 22px; font-size: 11px; margin-left: 4px; }
+#members-tab .mt-sum .mem-total-edit { width: 24px; height: 24px; font-size: var(--fs-xs); margin-left: 4px; }
 /* email đăng nhập của thành viên (chế độ Sửa, db/026) và dòng báo lỗi đỏ */
 .mt-mail { display: block; width: 100%; color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .mt-msg.err { color: var(--bad); }

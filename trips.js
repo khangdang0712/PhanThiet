@@ -1,5 +1,5 @@
 // Danh sách các chuyến đi hiện trên trang chủ.
-// status: "upcoming" (Sắp đi) | "ongoing" (Đang đi) | "done" (Đã đi)
+// status: "upcoming" (Sắp đi) | "ongoing" (Đang đi) | "done" (Đã đi) — chỉ dùng khi không đọc được ngày; trang chủ tự tính theo date_range (logic.js tripStatus)
 // hidden: true = không hiện ở trang chủ (vẫn mở được bằng link riêng)
 // Chuyến mở mặc định khi vào trang chủ (để "" nếu muốn hiện danh sách các chuyến).
 // Danh sách vẫn xem được ở link .../?all

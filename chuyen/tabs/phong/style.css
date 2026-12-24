@@ -315,3 +315,6 @@ table.cost .amt { white-space: nowrap; }
 table.cost tr.sum td { color: var(--text); font-weight: var(--fw-bold); }
 table.cost tr.deposit td { color: var(--warn); font-weight: var(--fw-bold); }
 table.cost small { color: var(--muted); font-weight: var(--fw-regular); }
+
+/* số điện thoại chỗ ở bấm là gọi (app.js roomPractical, người dùng chọn 24/12) */
+.practical .tel-link { color: var(--sea); font-weight: var(--fw-bold); text-decoration: underline dotted; text-underline-offset: 3px; }

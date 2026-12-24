@@ -500,10 +500,16 @@ function renderToday() {
   if (!ITINERARY.length) { box.innerHTML = ""; return; }
   const now = nowDate(), di = todayDayIndex(now), nowMin = now.getHours() * 60 + now.getMinutes();
   if (di < 0) {
-    const left = daysUntilTrip(now);
+    const left = daysUntilTrip(now), after = left != null && left < 0;
     const head = left == null ? "Lịch trình" : left > 0 ? `Còn ${left} ngày nữa đến chuyến đi` : left === 0 ? "Chuyến đi bắt đầu hôm nay" : "Chuyến đi đã kết thúc";
+    // chưa / hết chuyến: nút đi thẳng tới việc nên làm (người dùng chọn 24/12 — trước đây chỉ có một dòng chữ không bấm được);
+    // sau chuyến: Quyết toán trước, rồi Xem lại lịch trình. Tab bị ẩn với khách thì không hiện nút đó
+    const go = (k, label) => tabOn(k) ? `<button type="button" class="today-open today-go" data-tab="${k}">${label}</button>` : "";
+    const btns = after ? go("chiphi", "💰 Xem quyết toán ›") + go("lichtrinh", "🗺 Xem lại lịch trình ›") + go("anh", "📸 Xem ảnh ›")
+      : go("lichtrinh", "🗺 Xem lịch trình ›") + go("phong", "🛏 Xem chỗ ở ›");
     box.innerHTML = `${simHtml(now)}<div class="today-head"><h2>${esc(head)}</h2></div>
-      <p class="hint">Trang này hiện lịch của ngày đang đi. Mở tab Lịch trình để xem cả chuyến.</p>`;
+      <p class="hint">${after ? "Trong chuyến, trang này hiện lịch của ngày đang đi." : "Đến ngày đi, trang này sẽ hiện lịch của ngày hôm đó: đang diễn ra, tiếp theo, chỉ đường."}</p>
+      ${btns ? `<div class="today-go-row">${btns}</div>` : ""}`;
     return;
   }
   const day = ITINERARY[di], slots = day.slots;
@@ -1902,6 +1908,9 @@ let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false)
 let editReady = false, editLoading = null;
 const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=75", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
+// tải phần sửa khi thật sự cần (người dùng chọn 24/12 — trước đây editor ở chế độ Xem cũng tải edit.js ~60KB nén):
+// đang ở chế độ Sửa (checkEditor), bấm 👁 chuyển sang Sửa, hoặc mở tab 🕘 Lịch sử (phần vẽ nằm trong edit.js)
+const ensureEdit = () => loadEdit().then(() => loadMemberEmails());
 function setViewOnly(v) { viewOnly = v; store(() => localStorage.setItem("trip-viewonly", v ? "1" : "0")); }
 // phiên đăng nhập lưu trên máy: core/v1/auth.js (dùng chung với trang chủ)
 function loadSession() { session = TripAuth.read(); }
@@ -2004,7 +2013,7 @@ async function checkEditorRaw() {
     const early = editorEarly ? await editorEarly : null; editorEarly = null;
     isEditorNow = early !== null ? early : (await sbFetch("/rest/v1/rpc/is_editor", { method: "POST", body: "{}" })) === true;
   } catch (e) { console.warn("Không kiểm tra được quyền sửa:", e); }
-  if (isEditorNow) await loadEdit().then(() => loadMemberEmails()).catch(e => console.warn("Không tải được phần sửa:", e));
+  if (isEditorNow && !viewOnly) await ensureEdit().catch(e => console.warn("Không tải được phần sửa:", e));
   if (tabLoaded.lichsu && typeof hs !== "undefined" && !hs.rows.length) renderHistoryTab();   // mở thẳng #lichsu trước khi biết quyền
 }
 // ---- đổi mật khẩu của tài khoản đang đăng nhập (Supabase: PUT /auth/v1/user) ----
@@ -2233,6 +2242,7 @@ function openTabSheet() {
 function renderHistoryTab() {
   if (!tabLoaded.lichsu || !$("history-tab")) return;
   if (editReady && typeof renderHistory === "function") return renderHistory();
+  if (isEditorNow) ensureEdit().then(renderHistoryTab).catch(e => console.warn("Không tải được phần sửa:", e));   // chế độ Xem: tải khi mở tab
   $("history-tab").innerHTML = `<p class="ed-msg">${isEditorNow ? "Đang tải…" : "Chỉ người sửa chuyến xem được lịch sử. Đăng nhập bằng tài khoản được phép sửa."}</p>`;
 }
 let visOpen = false;   // thanh "Tab hiển thị" gập sẵn mỗi lần mở trang (người dùng yêu cầu); bấm tiêu đề để mở / gập
@@ -2404,7 +2414,10 @@ function roomFacts(p) {
 function roomPractical(p) {
   const rows = [["🕑", "Nhận phòng", p.checkin], ["🕚", "Trả phòng", p.checkout], ["🛏", "Chia phòng", p.rooms],
     ["💳", "Thanh toán", p.payment], ["📞", "Điện thoại", p.phone], ["📍", "Địa chỉ", p.address]].filter(r => r[2]);
-  return rows.length ? `<dl class="practical">${rows.map(([i, k, v]) => `<div><dt>${i} ${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
+  // số điện thoại bấm là gọi (người dùng chọn 24/12): chỉ giữ chữ số và "+" đầu, đủ 8–15 số mới thành link tel:
+  const tel = v => { const t = String(v).replace(/[^\d+]/g, "").replace(/(?!^)\+/g, ""); return /^\+?\d{8,15}$/.test(t) ? t : ""; };
+  const val = (k, v) => k === "Điện thoại" && tel(v) ? `<a class="tel-link" href="tel:${esc(tel(v))}">${esc(v)}</a>` : esc(v);
+  return rows.length ? `<dl class="practical">${rows.map(([i, k, v]) => `<div><dt>${i} ${k}</dt><dd>${val(k, v)}</dd></div>`).join("")}</dl>` : "";
 }
 function roomCostTable(p) {
   const rows = (p.breakdown || []).map(([label, amount]) => `<tr><td>${esc(label)}</td><td class="amt">${fmtVnd(amount)}</td></tr>`);
@@ -2723,7 +2736,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=193` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=195` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2934,7 +2947,11 @@ const CLICKS = [
   [".reload-btn", () => location.reload()],   // ⟳ trên thanh trên cùng: trình duyệt trong Zalo / Messenger không có nút F5
   [".left-cell", el => openFormula(el.dataset.m)],
   [".f-cell", el => openColFormula(el.dataset.f, el.dataset.m, +el.dataset.k)],
-  [".eye-btn", () => { setViewOnly(!viewOnly); updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); renderToday(); }],
+  [".eye-btn", async () => {   // 👁 Xem ↔ Sửa: sang Sửa lần đầu thì tải phần sửa trước (vòng "đang xử lý" + khoá thao tác)
+    setViewOnly(!viewOnly);
+    if (!viewOnly && isEditorNow && !editReady) await trackBusy(ensureEdit()).catch(e => console.warn("Không tải được phần sửa:", e));
+    updateAcctBtn(); renderItinerary(); renderCosts(); renderPhotos(); renderRooms(); renderToday(); renderMembersTab();
+  }],
   [".sl-edit", el => openSlotDialog(+el.dataset.d, +el.dataset.s)],
   [".sl-add", el => openSlotDialog(+el.dataset.d, null)],
   [".sl-sug", el => EDIT_CLICK[".sl-sug"](el)],   // ✨ gợi ý lựa chọn cho khung giờ / chỗ trống trong ngày (edit.js)
@@ -2964,6 +2981,7 @@ const CLICKS = [
   [".ch-add", () => addChoiceRow()],
   [".ch-del", el => { const row = el.closest(".ch-row"); if (row.dataset.id) row.classList.toggle("off"); else row.remove(); refreshSlotForm(); }],
   [".img-del", el => EDIT_CLICK[".img-del"](el)],
+  [".today-go", el => goTab(el.dataset.tab)],   // Hôm nay trước / sau chuyến: đi tới tab (trước ".today-open")
   [".today-open", el => { goDay(+el.dataset.d); showTab("lichtrinh", true); }],
   [".slot-cost", el => { const row = TRIP.costRows.find(r => r.id === el.dataset.id); $("slot-dlg").close(); if (row) openCostDialog(row); }],
   [".slot-save", () => saveSlot()],

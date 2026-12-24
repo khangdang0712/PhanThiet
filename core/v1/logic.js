@@ -346,7 +346,32 @@
     return [head, d.theme, ...lines].filter(Boolean).join("\n");
   }
 
-  const api = { MONEY_PRESETS, shareSlotText, shareDayText, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  // khoảng ngày của chuyến từ chuỗi hiển thị trips.date_range: "18 → 20/12", "27/12 → 28/12/2026", "30/12 → 2/1/2027".
+  // Thiếu tháng ngày đi = tháng ngày về; thiếu năm thì chọn năm để ngày về gần `now` nhất; đi tháng 12 về tháng 1 = qua năm.
+  // Trả { start, end } (Date 0 giờ) hoặc null nếu không đọc được.
+  function dateRangeOf(s, now) {
+    const m = String(s || "").match(/(\d{1,2})(?:\/(\d{1,2}))?(?:\/(\d{4}))?\D+?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
+    if (!m) return null;
+    now = now || new Date();
+    const [d1, m1, y1, d2, m2, y2] = [m[1], m[2] || m[5], m[3], m[4], m[5], m[6]].map(x => (x == null ? null : +x));
+    let ye = y2;
+    if (ye == null) {   // năm gần nhất: thử năm trước / năm nay / năm sau
+      ye = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1]
+        .map(y => [y, Math.abs(new Date(y, m2 - 1, d2) - now)]).sort((a, b) => a[1] - b[1])[0][0];
+    }
+    const ys = y1 != null ? y1 : m1 > m2 ? ye - 1 : ye;
+    const start = new Date(ys, m1 - 1, d1), end = new Date(ye, m2 - 1, d2);
+    return isNaN(start) || isNaN(end) || end < start ? null : { start, end };
+  }
+  // trạng thái chuyến theo ngày (trang chủ, người dùng chọn 24/12 — trước đây ghi cố định "Sắp đi"): "upcoming" | "ongoing" | "done" | null
+  function tripStatus(s, now) {
+    now = now || new Date();
+    const r = dateRangeOf(s, now); if (!r) return null;
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return today < r.start ? "upcoming" : today > r.end ? "done" : "ongoing";
+  }
+
+  const api = { MONEY_PRESETS, shareSlotText, shareDayText, dateRangeOf, tripStatus, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

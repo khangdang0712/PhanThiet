@@ -189,6 +189,9 @@ b, strong { font-weight: var(--fw-bold); }
 #busy-spin.has-clip::after { display: none; }
 #busy-spin.has-clip img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px var(--text)) drop-shadow(0 4px 10px var(--scrim)); }
 #busy-spin[hidden] { display: none; }
+/* chữ <small>: trình duyệt mặc định nhỏ hơn chữ xung quanh ~17% → trong chữ 12–13px chỉ còn 10–11px (khó đọc trên điện thoại).
+   Giữ nhỏ hơn chữ xung quanh nhưng không dưới --fs-xs (12px) (người dùng chọn 24/12); rule có class riêng vẫn đè được */
+:where(small) { font-size: max(.85em, var(--fs-xs)); }
 /* ---------- Mọi thứ bấm được (quy tắc chung, người dùng yêu cầu 23/12) ----------
    Máy tính: con trỏ bàn tay. Điện thoại (không có chuột): chạm vào thì hơi thu nhỏ + mờ để biết đã bấm
    (thay vệt xanh / xám mặc định của trình duyệt; iPhone cần ui.js gắn touchstart thì :active mới chạy).

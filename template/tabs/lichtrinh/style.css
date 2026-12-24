@@ -100,9 +100,9 @@
 .tl-sum { margin: 3px 0 0; color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl.open .tl-sum, .tl.open .tl-opts { display: none; }
 /* lựa chọn A/B/C khi thẻ gập: mỗi lựa chọn một ô nhỏ có chữ cái; tên dài thì cắt "…", không đủ chỗ thì xuống dòng */
-.tl-opts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
-.tl-opt { font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 8px 2px 3px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); font-size: var(--fs-xs); color: var(--muted); }
-.tl-opt b { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sea-soft); color: var(--sea); font-size: 11px; }
+.tl-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tl-opt { font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); font-size: var(--fs-xs); color: var(--muted); }
+.tl-opt b { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sea-soft); color: var(--sea); font-size: var(--fs-xs); }   /* 12px tối thiểu (trước 11px viết cứng) */
 .tl-opt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-opt:hover { border-color: var(--sea); color: var(--text); }
 .tl-opt:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
