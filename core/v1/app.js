@@ -1254,7 +1254,10 @@ async function initLive() {
 // phiếu chuyển khoản (db/044, core/v1/payments.js + css/payments.css): chỉ tải cho người đã đăng nhập là thành viên chuyến
 // hoặc editor, và chỉ khi mở tab Chi phí. payments.js vẽ vào #pay-box (renderCosts tạo sẵn chỗ).
 let payLoading = null;
-const payEligible = () => !!session && dataSource.src === "supabase" && TRIP.payments !== undefined && (isEditorNow || !!myMemberId);
+// TẠM ẨN chức năng chuyển khoản (người dùng yêu cầu 25/12): không tải payments.js, không có khung phiếu, nút "💸 Gửi phiếu", số phiếu chờ trên tab.
+// Dữ liệu / bảng payments (db/044) giữ nguyên; phiếu đã xác nhận (nếu có) vẫn trừ vào quyết toán. Bật lại: PAY_ON = true.
+const PAY_ON = false;
+const payEligible = () => PAY_ON && !!session && dataSource.src === "supabase" && TRIP.payments !== undefined && (isEditorNow || !!myMemberId);
 async function initPay() {
   if (!payEligible()) return;
   payLoading ||= loadScript(new URL("payments.js?v=9", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
@@ -2234,7 +2237,7 @@ function layoutTabs() {
 }
 // số đếm trên tab: 💰 Chi phí = số phiếu chuyển khoản chờ xác nhận (chỉ editor — người xác nhận); 📍 Hôm nay = chấm khi đang trong chuyến
 function tabBadges() {
-  const wait = isEditorNow ? (TRIP.payments || []).filter(p => p.status === "pending").length : 0;
+  const wait = PAY_ON && isEditorNow ? (TRIP.payments || []).filter(p => p.status === "pending").length : 0;
   return { chiphi: wait || 0, homnay: tripPhase() === "during" };
 }
 // tấm "☰ Thêm": các tab không nằm trên thanh đáy
