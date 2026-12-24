@@ -1745,6 +1745,11 @@ function memberTables(items, members) {
   lastSettle = { rows, total, n };
   // hàng "Chú thích" (bên phải: ↻ Xem ngang, chỉ dạng Bảng trên điện thoại); hướng dẫn kéo cột nằm trong Chú thích (người dùng chọn 23/12)
   const colHint = canEdit() && partial.length > 1 ? "Kéo tiêu đề cột khoản sang trái / phải để đổi thứ tự cột (điện thoại: giữ yên tiêu đề một chút rồi kéo)." : "";
+  // Chú thích "Tổng/người": nhiều khoản (> 3 phần) thì liệt kê dạng danh sách, ít thì một dòng "A + B − Tiền đã cọc" (người dùng 25/12)
+  const sumParts = ["Chi phí chung", ...partial.map(shortLabel)];
+  const sumLegend = sumParts.length > 3
+    ? `<p><b class="ok">Tổng/người</b>: cộng các khoản dưới đây, trừ Tiền đã cọc.</p><ul class="how-list">${sumParts.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`
+    : `<p><b class="ok">Tổng/người</b>: ${esc(sumParts.join(" + "))} − Tiền đã cọc.</p>`;
   lastTables = { rest: `
     <div class="settle-view" data-view="${settleView}">
     <div class="view-bar"><div class="mode-seg">
@@ -1752,7 +1757,7 @@ function memberTables(items, members) {
       <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div></div>
     <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
     <div class="how-row">${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
-      <p><b class="ok">Tổng/người</b>: ${esc(["Chi phí chung", ...partial.map(shortLabel)].join(" + "))} − Tiền đã cọc.</p>
+      ${sumLegend}
       <p><b class="owe">Cần phải đóng</b>: Tổng/người − Ứng trước${hasSent ? " − Đã chuyển (phiếu chuyển khoản đã xác nhận)" : ""}.</p>
       <ul class="how-list">
         <li><b class="owe">Cần phải đóng</b>: còn phải đóng thêm.</li>
@@ -2809,7 +2814,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=234` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=236` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

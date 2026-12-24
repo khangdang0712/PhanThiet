@@ -239,10 +239,10 @@ button.ed-item { cursor: pointer; }
 /* khung Chú thích: một khối (một khung, một nền), chữ 12px; dính liền phía trên bảng quyết toán */
 .how-fold { margin: 0 0 8px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
 .how-fold > summary, .how-fold[open] > summary { margin: 0; padding: 8px 10px; border: 0; background: none; box-shadow: none; }
-.how-fold .how-note { margin: 0; padding: 0 10px 10px; color: var(--text); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 1.4; }
+.how-fold .how-note { margin: 0; padding: 0 10px 10px; border-radius: 0; background: none; color: var(--text); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 1.4; }   /* bỏ nền xám + bo góc của .how-note chung (base.css): trong khung Chú thích (nền --surface) phần chữ cùng màu với dòng tiêu đề — người dùng báo lệch màu 25/12 */
 .how-fold .how-note b { font-weight: var(--fw-bold); }
 .how-fold .how-note small { font-weight: var(--fw-regular); }
-.how-fold .how-note p + p { margin-top: 2px; }
+.how-fold .how-note p + p, .how-fold .how-note .how-list + p { margin-top: 2px; }   /* đoạn sau danh sách "Tổng/người" cũng cách 2px */
 .how-fold .how-ex { margin: 6px 0 0; color: var(--text); }
 .settle-view .how-row > .how-fold { margin: 0; border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .settle-view[data-view="cards"] .how-row > .how-fold { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
