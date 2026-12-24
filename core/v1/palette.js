@@ -1,6 +1,7 @@
-// palette.js — nút 🎨 Màu: đổi bảng màu. Có hai lớp:
-//  • Mặc định chung của trang: bảng site_settings (key "palette", db/024). Ai xem cũng thấy; chỉ editor đổi.
-//  • Lựa chọn trên máy này (localStorage "palette"): mọi người dùng đều đổi được, chỉ áp dụng cho máy đó.
+// palette.js — nút 🎨 Giao diện: bảng màu và hiệu ứng khi lưu. Mỗi cài đặt có hai lớp (dùng chung một kiểu, xem SITE):
+//  • Mặc định chung của trang: bảng site_settings (key "palette" db/024; key "busy_style" — hiệu ứng, người dùng yêu cầu 24/12:
+//    admin chọn là áp dụng cho cả web). Ai xem cũng thấy; chỉ editor đổi. Đệm trên máy (…-site) để có ngay khi tải trang.
+//  • Lựa chọn riêng trên máy này (localStorage): ai cũng đổi được, chỉ áp dụng cho máy đó; "Theo mặc định chung" = bỏ lựa chọn riêng.
 // Nạp trong <head> để màu có ngay khi tải trang. Bảng màu là khối :root[data-palette="…"] trong css/tokens.css.
 (function (root) {
   const SB = { url: "https://rjwtmbokpucqsjwzolnn.supabase.co", anonKey: "sb_publishable_1QYLaHTnobNc7U0dDyzouA_h7lxOKL3" };   // khoá publishable (công khai, như trang đã dùng)
@@ -22,15 +23,22 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} },
   };
-  // hiệu ứng khi lưu / sửa / xoá (app.js busyStart đọc localStorage "busy-style"): người nhảy (mặc định), vòng xoay,
-  // hoặc các kiểu vẽ BUSY_ART của app.js (ba chấm, vòng nét co giãn, bé mochi, mèo); chỉ áp dụng cho máy này
+  // cài đặt có mặc định chung + lựa chọn riêng: key trong site_settings → khoá localStorage (riêng / đệm mặc định chung)
+  const SITE = { palette: { mine: "palette", cache: "palette-site" }, busy_style: { mine: "busy-style", cache: "busy-style-site" } };
+  const siteVal = k => ls.get(SITE[k].cache) || "";
+  const mineVal = k => ls.get(SITE[k].mine);                       // null = theo mặc định chung
+  const effVal = k => { const m = mineVal(k); return m !== null ? m : siteVal(k); };
+  // hiệu ứng khi lưu / sửa / xoá (app.js busyStart gọi Palette.busyStyle()): người nhảy (""), vòng xoay,
+  // hoặc các kiểu vẽ BUSY_ART của app.js (ba chấm, vòng nét co giãn, bé mochi, mèo)
   const BUSY = [{ b: "", name: "🕺 Người nhảy" }, { b: "spin", name: "◌ Vòng xoay" }, { b: "dots", name: "••• Ba chấm" },
     { b: "ring", name: "◠ Vòng nét co giãn" }, { b: "mochi", name: "🍡 Bé mochi nhảy" }, { b: "cat", name: "🐱 Mèo vẫy đuôi" }];
-  const busyStyle = () => { const v = ls.get("busy-style") || ""; return BUSY.some(x => x.b === v) ? v : ""; };
+  const busyOk = v => (BUSY.some(x => x.b === v) ? v : "");
+  const busyStyle = () => busyOk(effVal("busy_style"));
+  const busyName = b => (BUSY.find(x => x.b === b) || BUSY[0]).name;
   const name = p => (PALETTES.find(x => x.p === p) || PALETTES[0]).name;
   // bảng màu đang áp dụng: lựa chọn trên máy trước, không có thì mặc định chung (lưu đệm để có ngay khi tải)
-  const siteDefault = () => ls.get("palette-site") || "";
-  const effective = () => { const mine = ls.get("palette"); return mine !== null ? mine : siteDefault(); };
+  const siteDefault = () => siteVal("palette");
+  const effective = () => effVal("palette");
   function applyPalette(p) {
     if (p) document.documentElement.dataset.palette = p; else delete document.documentElement.dataset.palette;
   }
@@ -45,27 +53,32 @@
     const text = await res.text();   // ghi với return=minimal trả về rỗng: không đọc JSON
     return text ? JSON.parse(text) : null;
   }
-  // tải mặc định chung từ database; nếu khác đệm thì cập nhật và áp dụng (khi chưa có lựa chọn riêng)
+  // tải mặc định chung (bảng màu + hiệu ứng, một yêu cầu) từ database; khác đệm thì cập nhật, bảng màu áp dụng ngay nếu máy chưa chọn riêng
   async function loadSiteDefault() {
     try {
-      const rows = await rest("site_settings?key=eq.palette&select=value");
-      const p = rows?.[0]?.value ?? "";
-      if (p !== siteDefault()) { ls.set("palette-site", p); if (ls.get("palette") === null) applyPalette(p); }
+      const rows = await rest(`site_settings?key=in.(${Object.keys(SITE).join(",")})&select=key,value`);
+      for (const k of Object.keys(SITE)) {
+        const v = rows?.find(r => r.key === k)?.value ?? "";
+        if (v === siteVal(k)) continue;
+        ls.set(SITE[k].cache, v);
+        if (k === "palette" && mineVal(k) === null) applyPalette(v);
+      }
     } catch (e) { /* không tải được thì giữ mặc định đã đệm */ }
   }
   async function isEditor() {   // editor (bảng editors) được đổi mặc định chung cho cả trang
     if (!session()?.access_token) return false;
     try { return (await rest("rpc/is_editor", { method: "POST", body: "{}" })) === true; } catch (e) { return false; }
   }
-  async function setSiteDefault(p) {
+  // editor đặt mặc định chung (key: "palette" | "busy_style"); máy của editor bỏ lựa chọn riêng để theo đúng mặc định vừa đặt
+  async function setSiteDefault(k, v) {
     await rest("site_settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ key: "palette", value: p, updated_at: new Date().toISOString() }) });
-    ls.set("palette-site", p);
+      body: JSON.stringify({ key: k, value: v, updated_at: new Date().toISOString() }) });
+    ls.set(SITE[k].cache, v); ls.del(SITE[k].mine);
   }
   let demoTimer = 0;   // đang chạy thử hiệu ứng (tab Hiệu ứng)
   let palTab = "color";   // tab đang mở trong popup: "color" (Bảng màu) | "fx" (Hiệu ứng) — người dùng yêu cầu chia 2 tab 22/12
   async function open() {
-    const mine = ls.get("palette"), cur = effective(), admin = await isEditor();
+    const mine = mineVal("palette"), cur = effective(), admin = await isEditor(), bMine = mineVal("busy_style"), bCur = busyStyle();
     // công tắc chờ 3 giây ở tab Chi phí: chỉ trên trang chuyến (app.js đặt window.CostGate) và chỉ editor của chuyến
     const gate = root.CostGate?.allowed() ? root.CostGate : null;
     let dlg = document.getElementById("palette-dlg");
@@ -88,10 +101,13 @@
       </div>
       <div class="pal-pane" data-t="fx"${palTab === "fx" ? "" : " hidden"}>
       <h4 class="pal-h">Hiệu ứng khi lưu, tìm</h4>
-      <div class="sug-list">${BUSY.map(x => `<button type="button" class="sug-item busy-use" data-b="${esc(x.b)}"><span class="sug-main"><b>${esc(x.name)}</b>${x.b === busyStyle() ? ` <small>· đang dùng</small>` : ""}</span></button>`).join("")}
+      <p class="hint">Mặc định chung hiện là: <b>${esc(busyName(busyOk(siteVal("busy_style"))))}</b>${bMine !== null ? ` · bạn đang chọn riêng: <b>${esc(busyName(busyOk(bMine)))}</b>` : ""}.</p>
+      <div class="sug-list">
+        <button type="button" class="sug-item busy-use" data-b="__site"><span class="sug-main"><b>Theo mặc định chung</b>${bMine === null ? ` <small>· đang dùng</small>` : ""}</span></button>
+        ${BUSY.map(x => `<button type="button" class="sug-item busy-use" data-b="${esc(x.b)}"><span class="sug-main"><b>${esc(x.name)}</b>${bMine !== null && x.b === bCur ? ` <small>· đang dùng</small>` : ""}</span></button>`).join("")}
         ${gate ? `<button type="button" class="sug-item gate-use" aria-pressed="${gate.on()}"><span class="sug-main"><b>Chờ 3 giây khi khách mở Chi phí</b> <small>· ${gate.on() ? "đang bật — bấm để tắt" : "đang tắt — bấm để bật"}</small></span></button><small class="hint" id="gate-msg"></small>` : ""}</div>
       </div>
-      <div class="cost-dlg-btns"><span class="grow"></span>${admin && palTab === "color" ? `<button type="button" class="pal-site" data-p="${esc(cur)}">Đặt làm mặc định cho cả trang</button>` : ""}<button type="button" class="pal-close">Đóng</button></div></form>`;
+      <div class="cost-dlg-btns"><span class="grow"></span>${admin ? `<button type="button" class="pal-site" data-k="${palTab === "fx" ? "busy_style" : "palette"}" data-v="${esc(palTab === "fx" ? bCur : cur)}">Đặt làm mặc định cho cả trang</button>` : ""}<button type="button" class="pal-close">Đóng</button></div></form>`;
     dlg.showModal();
   }
   document.addEventListener("click", async e => {
@@ -106,7 +122,7 @@
     }
     const bu = e.target.closest?.(".busy-use");
     if (bu) {
-      if (bu.dataset.b) ls.set("busy-style", bu.dataset.b); else ls.del("busy-style");
+      if (bu.dataset.b === "__site") ls.del("busy-style"); else ls.set("busy-style", bu.dataset.b);   // "" = chọn riêng Người nhảy
       // giữ popup mở (vẽ lại để thấy "đang dùng") và chạy thử hiệu ứng 2 giây ngay trên màn hình (busyStart / busyEnd của app.js;
       // trang không có app.js thì bỏ qua). Bấm liên tiếp: tắt bản thử cũ trước khi chạy bản mới
       bu.closest("dialog").close(); await open();   // chờ popup mở lại rồi mới chạy thử, để hiệu ứng nằm trên popup
@@ -127,7 +143,11 @@
     const site = e.target.closest?.(".pal-site");
     if (site) {
       site.disabled = true;
-      try { await setSiteDefault(site.dataset.p); ls.del("palette"); applyPalette(site.dataset.p); site.closest("dialog").close(); }
+      try {
+        await setSiteDefault(site.dataset.k, site.dataset.v);
+        if (site.dataset.k === "palette") { applyPalette(site.dataset.v); site.closest("dialog").close(); }
+        else { site.closest("dialog").close(); await open(); }   // hiệu ứng: vẽ lại để thấy "Mặc định chung hiện là …"
+      }
       catch (err) { site.disabled = false; site.textContent = "Không lưu được: " + err.message; }
       return;
     }
@@ -135,5 +155,5 @@
   });
   applyPalette(effective());   // có ngay khi tải trang (từ đệm)
   loadSiteDefault();           // rồi cập nhật theo database
-  root.Palette = { open, PALETTES };
+  root.Palette = { open, PALETTES, busyStyle };   // app.js busyStart đọc hiệu ứng đang áp dụng qua Palette.busyStyle()
 })(window);

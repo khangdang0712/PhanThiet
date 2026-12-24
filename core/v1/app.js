@@ -1937,9 +1937,9 @@ function busyStart() {
     // chỉ tải lần đầu có thao tác lưu. Ảnh chưa tải xong / lỗi thì vẫn thấy vòng xoay
     sp = Object.assign(document.createElement("div"), { id: "busy-spin" }); sp.setAttribute("role", "status"); sp.setAttribute("aria-label", "Đang xử lý…");
   }
-  // chọn trong popup 🎨 (palette.js, localStorage "busy-style"): "" = người nhảy (mặc định), "spin" = vòng xoay,
+  // chọn trong popup 🎨 (palette.js: mặc định chung cho cả trang do editor đặt, máy có thể chọn riêng): "" = người nhảy, "spin" = vòng xoay,
   // dots / ring / mochi / cat = kiểu vẽ trong BUSY_ART (không tải ảnh người nhảy)
-  const style = store(() => localStorage.getItem("busy-style"), null) || "", art = BUSY_ART[style];
+  const style = window.Palette?.busyStyle?.() || "", art = BUSY_ART[style];   // lựa chọn riêng trên máy, không có thì mặc định chung (palette.js)
   const wantClip = !style, im = sp.querySelector("img");
   sp.classList.toggle("bs", !!art);
   if (art && sp.dataset.art !== style) { sp.querySelector(".bs-art")?.remove(); sp.insertAdjacentHTML("beforeend", `<span class="bs-art">${art}</span>`); sp.dataset.art = style; }

@@ -349,13 +349,11 @@ form.cost-form > .pal-head { position: sticky; top: 0; z-index: 2; margin: 0; pa
 .pal-tab { padding: 7px 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .pal-tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px var(--scrim); }
 .pal-pane[hidden] { display: none; }
-/* cả khung bảng màu là nút: bấm vào khung là chọn */
-.sug-item.pal-use { display: grid; grid-template-columns: 1fr; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); cursor: pointer; }
-.sug-item.pal-use:hover { background: var(--sea-soft); }
-/* tab Hiệu ứng: các dòng chọn loading và công tắc chờ 3 giây cũng là nút bấm — con trỏ bàn tay, nền nhấn khi rê chuột */
-.sug-item.busy-use, .sug-item.gate-use { cursor: pointer; }
-.sug-item.busy-use:hover, .sug-item.gate-use:hover { background: var(--sea-soft); color: var(--text); }
-.sug-item.pal-use:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+/* popup 🎨 Giao diện: mỗi dòng (bảng màu, hiệu ứng, công tắc chờ 3 giây) là cả khung nút, một cột chữ hết chiều ngang.
+   Phải đè lưới 2 cột ảnh 64px của .sug-item gợi ý địa điểm (nạp sau) — trước đây dòng hiệu ứng bị ép chữ vào cột 64px (sửa 24/12) */
+.sug-item:is(.pal-use, .busy-use, .gate-use) { display: grid; grid-template-columns: 1fr; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); cursor: pointer; }
+.sug-item:is(.pal-use, .busy-use, .gate-use):hover { background: var(--sea-soft); color: var(--text); }
+.sug-item:is(.pal-use, .busy-use, .gate-use):focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 /* Hộp bản đồ của một khung giờ (nút "Bản đồ" ở Lịch trình / Hôm nay): toàn màn hình trên điện thoại, khung giữa trên máy tính */
 /* hộp chọn khi bấm Bản đồ: Xem trên web | Mở Google Maps (app.js openMapPick, #map-choose) */
