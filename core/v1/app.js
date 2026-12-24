@@ -203,13 +203,26 @@ function initGalleries(root) {
 }
 
 /* ---------- Ghi chú, giá, quán ---------- */
-function noteBlock(text) {
-  const long = text.length > 110;
-  return `<div class="note${long ? " clamp" : ""}"><p>${esc(text)}</p>${long ? `<button class="more" type="button">Xem thêm</button>` : ""}</div>`;
+// ghi chú — quy tắc dự án: ghi chú dài nhiều ý hiện dạng danh sách (người dùng yêu cầu 25/12 làm tự động cho mọi chỗ).
+// Tách ý bằng hàm thuần TripLogic.noteParts (logic.js). Mọi chỗ hiện ghi chú dùng hàm này, không tự viết <p>${esc(note)}</p>.
+//  • noteHtml(text, cls): một ý → <p class=cls>; nhiều ý → <ul class="note-list cls"><li>…
+//  • noteHtml(text, cls, true): kiểu trong dòng (bên trong <span>, vd danh sách khoản chi): <small class=cls>, nhiều ý mỗi ý một dòng "•"
+//  • nhãn trước dấu ":" của từng ý in đậm ("Vì sao chọn: …", TripLogic.noteLabel — người dùng yêu cầu 25/12, dễ đọc)
+const noteItem = p => { const l = TripLogic.noteLabel(p); return l ? `<b class="note-k">${esc(l.label)}:</b> ${esc(l.rest)}` : esc(p); };
+function noteHtml(text, cls = "", inline = false) {
+  const parts = TripLogic.noteParts(text), c = cls ? ` class="${cls}"` : "", one = noteItem(String(text).trim());
+  if (inline) return parts.length > 1 ? `<small class="${cls} note-lines">${parts.map(p => `<span>${noteItem(p)}</span>`).join("")}</small>` : `<small${c}>${one}</small>`;
+  return parts.length > 1 ? `<ul class="note-list${cls ? " " + cls : ""}">${parts.map(p => `<li>${noteItem(p)}</li>`).join("")}</ul>` : `<p${c}>${one}</p>`;
 }
+// khối ghi chú có "Xem thêm": danh sách quá 3 ý thì hiện 3 ý đầu; đoạn văn dài quá 110 ký tự thì hiện 2 dòng
+function noteBlock(text) {
+  const n = TripLogic.noteParts(text).length, clamp = n > 1 ? n > 3 : String(text).length > 110;
+  return `<div class="note${clamp ? " clamp" : ""}">${noteHtml(text)}${clamp ? `<button class="more" type="button">Xem thêm</button>` : ""}</div>`;
+}
+// giá / ước tính: một dòng ngắn (người dùng 25/12: phần mở ra gọn, chữ nhạt — CSS #itinerary .info)
 function infoBlock(o) {
-  return (o.price ? `<p class="info">💰 Giá tham khảo: ${esc(o.price)}</p>` : "") +
-    (o.amount ? `<p class="info">💰 Ước tính cả nhóm ${TRIP.people} người: ${fmtVnd(o.amount)} <small>(≈ ${fmtVnd(o.amount / TRIP.people)}/người)</small></p>` : "") +
+  return (o.price ? `<p class="info">💰 ${esc(o.price)}</p>` : "") +
+    (o.amount ? `<p class="info">💰 ≈ <b>${fmtVnd(o.amount / TRIP.people)}</b>/người · cả nhóm ${fmtVnd(o.amount)}</p>` : "") +
     (o.cost ? `<p class="info info-warn">💰 ${esc(o.cost)}</p>` : "");
 }
 function placeHtml(pl) {
@@ -230,12 +243,14 @@ const hasRoutes = sl => !!sl?.choices?.some(c => c.stops);          // khung gi�
 // at = { d, s }: ngày / khung giờ của điểm (để chỉ đường "từ điểm trước")
 function panelBody(o, title, at) {
   const imgs = o.images || [];
+  // thứ tự gọn (người dùng 25/12: "mở ra vẫn lộn xộn"): ảnh → điểm dừng → 🧭 Chỉ đường · 📍 Google Maps ngay dưới ảnh → ghi chú → giá
+  const t = !o.stops?.length && (resolveLL(o.ll) || o.map) ? { ...o, name: o.name || title } : null;
   return `${imgs.length ? galleryHtml(imgs, title, "itin-gal" + (imgs.some(im => im.place) ? " with-info" : "")) : ""}
     ${o.stops ? `<ol class="stops">${o.stops.map((st, j) => `<li><span>${esc(st.name)}</span>${
       btnDir(st, at, "🧭", "stop-dir", o.stops[j - 1], `Chỉ đường tới ${st.name}`)}${st.ll || st.map ? extLink(pointUrl(st), "📍", "stop-map") : ""}</li>`).join("")}</ol>` : ""}
+    ${t ? `<p class="panel-dirs">${btnDir(t, at, "🧭 Chỉ đường", "pd-btn pd-main")}${extLink(pointUrl(t), `📍 <span class="gm-long">Google </span>Maps`, "pd-btn")}</p>` : ""}
     ${o.note ? noteBlock(o.note) : ""}
-    ${infoBlock(o)}
-    ${o.map && !resolveLL(o.ll) && !o.stops?.some(st => st.ll) ? `<p class="panel-dirs">${btnDir({ ...o, name: o.name || title }, at, "🗺 Bản đồ")}</p>` : ""}`;
+    ${infoBlock(o)}`;
 }
 // khung giờ dạng thẻ gọn: mặc định chỉ giờ, tiêu đề, một dòng tóm tắt; bấm vào thẻ mới mở ảnh, lựa chọn A/B/C, nút chỉ đường.
 // openSlots: khung đang mở ("ngày:khung"), giữ khi đổi ngày / vẽ lại. now = { cur, past }: khung đang diễn ra / đã qua (chỉ ngày hôm nay).
@@ -243,14 +258,16 @@ const openSlots = new Set();
 // tóm tắt khi thẻ gập: khung có lựa chọn → các ô nhỏ "A tên", "B tên" (bỏ tiền tố "Tuyến A · "); không có → câu đầu của ghi chú
 const choiceShort = c => String(c.name || "").replace(/^Tuyến [A-Z]\s*·\s*/, "");
 // bấm một ô: xem ảnh của lựa chọn đó toàn màn hình, lướt tiếp sang ảnh của lựa chọn sau (tlOptPhotos)
+// các lựa chọn A/B/C dạng ô bấm (thẻ Đang diễn ra ở tab Hôm nay); Lịch trình gập thì chỉ ghi "n lựa chọn" (tl-meta)
 const slotSummary = (it, si, di) => it.choices?.length
   ? `<div class="tl-opts">${optIdx(it, di ?? currentDay, si).map(i => { const c = it.choices[i]; return `<button type="button" class="tl-opt${it.chosen === i ? " chosen" : ""}"${di != null ? ` data-d="${di}"` : ""} data-s="${si}" data-opt="${i}" aria-label="Xem ảnh lựa chọn ${letter(i)}: ${esc(choiceShort(c))}"><b>${it.chosen === i ? "✓" : letter(i)}</b><span>${esc(choiceShort(c))}</span></button>`; }).join("")}</div>`
-  : it.note ? `<p class="tl-sum">${esc(String(it.note).split(/(?<=[.!?])\s/)[0])}</p>` : "";
+  : "";
+// biểu tượng theo loại khung giờ (TripLogic.slotType, người dùng yêu cầu 25/12: nhìn lướt phân biệt được các khung)
+const SLOT_ICO = { meal: "🍜", cafe: "☕", sight: "📍", stay: "🛏", move: "🚗", shop: "🛍", beach: "🏖" };
 function slotHtml(it, si, now = {}) {
-  const tag = it.kind === "opt" ? `<span class="badge opt">Tuỳ chọn</span>` : "";
   const isNow = now.cur === si, isPast = now.past?.has(si);
   const open = openSlots.has(currentDay + ":" + si);
-  const sel = variantOf(currentDay, si), sum = slotSummary(it, si);
+  const sel = variantOf(currentDay, si);
   // số ảnh của khung (kể cả ảnh trong các lựa chọn A/B/C): hiện nút "Xem ảnh" trên thẻ (bấm là xem toàn màn hình, không cần mở thẻ);
   // khung có lựa chọn A/B/C thì không cần nút này: bấm ô lựa chọn là xem ảnh
   const vis = optIdx(it, currentDay, si);
@@ -259,31 +276,32 @@ function slotHtml(it, si, now = {}) {
   // đã chốt → dòng "Đã chốt …" + Hiện / Ẩn lựa chọn khác, Bỏ chốt
   const canChoose = canEditItin() && it._id && it.choices?.every(c => c._id);
   const hidden = it.choices ? it.choices.length - vis.length : 0;
+  // gập: chỉ giờ + tên + một dòng phụ nhạt (người dùng yêu cầu 25/12 — tối giản trên iPhone): Tuỳ chọn · n lựa chọn / ✓ quán đã chốt · n ảnh.
+  // Ghi chú, lựa chọn A/B/C, nút Bản đồ / ảnh nằm trong phần mở ra
+  const meta = [it.kind === "opt" && "Tuỳ chọn",
+    it.choices?.length && (it.chosen != null ? `✓ ${choiceShort(it.choices[it.chosen])}` : `${vis.length} lựa chọn`),
+    pics && `${pics} ảnh`].filter(Boolean);
   const chosenBar = it.chosen != null ? `<p class="opt-chosen">✓ Đã chốt <b>${letter(it.chosen)} · ${esc(choiceShort(it.choices[it.chosen]))}</b>${hidden && canChoose ? ` · ${hidden} lựa chọn khác đang ẩn` : ""}
         ${canChoose ? `<span class="opt-chosen-acts"><button type="button" class="opt-showall" data-s="${si}">${showAllOpts.has(currentDay + ":" + si) ? "Ẩn lựa chọn khác" : "Hiện lựa chọn khác"}</button><button type="button" class="opt-unchoose" data-s="${si}">Bỏ chốt</button></span>` : ""}</p>` : "";
   const body = it.choices ? `
-      ${it.note ? noteBlock(it.note) : ""}
-      ${infoBlock({ amount: it.amount })}
       ${chosenBar}
       ${vis.length > 1 ? `<div class="opt-chips" role="tablist">${vis.map(i => `
         <button type="button" class="opt-chip" role="tab" aria-selected="${i === sel}" data-slot="${si}" data-opt="${i}"><b>${it.chosen === i ? "✓" : letter(i)}</b> ${esc(it.choices[i].name)}</button>`).join("")}
       </div>` : ""}
       ${vis.map(i => `<div class="opt-panel" data-slot="${si}" data-opt="${i}"${vis.length > 1 && i !== sel ? " hidden" : ""}>${panelBody(it.choices[i], it.choices[i].name, { d: currentDay, s: si })}
-        ${canChoose && it.chosen !== i ? `<button type="button" class="opt-choose" data-s="${si}" data-opt="${i}">✓ Chốt lựa chọn ${letter(i)}</button>` : ""}</div>`).join("")}`
+        ${canChoose && it.chosen !== i ? `<button type="button" class="opt-choose" data-s="${si}" data-opt="${i}">✓ Chốt lựa chọn ${letter(i)}</button>` : ""}</div>`).join("")}
+      ${it.amount || it.note ? `<div class="slot-foot">${infoBlock({ amount: it.amount })}${it.note ? noteBlock(it.note) : ""}</div>` : ""}`
     : panelBody(it, it.title, { d: currentDay, s: si });
   const tools = canEditItin() && it._id ? `<span class="sl-wrap"><button type="button" class="sl-more" aria-label="Sửa khung ${esc(it.time)}" aria-expanded="false">⋯</button>
       <span class="sl-pop" role="menu" hidden><button type="button" class="sl-edit" data-d="${currentDay}" data-s="${si}">✏️ Sửa khung giờ</button><button type="button" class="sl-sug" data-d="${currentDay}" data-s="${si}">✨ Gợi ý lựa chọn khác</button></span></span>` : "";
-  return `<li class="tl${open ? " open" : ""}${isNow ? " now" : ""}${isPast ? " past" : ""}" data-s="${si}">
-    <span class="tl-dot" aria-hidden="true"></span>
+  const kind = TripLogic.slotType(it.title);
+  return `<li class="tl k-${kind}${open ? " open" : ""}${isNow ? " now" : ""}${isPast ? " past" : ""}" data-s="${si}">
+    <span class="tl-dot" aria-hidden="true">${SLOT_ICO[kind]}</span>
     <div class="tl-body">
       <div class="tl-head">${canEditItin() && it._id ? `<button type="button" class="drag-handle" data-d="${currentDay}" aria-label="Kéo để đổi vị trí khung ${esc(it.time)}" title="Kéo để đổi vị trí">⠿</button>` : ""}<span class="tl-time">${esc(it.time)}</span>
-        <h4 class="tl-title"><button type="button" class="tl-toggle" aria-expanded="${open}">${esc(it.title)}</button></h4>${tools}</div>
-      ${isNow || tag ? `<div class="tl-tags">${isNow ? `<span class="badge now">Đang diễn ra</span>` : ""}${tag}</div>` : ""}
-      ${(() => {   // "Bản đồ" "N ảnh": hai nút viên thuốc trên dòng riêng dưới tóm tắt (người dùng chọn 17/12), ghi chú có đủ chiều ngang
-        const links = `${hasPlace(it) ? `<button type="button" class="tl-map" data-s="${si}" aria-label="Bản đồ, chỉ đường tới khung ${esc(it.time)}">Bản đồ</button>` : ""}${pics && !it.choices?.length ? `<button type="button" class="tl-pics" data-s="${si}" aria-label="Xem ${pics} ảnh của khung ${esc(it.time)}">${pics} ảnh</button>` : ""}`;
-        if (!links.trim()) return sum;
-        return `${sum}<div class="tl-foot"><span class="tl-links">${links}</span></div>`;
-      })()}
+        <div class="tl-tt"><h4 class="tl-title"><button type="button" class="tl-toggle" aria-expanded="${open}">${esc(it.title)}</button></h4>
+        ${meta.length ? `<p class="tl-meta">${meta.map(esc).join(" · ")}</p>` : ""}</div>${tools}</div>
+      ${isNow ? `<div class="tl-tags"><span class="badge now">Đang diễn ra</span></div>` : ""}
       <div class="tl-more"${open ? "" : " hidden"}>${body}</div>
     </div>
   </li>`;
@@ -302,12 +320,6 @@ function tlOptPhotos(si, k, di = currentDay) {
   if (!list.length) { toggleSlot(document.querySelector(`#itinerary .tl[data-s="${si}"]`), true); return; }
   openLightbox(list, Math.min(starts[k] ?? 0, list.length - 1), `${letter(k)} · ${choiceShort(sl.choices[k])}`);
 }
-// khung có địa điểm thật (có ghim trên bản đồ VÀ có địa chỉ để chỉ đường — như nút "Chỉ đường" trong thẻ):
-// khung chỉ gắn toạ độ chỗ ở cho đủ đường đi (vd "Về resort nghỉ trưa", "Trả phòng") thì không có chữ "Bản đồ"
-const hasPlace = sl => !!((sl.ll && sl.map) || sl.choices?.some(c => (c.ll && c.map) || c.stops?.some(st => st.ll)));
-// nút "Bản đồ" của một khung: mở hộp bản đồ nhỏ ngay tại chỗ (giống hộp Chỉ đường), không đổi tab, không cuộn trang.
-// Hiện điểm của khung (lựa chọn đang xem / đã chốt; tuyến nhiều điểm thì cả tuyến, đánh số), kèm Chỉ đường và Mở Google Maps.
-let placeMap = null;
 // điểm đến của nút Bản đồ (gộp với Chỉ đường, người dùng yêu cầu 17/12): khung có địa chỉ thì chính khung;
 // khung có lựa chọn A/B/C thì lựa chọn đang xem / đã chốt (tuyến nhiều điểm: điểm cuối có toạ độ)
 function placeTarget(sl, di, si) {
@@ -350,53 +362,6 @@ function openSlotMenu(di, si) {
 }
 onLongPress("#itinerary li.tl", li => openSlotMenu(currentDay, +li.dataset.s),
   { skip: (li, e) => !!li.querySelector(".drag-handle") || !!e.target.closest("input, textarea, select, a, .tl-more, .sl-wrap") });
-// bấm Bản đồ: mở thẳng hộp Chỉ đường (có bản đồ + đường đi) tới điểm của khung; không có điểm nào thì hộp bản đồ nhỏ như cũ
-// bấm Bản đồ: hỏi mở Google Maps hay xem ngay trên web (hộp #map-choose) (người dùng yêu cầu 22/12). Google Maps là link thường (tab mới / app Maps)
-function openMapPick(di, si) {
-  const sl = ITINERARY[di].slots[si], t = placeTarget(sl, di, si);
-  const gg = t ? pointUrl(t) : gmapsSearch(withArea(sl.map || sl.title));
-  let dlg = $("map-choose");   // id riêng: "map-pick" đã là khung "Chọn vài điểm mở trên Google Maps" dưới bản đồ
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="map-choose" class="cost-dlg map-choose"></dialog>`); dlg = $("map-choose"); }
-  dlg.innerHTML = `<h3>Bản đồ</h3><p class="hint">${esc(t?.name || sl.title)}</p>
-    <div class="map-choose-btns"><button type="button" class="mp-web" data-d="${di}" data-s="${si}">🧭 Xem trên web</button>${extLink(gg, "📍 Mở Google Maps", "mp-gg")}</div>`;
-  addCloseX(dlg); dlg.showModal();
-}
-function openPlaceDir(el, di, si) {
-  const t = placeTarget(ITINERARY[di].slots[si], di, si), html = t && btnDir(t, { d: di, s: si });
-  if (!html) return openPlaceMap(di, si);
-  const tmp = document.createElement("div"); tmp.innerHTML = html;
-  return openDirections(tmp.firstElementChild);
-}
-async function openPlaceMap(di, si) {
-  const sl = ITINERARY[di].slots[si], { main, alts } = dayPoints(di), sel = variantOf(di, si), id = `${di}-${si}`;
-  const mine = main.concat(alts).filter(p => p.id === id || String(p.id || "").startsWith(id + "-"));
-  let pts = mine.filter(p => p.id === `${id}-c${sel}`);
-  if (!pts.length) pts = mine;
-  if (!pts.length && sl.ll === "base" && baseLL()) pts = [basePoint()];
-  if (!pts.length) return false;
-  await Promise.all([loadLeaflet(), ensureTab("lichtrinh")]);   // ghim dùng CSS bản đồ của tab Lịch trình (chỉ tải, không chuyển tab)
-  let dlg = $("place-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="place-dlg" class="place-dlg"></dialog>`); dlg = $("place-dlg"); dlg.addEventListener("close", () => { placeMap?.remove(); placeMap = null; }); }
-  const color = dayColor(di), last = pts[pts.length - 1];
-  const sub = [ITINERARY[di].day, sl.time, pts.length > 1 ? `${pts.length} điểm` : ""].filter(Boolean).map(esc).join(" · ");
-  dlg.innerHTML = `<div class="place-head"><div><b>${esc(sl.title)}</b><small>${sub}</small></div></div>
-    <div class="place-map" id="place-map"></div>
-    <div class="place-acts">${btnDir({ ...last, name: labelText(last) }, { d: di, s: si }, "🧭 Chỉ đường")}${extLink(pts.length > 1 ? gmapsDirUrl(pts, true) : pointUrl(last), "📍 Mở Google Maps", "btn-map")}<button type="button" class="place-close">Đóng</button></div>`;
-  addCloseX(dlg);
-  dlg.showModal();
-  placeMap?.remove();
-  placeMap = L.map("place-map", { zoomSnap: 0.5, ...MAP_ROTATE });
-  mapTileLayer().addTo(placeMap);
-  addLocate(placeMap);
-  pts.slice(1).forEach(p => { if (p.leg) L.polyline(decodePolyline(p.leg.path), { color, weight: 4, opacity: .9, interactive: false }).addTo(placeMap); });
-  pts.forEach(p => L.marker(p.ll, { icon: L.divIcon({ className: "mk-wrap", html: `<span class="mk${p.base ? " base" : ""}" style="--c:${p.base ? cssVar("--map-base") : color}">${p.base ? "🏨" : esc(p.num ?? "")}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
-    .bindTooltip(esc(labelText(p)), { permanent: true, direction: "right", offset: [12, 0], className: "mk-label" + (p.base ? " base" : "") }).addTo(placeMap));
-  setTimeout(() => {
-    placeMap.invalidateSize();
-    if (pts.length === 1) placeMap.setView(pts[0].ll, 16); else placeMap.fitBounds(pts.map(p => p.ll), { paddingTopLeft: [30, 36], paddingBottomRight: [120, 36], maxZoom: 16 });   // chừa bên phải cho tên cạnh ghim
-  }, 0);
-  return true;
-}
 // mở / gập một thẻ khung giờ (chỉ đổi thẻ đó, không vẽ lại cả ngày)
 function toggleSlot(li, open = !li.classList.contains("open")) {
   li.classList.toggle("open", open);
@@ -439,7 +404,10 @@ function renderDay(i) {
   box.innerHTML = `<article class="day-view">
       ${bar ? `<div class="day-bar">${bar}</div>` : ""}
       ${d.theme || edit ? `<p class="day-theme">${d.theme ? esc(d.theme) : `<span class="day-theme-none">Chưa có chủ đề ngày</span>`}${edit ? ` <button type="button" class="day-edit" data-d="${i}" aria-label="Sửa chủ đề, ghi chú của ${esc(d.day)}" title="Sửa chủ đề, ghi chú của ngày">✏️</button>` : ""}</p>` : ""}
-      <ol class="tl-list">${d.slots.map((sl, si) => slotHtml(sl, si, now)).join("")}</ol>
+      <ol class="tl-list">${d.slots.map((sl, si) => {   // vạch chia Sáng / Trưa / Chiều / Tối khi sang buổi mới (TripLogic.dayPart, 25/12)
+        const part = TripLogic.dayPart(sl.time), prev = d.slots.slice(0, si).map(x => TripLogic.dayPart(x.time)).filter(Boolean).pop();
+        return (part && part !== prev ? `<li class="tl-part" aria-hidden="true">${part}</li>` : "") + slotHtml(sl, si, now);
+      }).join("")}</ol>
       ${next ? `<button type="button" class="next-day" data-day="${i + 1}">Xem ${esc(next.day)} · ${esc(shortDate(next.date))} →</button>` : ""}
     </article>`;
   initGalleries(box);
@@ -534,7 +502,7 @@ function renderToday() {
       <div class="today-top"><p class="today-label"><span class="today-dot" aria-hidden="true"></span>Đang diễn ra</p>
       ${left != null ? `<p class="today-time">còn ${fmtLeft(left)}</p>` : ""}</div>
       <h3>${sl.time ? `<span class="today-h-time">${esc(sl.time)}</span>` : ""}${esc(sl.title)}</h3>
-      ${sl.note ? `<p class="today-note">${esc(sl.note)}</p>` : ""}
+      ${sl.note ? noteHtml(sl.note, "today-note") : ""}
       ${sl.choices?.length ? slotSummary(sl, si, di) : ""}
       ${acts(sl, si) ? `<div class="today-acts">${acts(sl, si)}</div>` : ""}
     </article>`;
@@ -543,7 +511,7 @@ function renderToday() {
       <div class="today-top"><p class="today-label">Tiếp theo</p>
       ${left != null ? `<p class="today-time">sau ${fmtLeft(left)}</p>` : ""}</div>
       <h3>${sl.time ? `<span class="today-h-time">${esc(sl.time)}</span>` : ""}${esc(sl.title)}</h3>
-      <div class="today-acts today-row">${go(sl, si)}${share(si)}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary><p class="today-note">${esc(sl.note)}</p></details>` : ""}</div>
+      <div class="today-acts today-row">${go(sl, si)}${share(si)}${sl.note ? `<details class="today-notefold"><summary>Xem ghi chú</summary>${noteHtml(sl.note, "today-note")}</details>` : ""}</div>
     </article>`;
   // các khung khác trong ngày: mở sẵn, khung đã qua mờ; bấm một khung → mở khung đó ở tab Lịch trình
   const rest = slots.map((sl, i) => ({ sl, i })).filter(x => !shownIdx.has(x.i));
@@ -1275,7 +1243,7 @@ let payLoading = null;
 const payEligible = () => !!session && dataSource.src === "supabase" && TRIP.payments !== undefined && (isEditorNow || !!myMemberId);
 async function initPay() {
   if (!payEligible()) return;
-  payLoading ||= loadScript(new URL("payments.js?v=6", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
+  payLoading ||= loadScript(new URL("payments.js?v=7", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
   await payLoading;
   window.TripPay?.render();
 }
@@ -1440,10 +1408,10 @@ function openColNote(k) {
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="colnote-dlg" class="cost-dlg"></dialog>`); dlg = $("colnote-dlg"); }
   const body = !rows.length ? `<p class="how-ex">Khoản này chưa có ghi chú.</p>`
     : edit ? noteEditHtml(rows)
-    : rows.map(r => `${rows.length > 1 ? `<h4 class="col-note-h">${esc(dayTag(r.label))}</h4>` : ""}${r.note ? `<p class="col-note-txt">${esc(r.note)}</p>` : `<p class="how-ex">Chưa có ghi chú.</p>`}`).join("");
+    : rows.map(r => `${rows.length > 1 ? `<h4 class="col-note-h">${esc(dayTag(r.label))}</h4>` : ""}${r.note ? noteHtml(r.note, "col-note-txt") : `<p class="how-ex">Chưa có ghi chú.</p>`}`).join("");
   // cột gộp nhiều khoản cùng nhóm: danh sách từng khoản + số tiền + ghi chú, dòng Tổng; ai góp
   const mergedList = i.merged ? `<ul class="settle-list">${i.merged.map(x => { const note = costNotes(x).join(" · ");
-      return `<li><span>${esc(fullLabel(x))}${x.payer ? `<small class="col-note-txt">${esc(x.payer)} chi</small>` : ""}${!edit && note ? `<small class="col-note-txt">📝 ${esc(note)}</small>` : ""}</span><b class="amt">${fmtVnd(x.amount)}</b></li>`; }).join("")}
+      return `<li><span>${esc(fullLabel(x))}${x.payer ? `<small class="col-note-txt">${esc(x.payer)} chi</small>` : ""}${!edit && note ? noteHtml("📝 " + note, "col-note-txt", true) : ""}</span><b class="amt">${fmtVnd(x.amount)}</b></li>`; }).join("")}
       <li class="spent-total common-total"><span>Tổng</span><b class="amt">${fmtVnd(i.amount)}</b></li></ul>
     <p class="how-ex">Người góp (${(formulaCtx?.partial[k]?.payers || []).length}): ${esc((formulaCtx?.partial[k]?.payers || []).join(", "))}</p>` : "";
   dlg.innerHTML = `<div class="cost-cfm">
@@ -1460,7 +1428,7 @@ function openCommon() {
   if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="common-dlg" class="cost-dlg"></dialog>`); dlg = $("common-dlg"); }
   dlg.innerHTML = `<div class="cost-cfm">
     <h3>Chi phí chung (${c.commonItems.length} khoản)</h3>
-    <ul class="settle-list">${c.commonItems.map(i => `<li><span>${esc(i.label)}${i.note ? `<small class="col-note-txt">${esc(i.note)}</small>` : ""}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
+    <ul class="settle-list">${c.commonItems.map(i => `<li><span>${esc(i.label)}${i.note ? noteHtml(i.note, "col-note-txt", true) : ""}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
       ${c.reserve ? `<li><span>Dự phòng ${c.pct}%</span><b class="amt">${fmtVnd(c.reserve)}</b></li>` : ""}
       <li class="spent-total common-total"><span>Tổng</span><b class="amt">${fmtVnd(c.common + c.reserve)}</b></li>
       <li class="spent-total"><span>Mỗi người (÷ ${c.n})</span><b class="amt">${fmtVnd(c.commonEach)}</b></li></ul>
@@ -1672,7 +1640,15 @@ function memberTables(items, members) {
   rows.forEach(r => { r.paid = r.dep + r.spent + r.sent; r.left = r.due - r.spent; r.after = r.due - r.dep; r.exact = r.left - r.dep - r.sent;
     r.net = Math.round(r.exact / ROUND) * ROUND || 0; });
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
-  const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Xem cho"
+  // phần của người đang lọc ở từng khoản (cho "Chi tiết từng khoản" khi lọc): khoản chung chia đều n người, khoản riêng theo phần / người góp
+  const vm = viewMember && viewMember !== "__all__" && members.includes(viewMember) ? viewMember : null;
+  memberShare = vm ? { m: vm, byId: new Map(), byItem: new Map(), reserve: reserve / n } : null;
+  if (vm) items.forEach(i => {
+    const s = partRaw.includes(i) ? (i.shares ? shareOf(i, vm) : payers(i).includes(vm) ? i.amount / payers(i).length : 0) : i.amount / n;
+    memberShare.byItem.set(i, s);
+    (i.ids || []).forEach(id => memberShare.byId.set(id, (memberShare.byId.get(id) || 0) + s / i.ids.length));
+  });
+  const shown = viewMember && viewMember !== "__all__" ? rows.filter(r => r.m === viewMember) : rows;   // bộ lọc "Chi phí của" (trước 25/12 ghi "Xem cho")
   formulaRows = rows; formulaHolder = holderM;   // cho popup công thức (bấm ô có công thức)
   colItems = partial;
   formulaCtx = { common, reserve, n, pct, commonEach, commonCount: items.length - partRaw.length,
@@ -1704,9 +1680,9 @@ function memberTables(items, members) {
     ${shown.map(r => `<tr><td>${esc(r.m)}${exemptBtn(r.m)}${waitTag(r)}</td>
       ${showCommon ? `<td class="num${d} f-cell" data-f="common" data-m="${esc(r.m)}" title="Xem cách tính">${num(commonEach)}</td>` : ""}${r.s.map((v, k) => `<td class="num${d}${v ? "" : " zero"} f-cell" data-f="part" data-k="${k}" data-m="${esc(r.m)}" title="Xem cách tính">${num(v)}</td>`).join("")}
       ${settle ? `<td class="num${r.dep ? "" : " zero"}">${num(r.dep)}</td><td class="num f-cell" data-f="after" data-m="${esc(r.m)}" title="Xem cách tính">${num(r.after)}</td><td class="num${r.spent ? "" : " zero"}">${num(r.spent)}${r.spent ? `<button type="button" class="spent-more" data-m="${esc(r.m)}">${spentItems(r.m).length} khoản ›</button>` : ""}</td>${hasSent ? `<td class="num${r.sent ? "" : " zero"}">${num(r.sent)}</td>` : ""}${amtCell(r.net, r.m)}` : `<td class="num"><b>${num(r.due)}</b></td>`}</tr>`).join("")}
-    <tr class="sum"><td>Tổng</td>${showCommon ? `<td class="num${d}">${num(commonEach * n)}</td>` : ""}${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
+    ${vm ? "" : `<tr class="sum"><td>Tổng</td>${showCommon ? `<td class="num${d}">${num(commonEach * n)}</td>` : ""}${partial.map(i => `<td class="num${d}">${num(i.amount)}</td>`).join("")}
       ${settle ? `<td class="num">${num(tot("dep"))}</td><td class="num">${num(tot("after"))}</td><td class="num">${num(tot("spent"))}</td>${hasSent ? `<td class="num">${num(tot("sent"))}</td>` : ""}<td class="num"></td>`
-        : `<td class="num">${num(tot("due"))}</td>`}</tr>
+        : `<td class="num">${num(tot("due"))}</td>`}</tr>`}
   </tbody></table>`;
   // kiểm tra cân: tổng Còn lại phải bằng đúng số tiền chưa ghi người chi (= 0 khi đã ghi đủ)
   const balanced = unpaidTotal < 1 && Math.abs(tot("left")) < 1;
@@ -1729,23 +1705,27 @@ function memberTables(items, members) {
           <summary class="settle-head"><span>${title} <small>· ${list.length} người</small></span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></summary>
           <ul class="settle-list">${list.map(line).join("")}</ul></details>` : "";
       const one = x => `<li><span><b>${esc(x.m)}</b></span><b class="amt">${fmtVnd(x.v)}</b></li>`;
-      const g = group("pay", `Nộp cho ${esc(holderM)}`, debt, one) +
-        group("back", `${esc(holderM)} trả lại`, cred, one);
+      // lọc "Chi phí của" một người (không phải người giữ tiền): chỉ dòng của người đó; chọn người giữ tiền thì vẫn hiện hết (mọi khoản qua người đó)
+      const mine = list => vm && vm !== holderM ? list.filter(x => x.m === vm) : list;
+      const g = group("pay", `Nộp cho ${esc(holderM)}`, mine(debt), one) +
+        group("back", `${esc(holderM)} trả lại`, mine(cred), one);
       body = g ? `<div class="settle-groups">${g}</div>` : "";
     } else {
       const list = [];
       while (debt.length && cred.length) {
         const x = Math.min(debt[0].v, cred[0].v);
-        list.push(item(debt[0].m, cred[0].m, x));
+        list.push({ from: debt[0].m, to: cred[0].m, v: x });
         debt[0].v -= x; cred[0].v -= x;
         if (debt[0].v < 1) debt.shift();
         if (cred[0].v < 1) cred.shift();
       }
-      body = list.length ? `<ul class="settle-list">${list.join("")}</ul>` : "";
+      const mine = vm ? list.filter(x => x.from === vm || x.to === vm) : list;   // lọc "Chi phí của": các lần chuyển có người đó
+      body = mine.length ? `<ul class="settle-list">${mine.map(x => item(x.from, x.to, x.v)).join("")}</ul>` : "";
     }
     // giải thích ngắn: số ở đây đã trừ tiền cọc (cột Cần phải đóng)
-    const how = holderM ? `<ul class="settle-how"><li>Số dưới đây <b>đã trừ tiền cọc</b> đã đưa (cột Cần phải đóng).</li></ul>` : "";
-    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán</h4>${how}${body || `<p>Không ai cần chuyển tiền.</p>`}</section>`;
+    // rút gọn (người dùng 25/12: câu "Số dưới đây đã trừ tiền cọc đã đưa (cột Cần phải đóng)" quá dài) → dòng phụ nhỏ dưới tiêu đề
+    const how = holderM ? `<small class="settle-how">Đã trừ tiền cọc</small>` : "";
+    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán${how}</h4>${filterNote()}${body || `<p>${vm ? `${esc(vm)} không cần chuyển tiền.` : "Không ai cần chuyển tiền."}</p>`}</section>`;
   }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   lastSettle = { rows, total, n };
@@ -1832,13 +1812,19 @@ function renderCosts() {
       </tbody></table>
     </details>`;
   }).join("");
-  // hàng 1 (trước chuyến): Chi phí ước tính | Thực tế; hàng 2: thanh tổng chi + số người, ô "Xem cho" bên phải (thiết kế lại 23/12)
-  $("cost-filter").innerHTML = `${modeBar ? `<div class="cf-row">${modeBar}</div>` : ""}
-    <div class="cf-bar"><div class="cf-total"><small>${mode === "act" ? "Tổng thực tế" : "Tổng ước tính"}${members ? ` · ${members.length} người` : ""}</small>
-      <b>${fmtVnd(sumOf(items))}</b></div>
-      ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
+  // hàng 1 (trước chuyến): Chi phí ước tính | Thực tế; hàng 2: thanh tổng chi + số người, ô "Chi phí của" bên phải (thiết kế lại 23/12)
   if (members) resolveViewMember(members);
-  if (members) memberTables(items, members);   // gọi trước để có lastSettle và lastTables
+  if (members) memberTables(items, members);   // gọi trước để có lastSettle, lastTables và formulaRows (phần từng người)
+  // "Chi phí của" một người (người dùng chọn 25/12): ô tổng hiện phần chi phí của người đó (Tổng/người của bảng quyết toán) + dòng nhỏ
+  // "Cả nhóm …" — không ghi lại tên (đã có trong ô Chi phí của); trước chuyến (có 2 chế độ) thêm "· ước tính / thực tế"
+  const kindLbl = mode === "act" ? "thực tế" : "ước tính";
+  const pick = members && viewMember !== "__all__" ? (formulaRows || []).find(r => r.m === viewMember) : null;
+  const totalHtml = pick
+    ? `<b>${fmtVnd(pick.due)}</b><small>Cả nhóm ${fmtVnd(sumOf(items))}${showEst ? ` · ${kindLbl}` : ""}</small>`
+    : `<small>Tổng ${kindLbl}${members ? ` · ${members.length} người` : ""}</small><b>${fmtVnd(sumOf(items))}</b>`;
+  $("cost-filter").innerHTML = `${modeBar ? `<div class="cf-row">${modeBar}</div>` : ""}
+    <div class="cf-bar"><div class="cf-total">${totalHtml}</div>
+      ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
   // Chi tiết từng khoản: cùng danh sách theo nhóm như "Sửa khoản" (chỉ xem) khi dữ liệu lấy từ Supabase
   const detailRows = TRIP.costRows ? TRIP.costRows.filter(r => r.kind === (mode === "act" ? "actual" : "estimate")) : null;
   // editorList nằm trong edit.js (chỉ tải cho người có quyền sửa): khách chưa đăng nhập không gọi, nếu không cả tab bị lỗi
@@ -1850,7 +1836,8 @@ function renderCosts() {
       ${lastTables.moves || `<p class="ed-msg">Chưa đủ dữ liệu để chuyển tiền. Ghi người chi cho mọi khoản để xem.</p>`}</details>` : `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Các khoản chi phí</summary>${costCards(items)}</details>`}
     <details class="cost-fold" data-key="detail"${foldAttr("detail", false)}><summary>Chi tiết từng khoản</summary>
       <div class="cost-tools"><button type="button" class="cg-toggle-all">Mở tất cả</button></div>
-      ${detailRows ? (detailRows.length ? costGroupsHtml(detailRows, false) : `<p class="ed-msg">Chưa có khoản nào.</p>`)
+      ${detailRows ? filterNote() : ""}
+      ${detailRows ? (detailRows.length ? costGroupsHtml(detailRows, false, memberShare) : `<p class="ed-msg">Chưa có khoản nào.</p>`)
         : `<div class="cost-groups">${groupHtml || `<p class="ed-msg">Chưa có khoản nào.</p>`}</div>`}
       ${COSTS.reserve ? `<p class="cost-note">Dự phòng ${Math.round(COSTS.reserve * 100)}%: ${fmtVnd(sumOf(items) * COSTS.reserve)} (chưa tính trong tổng trên)</p>` : ""}
       ${detailRows ? "" : `<div class="cost-total-row"><span>Tổng các khoản (chưa dự phòng${items.some(i => i.optional) ? ", gồm mục tuỳ chọn" : ""})</span><b>${fmtVnd(sumOf(items))}</b></div>`}
@@ -1872,19 +1859,24 @@ function myCostCard() {
     <div class="my-acts">${v > 0.5 && payEligible() ? `<button type="button" class="pay-btn my-pay" data-act="new" data-member="${esc(myMemberId)}" data-amount="${Math.round(amt)}">💸 Gửi phiếu chuyển khoản</button>` : ""}
       <button type="button" class="left-cell my-how" data-m="${esc(name)}">Xem cách tính</button></div></section>`;
 }
-// ô "Xem cho" (bộ lọc) nằm cùng hàng với nút Ước tính | Thực tế
+// ô "Chi phí của" (bộ lọc theo người; người dùng đổi tên từ "Xem cho" 25/12) nằm cùng hàng với ô tổng
 function summaryPick(members) {
   const all = viewMember === "__all__";
-  return `<div class="sum-pick"><label><span class="sp-lbl">Xem cho</span><span class="sel"><select id="sum-member" data-clear aria-label="Xem cho">
+  return `<div class="sum-pick"><label><span class="sp-lbl">Chi phí của</span><span class="sel"><select id="sum-member" data-clear aria-label="Chi phí của">
       <option value="__all__" ${all ? "selected" : ""}>Tất cả</option>
       ${members.map(m => `<option ${m === viewMember ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></span></label></div>`;
 }
 // thẻ tóm tắt: tổng chuyến, mỗi người, và số tiền của một người được chọn
 let viewMember = null, lastSettle = null, lastTables = null;
+// memberShare: phần của người đang lọc ở từng khoản ({ m, byId: id khoản → số tiền, byItem, reserve }), null = không lọc (tính trong memberTables)
+let memberShare = null;
+// dòng nhắc đầu các phần bị lọc theo "Chi phí của" (chuyển tiền, chi tiết từng khoản, phiếu chuyển khoản) — cuộn xuống vẫn biết đang lọc
+const filterNote = () => viewMember && viewMember !== "__all__"
+  ? `<p class="cf-note">Chỉ hiện của <b>${esc(viewMember)}</b> · <button type="button" class="cf-clear">Bỏ lọc</button></p>` : "";
 // nhớ mục nào đang mở để khi vẽ lại (đổi bộ lọc...) không bị gập lại
 const foldOpen = new Map();
 document.addEventListener("toggle", e => {
-  if (!e.target.matches?.("details.cost-fold, details.cost-group, details.ed-grp")) return;   // how-fold cũng là cost-fold
+  if (!e.target.matches?.("details.cost-fold, details.cost-group, details.ed-grp, details.ph-group")) return;   // how-fold cũng là cost-fold
   foldOpen.set(e.target.dataset.key, e.target.open);
 }, true);
 const foldAttr = (key, def) => (foldOpen.has(key) ? foldOpen.get(key) : def) ? " open" : "";
@@ -1906,7 +1898,7 @@ const pageUrl = () => location.origin + location.pathname;
 let viewOnly = store(() => localStorage.getItem("trip-viewonly") === "1", false);
 // phần sửa (core/v1/edit.js) chỉ tải cho editor, sau khi checkEditor() xác nhận quyền; chưa tải xong thì coi như chưa sửa được
 let editReady = false, editLoading = null;
-const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=75", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
+const loadEdit = () => (editLoading ||= loadScript(new URL("edit.js?v=80", CORE_URL)).then(() => { editReady = true; }).catch(e => { editLoading = null; throw e; }));
 const canEdit = () => editReady && dataSource.src === "supabase" && isEditorNow && !viewOnly;
 // tải phần sửa khi thật sự cần (người dùng chọn 24/12 — trước đây editor ở chế độ Xem cũng tải edit.js ~60KB nén):
 // đang ở chế độ Sửa (checkEditor), bấm 👁 chuyển sang Sửa, hoặc mở tab 🕘 Lịch sử (phần vẽ nằm trong edit.js)
@@ -2336,8 +2328,11 @@ const GRP_MAX = 40;      // độ dài tối đa tên nhóm
 // edit = true: "Sửa khoản" (bấm để sửa, có nút nhân bản / xoá); edit = false: "Chi tiết từng khoản" (chỉ xem)
 // nút "📷 n ảnh" mở ảnh hoá đơn của khoản ngay tại chỗ (không phải sang tab Ảnh)
 const rcBtn = (r, cls = "") => `<button type="button" class="${cls}rc-open" data-src="${esc(JSON.stringify(r.receipts.map(x => x.url)))}" data-title="${esc(dayTag(r.label))}" aria-label="Xem ${r.receipts.length} ảnh hoá đơn của ${esc(r.label)}" title="Xem hoá đơn">📷 ${r.receipts.length} ảnh</button>`;
-function costGroupsHtml(rows, edit) {
+// ms (chỉ ở Chi tiết từng khoản): lọc "Chi phí của" một người (memberShare) — chỉ khoản người đó có phần hoặc đã ứng tiền, mỗi khoản ghi phần của người đó
+function costGroupsHtml(rows, edit, ms = null) {
   const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
+  const shareOf = r => ms ? ms.byId.get(r.id) || 0 : 0;
+  if (ms) rows = rows.filter(r => shareOf(r) > 0.5 || r.payer_member_id === TRIP.memberIds?.[ms.m]);
   // trong nhóm: theo thứ tự đã kéo thả (costs.position), rồi theo ngày (Chung trước), rồi theo giờ; khoản không có giờ xuống cuối
   const timeKey = r => r.time_label ? r.time_label.padStart(5, "0") : "99:99";
   const actBtns = r => `<button type="button" class="ed-act cost-dup" data-id="${esc(r.id)}" aria-label="Nhân bản khoản ${esc(r.label)}" title="Nhân bản">⧉</button>` +
@@ -2347,7 +2342,8 @@ function costGroupsHtml(rows, edit) {
     const sub = esc(r.time_label || "");
     const who = r.is_fund_payment ? "" : nameOfId(r.payer_member_id);
     const whoHtml = who ? `${PERSON_ICO} ${esc(who)} chi tiền` : `<em class="ed-bad">chưa có người chi</em>`;
-    const per = r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
+    const per = ms ? `<span class="ed-per ed-mine">Phần của ${esc(ms.m)}: <b>${fmtVnd(shareOf(r))}</b></span>`
+      : r.per_person_vnd != null ? `<span class="ed-per">${fmtVnd(r.per_person_vnd)}/người × ${(TRIP.members || []).length}</span>` : "";
     const inner = `<span class="ed-no">${i + 1}</span>
           <span class="ed-main"><span class="ed-title">${esc(dayTag(r.label))}${r.receipts?.length && !edit ? ` ${rcBtn(r)}` : ""}</span>
           <span class="ed-sub">${sub}<span class="ed-who-m">${sub ? " · " : ""}${whoHtml}</span></span>${per}</span>
@@ -2363,10 +2359,11 @@ function costGroupsHtml(rows, edit) {
     const posKey = r => r.position > 0 ? r.position : 1e9;
     const list = rows.filter(r => (r.group_name || "Khác") === g)
       .sort((a, b) => posKey(a) - posKey(b) || (a.day_number || 0) - (b.day_number || 0) || timeKey(a).localeCompare(timeKey(b)));
-    const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0);
+    if (ms && !list.length) return "";   // đang lọc: bỏ nhóm không có khoản của người đó
+    const total = list.reduce((t, r) => t + (Number(r.amount_vnd) || 0), 0), mine = list.reduce((t, r) => t + shareOf(r), 0);
     const key = (edit ? "edg:" : "dtg:") + g;   // nhớ đóng / mở riêng cho Sửa khoản và Chi tiết
     return `<details class="ed-day ed-grp" data-key="${esc(key)}"${foldAttr(key, false)}><summary><span class="ed-day-name"><b class="ed-letter">${String.fromCharCode(65 + gi)}</b>${esc(g)}<span class="ed-chev" aria-hidden="true"></span></span>
-        <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(total)}</b></span></summary>
+        <span class="ed-day-meta">${list.length} khoản · <b>${fmtVnd(ms ? mine : total)}</b></span></summary>
       ${list.length ? `<ul class="ed-list">${list.map(itemHtml).join("")}</ul>`
         : `<p class="ed-grp-empty">Chưa có khoản. <button type="button" class="ed-grp-cost" data-g="${esc(g)}">＋ Thêm khoản vào nhóm này</button>${
           edit && (TRIP.costGroups || []).includes(g) ? `<button type="button" class="ed-grp-del" data-g="${esc(g)}">🗑 Xoá nhóm</button>` : ""}</p>`}</details>`;
@@ -2378,7 +2375,10 @@ function costGroupsHtml(rows, edit) {
         <button type="submit" class="ed-grp-save" disabled>Thêm</button><button type="button" class="ed-grp-cancel">Huỷ</button>
         <small class="ed-grp-msg"></small></form>`
     : `<button type="button" class="ed-grp-add">＋ Thêm nhóm</button>`;
-  return `${costGroupOrder(rows, edit).map(groupHtml).join("")}${addGrp}<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`;
+  const mineTotal = ms ? rows.reduce((t, r) => t + shareOf(r), 0) : 0;
+  const totalRow = !ms ? `<p class="ed-total"><span>Tổng</span><b>${fmtVnd(grandTotal)}</b></p>`
+    : `<p class="ed-total"><span>Phần của ${esc(ms.m)}</span><b>${fmtVnd(mineTotal)}</b></p>${ms.reserve > 0.5 ? `<p class="cost-note">Chưa gồm dự phòng ${fmtVnd(ms.reserve)} / người.</p>` : ""}`;
+  return `${ms && !rows.length ? `<p class="ed-msg">${esc(ms.m)} không có phần trong khoản nào.</p>` : ""}${costGroupOrder(rows, edit).map(groupHtml).join("")}${addGrp}${totalRow}`;
 }
 // ô chọn có tìm kiếm: gõ để lọc (không phân biệt dấu), bấm để chọn; chữ chưa có thì mục đầu là "Dùng mới"
 const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
@@ -2392,6 +2392,10 @@ document.addEventListener("input", e => {
   if (v !== el.value) el.value = v;
 }, true);
 document.addEventListener("change", e => { if (e.target.id === "sum-member") { viewMember = e.target.value; renderCosts(); } });
+document.addEventListener("change", e => {   // lọc ảnh theo ngày / người chi (tab Ảnh)
+  if (e.target.id === "ph-day") { photoFilter.day = e.target.value ? +e.target.value : null; renderPhotos(); }
+  if (e.target.id === "ph-payer") { photoFilter.payer = e.target.value || null; renderPhotos(); }
+});
 /* ---------- Quyền sửa lịch trình (hộp sửa ngày / khung giờ nằm trong edit.js) ---------- */
 const canEditItin = () => canEdit() && !!TRIP.supabase;
 /* ---------- Phòng ---------- */
@@ -2451,13 +2455,13 @@ function roomBody(p) {
           <button type="button" class="st-del" data-id="${esc(p.id)}">🗑 Xoá</button>` : ""}</div>` : ""}
       <details class="rb-more">
         <summary>Xem thêm: giá chi tiết, ưu và nhược điểm</summary>
-        ${p.priceNote ? `<p class="price-note">${esc(p.priceNote)}</p>` : ""}
+        ${p.priceNote ? noteHtml(p.priceNote, "price-note") : ""}
         ${roomCostTable(p)}
         <div class="pros-cons">
           <div><h4>👍 Ưu điểm</h4><ul>${listHtml(p.pros)}</ul></div>
           <div><h4>👎 Lưu ý</h4><ul>${listHtml(p.cons)}</ul></div>
         </div>
-        ${p.locationNote ? `<p class="rb-beach">📍 ${esc(p.locationNote)}</p>` : ""}
+        ${p.locationNote ? noteHtml("📍 " + p.locationNote, "rb-beach") : ""}
       </details>
     </div>`;
 }
@@ -2529,9 +2533,31 @@ function collectReceiptGroups() {
     const g = c.group_name || "Khác";
     if (!groups.has(g)) groups.set(g, []);
     // mỗi ảnh ghi rõ thuộc khoản nào (tên khoản, số tiền, ước tính / thực tế) để không nhầm bill này với bill khác
-    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: dayTag(c.label), amount: c.amount_vnd, kind: c.kind })));
+    // ngày / người chi: cho bộ lọc tab Ảnh và dòng "Ngày n · 👤 tên" dưới ảnh (để thấy lọc đúng); name = tên khoản bỏ "ngày n" ở cuối khi đã có ngày
+    const day = c.day_number ?? null, payer = c.payer_member_id || null;
+    // tag = loại bữa ("Ăn tối") ở hàng đầu thẻ, phía trên ảnh; name = phần còn lại ("Mr.Crab") dưới ảnh
+    const { tag, name } = TripLogic.splitCostLabel(day != null ? c.label.replace(/\s+ngày \d+$/i, "") : dayTag(c.label));
+    groups.get(g).push(...c.receipts.map(r => ({ id: r.id, path: r.path, src: r.url, label: dayTag(c.label), amount: c.amount_vnd, kind: c.kind,
+      day, payer, payerName: payer ? memberNameById(payer) : "", tag, name })));
   });
   return [...groups].map(([name, list]) => ({ name, list }));
+}
+// bộ lọc tab Ảnh (người dùng chọn 25/12): hai ô chọn Ngày và Người chi (người dùng chọn select box); chỉ trong lúc xem, không lưu
+let photoFilter = { day: null, payer: null }, shownReceiptGroups = [];
+const memberNameById = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
+function photoFilterHtml(all) {
+  const { days, payers } = TripLogic.receiptFacets(all);
+  if (photoFilter.day != null && !days.includes(photoFilter.day)) photoFilter.day = null;            // dữ liệu đổi: bỏ lựa chọn không còn
+  if (photoFilter.payer && !payers.some(p => p.id === photoFilter.payer)) photoFilter.payer = null;
+  const daySel = days.length > 1 ? `<label class="ph-pick"><span class="sel"><select id="ph-day" data-clear aria-label="Lọc theo ngày">
+      <option value="">📅 Mọi ngày</option>
+      ${days.map(d => `<option value="${d}"${d === photoFilter.day ? " selected" : ""}>Ngày ${d}</option>`).join("")}
+    </select></span></label>` : "";
+  const payerSel = payers.length > 1 ? `<label class="ph-pick"><span class="sel"><select id="ph-payer" data-clear aria-label="Lọc theo người chi">
+      <option value="">👤 Người chi</option>
+      ${payers.map(p => `<option value="${esc(p.id)}"${p.id === photoFilter.payer ? " selected" : ""}>${esc(memberNameById(p.id) || "Không rõ")}</option>`).join("")}
+    </select></span></label>` : "";
+  return daySel || payerSel ? `<div class="ph-filter">${daySel}${payerSel}</div>` : "";
 }
 function renderPhotos() {
   receiptGroups = collectReceiptGroups();
@@ -2546,16 +2572,31 @@ function renderPhotos() {
     </div>`;
     return;
   }
+  // mỗi nhóm ảnh gập / mở được (người dùng yêu cầu 25/12: thu gọn nhóm khác để tập trung); nhớ trạng thái khi vẽ lại (foldOpen),
+  // ảnh trong nhóm đang gập không tải (loading="lazy"); từ 2 nhóm trở lên có nút "Thu gọn tất cả / Mở tất cả"
+  // bộ lọc ngày / người chi chỉ áp cho hoá đơn; đang lọc thì ẩn nhóm "Ảnh chuyến đi" (ảnh không gắn ngày / người chi)
+  const all = receiptGroups.flatMap(g => g.list), filterBar = photoFilterHtml(all);
+  const filtered = photoFilter.day != null || photoFilter.payer != null;
+  shownReceiptGroups = receiptGroups.map(g => ({ ...g, list: TripLogic.filterReceipts(g.list, photoFilter) })).filter(g => g.list.length);
+  const showTrip = PHOTO_LIST.length && !filtered;
+  const nGroups = shownReceiptGroups.length + (showTrip ? 1 : 0);
+  const phGroup = (key, title, n, body) => `<details class="ph-group" data-key="${esc(key)}"${foldAttr(key, true)}>
+      <summary class="rc-group-title">${title} <small>${n} ảnh</small></summary>${body}</details>`;
   $("photos").innerHTML = `
-    ${receiptGroups.map((g, gi) => `<section class="rc-group">
-      <h3 class="rc-group-title">🧾 ${esc(g.name)} <small>${g.list.length} ảnh</small></h3>
-      <div class="rc-grid">${g.list.map((r, i) => `<button type="button" class="rc-cell" data-group="${gi}" data-i="${i}" aria-label="Hoá đơn ${esc(r.label)}">
+    ${filterBar}
+    ${nGroups > 1 ? `<div class="ph-tools"><button type="button" class="cg-toggle-all">${[...foldOpen].some(([k, v]) => k.startsWith("ph:") && !v) ? "Mở tất cả" : "Thu gọn tất cả"}</button></div>` : ""}
+    ${filtered && !nGroups ? `<p class="ph-empty">Không có hoá đơn nào khớp bộ lọc. <button type="button" class="ph-clear">Bỏ lọc</button></p>` : ""}
+    ${shownReceiptGroups.map((g, gi) => phGroup(`ph:rc:${g.name}`, `🧾 ${esc(g.name)}`, g.list.length,
+      `<div class="rc-grid">${g.list.map((r, i) => `<button type="button" class="rc-cell" data-group="${gi}" data-i="${i}" aria-label="Hoá đơn ${esc(r.label)}">
+        <span class="rc-head"><b>${esc(r.tag)}</b>${r.day != null ? `<span class="rc-day">Ngày ${r.day}</span>` : ""}</span>
         <img src="${esc(r.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">
-        <span class="rc-cap"><b>${esc(r.label)}</b>${r.amount ? `<small>${fmtVnd(r.amount)}${r.kind === "estimate" ? " · ước tính" : ""}</small>` : ""}</span></button>`).join("")}</div></section>`).join("")}
-    ${PHOTO_LIST.length ? `<div class="photo-grid">${PHOTO_LIST.map((p, i) => `
+        <span class="rc-cap"><b class="rc-name">${esc(r.name)}</b>
+          ${r.amount ? `<span class="rc-amt">${fmtVnd(r.amount)}${r.kind === "estimate" ? ` <small>ước tính</small>` : ""}</span>` : ""}
+          ${r.payerName ? `<small class="rc-meta">${PERSON_ICO}${esc(r.payerName)}</small>` : ""}</span></button>`).join("")}</div>`)).join("")}
+    ${showTrip ? phGroup("ph:trip", "📸 Ảnh chuyến đi", PHOTO_LIST.length, `<div class="photo-grid">${PHOTO_LIST.map((p, i) => `
       <button type="button" class="pg-item" data-photo="${i}" aria-label="${esc(p.caption || "Ảnh " + (i + 1))}">
         <img src="${esc(p.thumb || p.src)}" alt="${esc(p.caption || "")}" loading="lazy">
-      </button>`).join("")}</div>` : ""}
+      </button>`).join("")}</div>`) : ""}
     ${TRIP.albumUrl ? extLink(TRIP.albumUrl, "📷 Xem album đầy đủ", "btn-link album-link") : ""}`;
 }
 
@@ -2736,7 +2777,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=195` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=229` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2808,6 +2849,8 @@ const CLICKS = [
   [".install-btn", () => installApp()],   // 📲 Cài app (đầu trang)
   [".app-reload", () => location.reload()],   // thanh "Có bản cập nhật mới"
   [".vk-open", () => unlockView()],   // nhập mã xem (khung "Cần mã xem")
+  [".soft-short", el => EDIT_CLICK[".soft-short"](el)],   // ✨ Rút gọn ghi chú (AI) trong hộp sửa khung giờ
+  [".soft-undo", el => EDIT_CLICK[".soft-undo"](el)],
   [".vk-copy", el => EDIT_CLICK[".vk-copy"](el)],
   [".vk-new", el => EDIT_CLICK[".vk-new"](el)],
   [".vk-off", el => EDIT_CLICK[".vk-off"](el)],
@@ -2816,8 +2859,8 @@ const CLICKS = [
   [".rc-ai-lines", el => EDIT_CLICK[".rc-ai-lines"](el)],
   [".rc-read", el => EDIT_CLICK[".rc-read"](el)],
   [".quick-go", el => EDIT_CLICK[".quick-go"](el)],
-  [".hs-area", el => EDIT_CLICK[".hs-area"](el)],   // tab Lịch sử: chọn khu vực, xem thêm
-  [".hs-more", el => EDIT_CLICK[".hs-more"](el)],
+  [".hs-more", el => EDIT_CLICK[".hs-more"](el)],   // tab Lịch sử: xem thêm
+  [".cf-clear", () => { viewMember = "__all__"; renderCosts(); }],   // bỏ lọc "Chi phí của" (dòng nhắc trong các phần bị lọc)
   [".pp-view", el => EDIT_CLICK[".pp-view"](el)],
   [".pp-all", el => EDIT_CLICK[".pp-all"](el)],
   [".pp-opt", el => EDIT_CLICK[".pp-opt"](el)],
@@ -2992,7 +3035,8 @@ const CLICKS = [
   [".vis-chip", el => setTabVisible(el.dataset.k, !storedTab(el.dataset.k))],
   [".formula-close", () => $("formula-dlg").close()],
   // tiêu đề theo từng ảnh (tên khoản), đổi theo khi vuốt sang ảnh khác
-  [".rc-cell", el => { const g = receiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r, title: `🧾 ${r.label}` })), +el.dataset.i, `🧾 ${g.list[+el.dataset.i].label}`); }],
+  [".ph-clear", () => { photoFilter = { day: null, payer: null }; renderPhotos(); }],
+  [".rc-cell", el => { const g = shownReceiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, alt: r.label, del: r, title: `🧾 ${r.label}` })), +el.dataset.i, `🧾 ${g.list[+el.dataset.i].label}`); }],
   [".lb-del", () => askReceiptDelete()],
   [".rc-confirm-no", () => $("rc-confirm").close()],
   [".rc-confirm-yes", () => deleteReceipt()],
@@ -3006,8 +3050,8 @@ const CLICKS = [
   [".cost-dlg-save", () => saveCost()],
   [".cost-dlg-del", () => deleteCostUndoable(editing)],
   [".cost-dlg-dup", () => dupCost()],
-  [".cg-toggle-all", el => {
-    const groups = [...el.closest(".cost-fold").querySelectorAll("details.cost-group, details.ed-grp")], open = groups.some(g => !g.open);
+  [".cg-toggle-all", el => {   // Mở / Thu gọn tất cả: nhóm khoản (Chi phí) và nhóm ảnh (tab Ảnh)
+    const groups = [...el.closest(".cost-fold, #photos").querySelectorAll("details.cost-group, details.ed-grp, details.ph-group")], open = groups.some(g => !g.open);
     groups.forEach(g => { g.open = open; foldOpen.set(g.dataset.key, open); });
     el.textContent = open ? "Thu gọn tất cả" : "Mở tất cả";
   }],
@@ -3033,12 +3077,8 @@ const CLICKS = [
     const li = document.querySelector(`#itinerary .tl[data-s="${si}"]`);
     if (li) scrollToEl(li, $("day-nav").getBoundingClientRect().bottom + 8);
   }],
-  [".place-close", el => el.closest("dialog").close()],
   [".sim-apply", () => { const d = $("sim-date").value, t = $("sim-time").value; if (d) setSimNow(d + "T" + (t || "12:00")); }],
   [".sim-reset", () => setSimNow(null)],   // nút Đóng nhỏ dưới cùng hộp bản đồ
-  [".tl-map", el => openMapPick(el.dataset.d != null ? +el.dataset.d : currentDay, +el.dataset.s)],
-  [".mp-web", el => { el.closest("dialog").close(); openPlaceDir(el, +el.dataset.d, +el.dataset.s); }],   // chọn "Xem trên web" trong hộp Bản đồ
-  [".mp-gg", el => el.closest("dialog").close()],   // mở Google Maps (link mở tab mới) rồi đóng hộp   // 🗺 Bản đồ = mở thẳng Chỉ đường
   [".tl-pics", el => {
     const si = +el.dataset.s, sl = ITINERARY[el.dataset.d != null ? +el.dataset.d : currentDay].slots[si];
     openLightbox((sl.images || []).map(im => ({ src: im.src, alt: im.caption || im.label || sl.title })), 0, `${sl.time} · ${sl.title}`);

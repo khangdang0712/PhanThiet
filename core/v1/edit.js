@@ -925,7 +925,7 @@ function openSlotDialog(di, si) {
     </div>
     ${pickField("title", "Tiêu đề <span class=\"req\">*</span>", TRIP.slotSuggest || SLOT_TITLE_SUGGEST, sl.title)}
     <label><span class="lbl">Chi phí phát sinh</span>${moneyField('name="cost" placeholder="vd 50.000"', sl.cost ? (/^[\d.\s]+đ?$/.test(sl.cost) ? Number(sl.cost.replace(/\D/g, "")).toLocaleString("vi-VN") : sl.cost) : "", "slot")}</label>
-    <label><span class="lbl">Ghi chú</span><textarea name="note" rows="3">${esc(sl.note || "")}</textarea></label>
+    <label><span class="lbl">Ghi chú</span>${noteField('name="note"', sl.note)}</label>
     <div class="map-row drop-wrap">
       <label class="map-field"><span class="lbl">Tìm trên Google Maps</span><input name="map" value="${esc(sl.map || "")}" placeholder="Gõ tên để xem gợi ý" autocomplete="off"></label>
       <button type="button" class="slot-geo" aria-label="Tìm toạ độ theo tên" title="Tìm toạ độ theo tên">🔎</button>
@@ -947,10 +947,14 @@ function openSlotDialog(di, si) {
 }
 
 // lựa chọn A/B/C của khung giờ: sửa tên, ghi chú, địa điểm, giá, chi phí; thêm mới; xoá (bấm ✕ để đánh dấu, lưu mới xoá thật)
+// ô Ghi chú dùng chung (khung giờ, lựa chọn A/B/C): bộ đếm mềm "n/160 ký tự" (ui.js softCount), quá dài thì hiện "✨ Rút gọn"
+// (AI rút gọn, người dùng xem lại rồi mới Lưu) và "↺ Bản cũ" để lấy lại chữ trước khi rút gọn. Dùng textarea: giữ được xuống dòng.
+const noteField = (attrs, value, rows = 3) => `<textarea ${attrs} rows="${rows}" data-soft-max="${TripLogic.NOTE_SHORT}">${esc(value || "")}</textarea>
+      <span class="soft-row"><small class="soft-count" aria-live="polite"></small><button type="button" class="soft-undo" hidden>↺ Bản cũ</button><button type="button" class="soft-short" hidden>✨ Rút gọn</button></span>`;
 const chRowHtml = (c, id) => `<div class="ch-row${id === "" ? " new" : ""}" data-id="${esc(id)}">
     <div class="ch-head"><input name="chname" value="${esc(c.name || "")}" placeholder="Tên lựa chọn *" autocomplete="off">
       <button type="button" class="ch-del" aria-label="Xoá lựa chọn">✕</button></div>
-    <input name="chnote" value="${esc(c.note || "")}" placeholder="Ghi chú" autocomplete="off">
+    <div class="ch-note">${noteField('name="chnote" placeholder="Ghi chú"', c.note)}</div>
     <input name="chmap" value="${esc(c.map || "")}" placeholder="Tìm trên Google Maps (tên + địa chỉ)" autocomplete="off">
     <div class="ch-line"><input name="chprice" value="${esc(c.price || "")}" placeholder="Giá tham khảo" autocomplete="off">
       <input name="chcost" value="${esc(c.cost || "")}" placeholder="Chi phí phát sinh" autocomplete="off"></div>
@@ -1914,6 +1918,7 @@ Quy tắc:
 - Mỗi hoạt động một dòng, mở đầu bằng giờ 24h (07:00, 13:30), các phần cách nhau bằng dấu |. Thiếu phần nào để trống (vd "12:00 | Ăn trưa |  | 12 Nguyễn Đình Chiểu, Mũi Né").
 - Khung có nhiều phương án (quán A hoặc B): viết các dòng lựa chọn ngay dưới, thụt vào 2 dấu cách, mở đầu "A.", "B.", "C.".
 - Chỉ dùng địa điểm có thật, ghi rõ địa chỉ. Không bịa giờ mở cửa. Giá ghi "~" và hiểu là cần kiểm tra lại.
+- Ghi chú NGẮN, đủ hiểu: tối đa ${TripLogic.NOTE_SHORT} ký tự (1–2 câu), chỉ điều cần biết (nên làm gì, lưu ý). Không nhắc lại tên, địa chỉ, giá đã có ở cột riêng.
 - Không dùng bảng, không in đậm, không thêm lời giải thích trước / sau.`;
 }
 function openImport() { imp.step = "input"; imp.msg = ""; impRender(); }
@@ -2062,9 +2067,9 @@ Phòng: số phòng, loại phòng, số người mỗi phòng
 Nhận / trả phòng: HH:MM / HH:MM
 Link: https://… (trang đặt phòng hoặc trang của chỗ ở)
 Đánh giá: 8,6/10 (120 đánh giá)
-Ưu: ý 1; ý 2
-Nhược: ý 1; ý 2
-Ghi chú: cọc, thanh toán, lưu ý khác
+Ưu: ý 1; ý 2 (tối đa 3 ý, mỗi ý vài chữ)
+Nhược: ý 1; ý 2 (tối đa 3 ý, mỗi ý vài chữ)
+Ghi chú: cọc, thanh toán, lưu ý khác (ngắn, tối đa ${TripLogic.NOTE_SHORT} ký tự)
 Điện thoại: số điện thoại
 
 Quy tắc:
@@ -2220,7 +2225,8 @@ async function simpApply() {
 }
 
 /* ---------- Tab 🕘 Lịch sử: nhật ký sửa đổi cả chuyến (db/045, bảng audit_log do trigger ghi) ----------
-   Chỉ editor của chuyến (tab chỉ hiện cho editor). Bộ lọc: thời gian, người sửa, khu vực, thao tác (lọc ở server), tìm chữ (trong các dòng đã tải).
+   Chỉ editor của chuyến (tab chỉ hiện cho editor). Bộ lọc: thời gian, người sửa, khu vực, thao tác — đều là ô chọn (người dùng ưu tiên select box 25/12),
+   lọc ở server; tìm chữ (trong các dòng đã tải).
    Các dòng liền nhau cùng người, cùng đối tượng, cách nhau ≤ 90 giây gộp thành một mục (TripLogic.groupAudit); bấm mục để xem chi tiết. */
 const HS_PAGE = 200;   // số dòng nhật ký mỗi lần tải
 const HS_AREAS = {
@@ -2391,11 +2397,11 @@ function renderHistory() {
         <label class="hs-f"><span class="lbl">Từ ngày</span><input type="date" id="hs-from" value="${esc(hs.from)}"></label>
         <label class="hs-f"><span class="lbl">Đến ngày</span><input type="date" id="hs-to" value="${esc(hs.to)}"></label>
       </div>
-      <div class="hs-chips" role="group" aria-label="Khu vực">${[["", "Tất cả"], ...Object.entries(HS_AREAS).map(([k, a]) => [k, a.label])].map(([k, t]) => `<button type="button" class="hs-area${hs.area === k ? " on" : ""}" data-k="${k}" aria-pressed="${hs.area === k}">${esc(t)}</button>`).join("")}</div>
       <div class="hs-row">
+        <label class="hs-f"><span class="lbl">Khu vực</span><span class="sel"><select id="hs-area">${opt("", "Tất cả", hs.area)}${Object.entries(HS_AREAS).map(([k, a]) => opt(k, a.label, hs.area)).join("")}</select></span></label>
         <label class="hs-f"><span class="lbl">Thao tác</span><span class="sel"><select id="hs-op">${[["", "Tất cả"], ["insert", "Thêm"], ["update", "Sửa"], ["delete", "Xoá"]].map(([v, t]) => opt(v, t, hs.op)).join("")}</select></span></label>
-        <label class="hs-f"><span class="lbl">Tìm chữ</span><input type="search" id="hs-q" value="${esc(hs.q)}" maxlength="80" placeholder="vd Ăn trưa" autocomplete="off"></label>
       </div>
+      <label class="hs-f"><span class="lbl">Tìm chữ</span><input type="search" id="hs-q" value="${esc(hs.q)}" maxlength="80" placeholder="vd Ăn trưa" autocomplete="off"></label>
     </div>
     <p class="hs-count">${hs.loading && !hs.rows.length ? "Đang tải…" : `${groups.length} mục${hs.q ? " khớp (trong các dòng đã tải)" : ""}`}</p>
     ${hs.err ? `<p class="ed-msg err">${esc(hs.err)}</p>` : ""}
@@ -2405,7 +2411,7 @@ function renderHistory() {
 }
 // bộ lọc: đổi thì tải lại từ server (tìm chữ: chỉ lọc trên trang, không tải lại)
 document.addEventListener("change", e => {
-  const id = e.target.id; if (!/^hs-(range|who|op|from|to)$/.test(id)) return;
+  const id = e.target.id; if (!/^hs-(range|who|area|op|from|to)$/.test(id)) return;
   hs[id.slice(3)] = e.target.value;
   if (id === "hs-range" && hs.range === "custom") { renderHistory(); return; }   // chờ chọn ngày
   hsLoad(true);
@@ -2419,6 +2425,28 @@ document.addEventListener("input", e => {
 });
 
 const EDIT_CLICK = {
+  // ✨ Rút gọn ghi chú bằng AI (Edge Function read-receipt, mode "shorten"): chỉ thay chữ trong ô, chưa lưu; ↺ Bản cũ để lấy lại
+  ".soft-short": async el => {
+    const box = el.closest("label, div"), ta = box?.querySelector("[data-soft-max]"), out = box?.querySelector(".soft-count"); if (!ta) return;
+    const old = ta.value, title = (ta.closest(".ch-row")?.querySelector("[name=chname]") || ta.form?.elements.title)?.value || "";
+    out.textContent = "AI đang rút gọn…"; out.classList.remove("over");
+    busyStart();
+    try {
+      const d = await aiCall({ mode: "shorten", text: old, title });
+      const note = String(d.note || "").trim();
+      if (d.mode !== "shorten") throw new Error("cần triển khai lại function read-receipt trên Supabase");
+      if (!note) throw new Error("AI không trả về chữ");
+      ta._orig ??= old;
+      ta.value = note;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));   // cập nhật bộ đếm + nút Lưu
+    } catch (e) { softCount(ta); out.textContent = "Không rút gọn được: " + e.message; out.classList.add("over"); }
+    finally { busyEnd(); }
+  },
+  ".soft-undo": el => {
+    const ta = el.closest("label, div")?.querySelector("[data-soft-max]"); if (!ta || ta._orig == null) return;
+    ta.value = ta._orig; ta._orig = null;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  },
   ".vk-copy": async el => {
     const link = inviteLink(vkState.key), msg = $("vk-card-msg");
     try { await navigator.clipboard.writeText(link); msg.textContent = "Đã sao chép link mời. Gửi cho người trong nhóm."; }
@@ -2476,7 +2504,6 @@ const EDIT_CLICK = {
   ".imp-ai": () => impAi(),
   ".imp-apply": () => impApply(),
   ".imp-close": el => el.closest("dialog").close(),
-  ".hs-area": el => { hs.area = el.dataset.k; hsLoad(true); },
   ".hs-more": () => hsLoad(false),
 
   // dòng món: thêm / xoá; "Chia đều phần còn lại": có dòng món thì thêm dòng "Phần còn lại", không thì chia cho người để trống

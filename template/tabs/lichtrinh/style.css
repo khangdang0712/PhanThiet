@@ -25,14 +25,30 @@
 .day-view .day-theme { padding: 0; margin: 0 0 12px; }
 /* Dòng thời gian */
 .tl-list { list-style: none; margin: 0; padding: 0; position: relative; }
-.tl { position: relative; padding: 0 0 22px 24px; }   /* khoảng cách giữa các mốc (người dùng yêu cầu 16/12) */
-.tl::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line); }
+.tl { position: relative; padding: 0 0 22px 36px; }   /* khoảng cách giữa các mốc (người dùng yêu cầu 16/12) */
+.tl::before { content: ""; position: absolute; left: 12px; top: 26px; bottom: -2px; width: 2px; background: var(--line); }
 .tl:last-child::before { display: none; }
-.tl-dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--hero-a); box-shadow: 0 0 0 3px var(--bg); }
+/* mốc = vòng tròn có biểu tượng theo loại khung giờ (người dùng yêu cầu 25/12: nhìn lướt phân biệt được các khung).
+   Màu nền / viền theo loại (--k), lấy từ biến màu chung nên đổi theo bảng màu */
+.tl-dot { position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: color-mix(in srgb, var(--k, var(--muted)) 22%, var(--surface)); box-shadow: 0 0 0 3px var(--bg);   /* không viền (người dùng thử 25/12) */
+  font-size: var(--fs-sm); line-height: 1; }
+/* giờ cùng màu với loại khung (đồng bộ với vòng biểu tượng, người dùng yêu cầu 25/12) */
+.tl .tl-head .tl-time { color: color-mix(in srgb, var(--k, var(--sea)) 65%, var(--text)); }   /* pha màu chữ: luôn đọc rõ ở mọi bảng màu / nền */
+.tl.k-meal { --k: var(--warn); }
+.tl.k-cafe { --k: var(--who); }
+.tl.k-sight { --k: var(--ok); }
+.tl.k-stay { --k: var(--deep); }
+.tl.k-move { --k: var(--muted); }
+.tl.k-shop { --k: var(--act); }
+.tl.k-beach { --k: var(--sea); }
+/* vạch chia buổi: Sáng / Trưa / Chiều / Tối (app.js renderDay) */
+.tl-part { margin: 4px 0 10px; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: .08em; text-transform: uppercase; }
+.tl-list > .tl-part:first-child { margin-top: 0; }
 .tl-body { min-width: 0; }
 .tl-head { display: flex; align-items: baseline; gap: 8px; }
 .tl-time { flex: 0 0 auto; font-weight: var(--fw-bold); font-size: var(--fs-base); color: var(--sea); font-variant-numeric: tabular-nums; }
-.tl-title { margin: 0; font-size: var(--fs-lg); line-height: 1.35; font-weight: var(--fw-bold); text-wrap: balance; }
+.tl-title { margin: 0; font-size: var(--fs-md); line-height: 1.35; font-weight: var(--fw-bold); text-wrap: balance; }
 .tl-tags { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
 /* Chọn phương án A/B/C */
 .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -84,21 +100,17 @@
 
 /* khung giờ dạng thẻ gọn: bấm tiêu đề để mở / gập */
 .tl-head { cursor: pointer; align-items: flex-start; }   /* tiêu đề là nút (inline-block): canh trên, không canh theo dòng cuối */
-.tl-head .tl-time { line-height: 23px; }   /* bằng dòng đầu tiêu đề (17px × 1.35) */
+.tl-head .tl-time { line-height: 22px; }   /* bằng dòng đầu tiêu đề (16px × 1.35) */
 .tl-toggle { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tl-toggle:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; border-radius: 4px; }
 /* tên khung giờ bấm để mở / gập: dấu ▾ nhỏ cuối tên, xoay lên khi đang mở (người dùng chọn 23/12 — điện thoại không có rê chuột để biết bấm được) */
 .tl-toggle::after { content: "▾"; display: inline-block; margin-left: 6px; color: var(--muted); font-size: var(--fs-xs); transition: rotate .15s; }
 .tl-toggle[aria-expanded="true"]::after { rotate: 180deg; }
 /* nút "Xem ảnh": khung có ảnh (thấy được khi thẻ đang gập); đẩy sang phải */
-.tl-pics { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
-.tl-pics:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 /* nút "Bản đồ" cùng kiểu với "Xem ảnh"; nút đầu tiên đẩy sang phải */
-.tl-map { flex: 0 0 auto; margin-left: auto; padding: 1px 9px; border: 1px solid var(--sea); border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap; cursor: pointer; }
-.tl-map:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
-.tl-map + .tl-pics { margin-left: 0; }
-.tl-sum { margin: 3px 0 0; color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl.open .tl-sum, .tl.open .tl-opts { display: none; }
+/* khung giờ tối giản (người dùng yêu cầu 25/12, iPhone 11 Pro: "nhiều chữ"): gập chỉ còn giờ + tên + một dòng phụ nhạt; chi tiết khi mở */
+.tl-tt { flex: 1 1 auto; min-width: 0; }   /* tên + dòng phụ cùng một cột, thẳng hàng sau giờ */
+.tl-meta { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* lựa chọn A/B/C khi thẻ gập: mỗi lựa chọn một ô nhỏ có chữ cái; tên dài thì cắt "…", không đủ chỗ thì xuống dòng */
 .tl-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tl-opt { font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); font-size: var(--fs-xs); color: var(--muted); }
@@ -109,7 +121,7 @@
 .tl-more { margin-top: 4px; }
 /* hôm nay: khung đã qua mờ đi, khung đang diễn ra nổi bật */
 .tl.past { opacity: .55; }
-.tl.now .tl-dot { background: var(--sea); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--sea-soft); }
+.tl.now .tl-dot { box-shadow: inset 0 0 0 2px var(--sea), 0 0 0 3px var(--bg), 0 0 0 6px var(--sea-soft); }
 .badge.now { background: var(--sea); color: var(--on-sea); }
 
 /* menu ⋯ của khung giờ (chế độ Sửa): Sửa; tự đẩy sang phải */
@@ -263,14 +275,6 @@ body.map-full-open { overflow: hidden; }
 .map-more[open] > summary { margin-bottom: 6px; }
 .map-more .map-pick { margin-top: 0; }
 .map-more .mp-h { font-weight: var(--fw-regular); color: var(--muted); }
-/* "Bản đồ" / "N ảnh": nút viên thuốc trên dòng riêng dưới tóm tắt (người dùng chọn 17/12) — cao ~26px, gọn (người dùng yêu cầu thu gọn 17/12),
-   tóm tắt / ghi chú được đủ chiều ngang; khung có A/B/C thì dòng nút nằm dưới các ô lựa chọn */
-.tl-foot { display: flex; margin-top: 6px; }
-.tl-links { display: flex; flex-wrap: wrap; gap: 6px; }
-#itinerary .tl-map, #itinerary .tl-pics { margin: 0; min-height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px;
-  border: 1px solid color-mix(in srgb, var(--sea) 45%, transparent); border-radius: var(--r-pill); background: var(--sea-soft);
-  color: var(--sea); font-weight: var(--fw-bold); font-size: var(--fs-xs); line-height: 1; }
-#itinerary .tl-map:active, #itinerary .tl-pics:active { scale: .97; }
 
 /* lựa chọn đã chốt: dòng "✓ Đã chốt …" (editor: Hiện / Ẩn lựa chọn khác, Bỏ chốt); nút "✓ Chốt lựa chọn A" trong từng lựa chọn */
 .opt-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); font-size: var(--fs-sm); color: var(--text); }
@@ -329,3 +333,13 @@ body.map-full-open { overflow: hidden; }
   .day-bar { gap: 4px; }
   .day-bar button, .day-bar .day-more { padding-left: 8px; padding-right: 8px; }
 }
+
+/* phần mở ra của khung giờ (người dùng 25/12: "mở ra vẫn lộn xộn"): A/B/C → ảnh → Chỉ đường / Google Maps (buttons.css .panel-dirs)
+   → ghi chú, giá chữ nhạt cỡ nhỏ; ước tính + ghi chú chung của khung có lựa chọn nằm cuối, cách bằng một đường mảnh */
+#itinerary .tl-more .info { margin: 6px 0 0; color: var(--muted); font-weight: var(--fw-regular); }
+#itinerary .tl-more .info b { color: var(--text); }
+#itinerary .tl-more .info-warn { color: var(--muted); }
+#itinerary .tl-more .note { margin-top: 8px; }
+#itinerary .slot-foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+#itinerary .slot-foot > :first-child { margin-top: 0; }
+#itinerary .opt-chips { margin-top: 6px; }

@@ -356,25 +356,9 @@ form.cost-form > .pal-head { position: sticky; top: 0; z-index: 2; margin: 0; pa
 .sug-item:is(.pal-use, .busy-use, .gate-use):focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 /* Hộp bản đồ của một khung giờ (nút "Bản đồ" ở Lịch trình / Hôm nay): toàn màn hình trên điện thoại, khung giữa trên máy tính */
-/* hộp chọn khi bấm Bản đồ: Xem trên web | Mở Google Maps (app.js openMapPick, #map-choose) */
+/* hộp nhỏ dạng .map-choose (hướng dẫn Cài app lên iPhone — app.js installApp) */
 .map-choose h3 { margin: 0 0 4px; padding-right: 36px; }
 .map-choose .hint { margin: 0 0 12px; }
-.map-choose-btns { display: grid; gap: 8px; }
-.map-choose-btns > * { display: block; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-weight: var(--fw-bold); text-align: center; text-decoration: none; cursor: pointer; }
-.map-choose-btns > *:hover { background: var(--sea-soft); }
-dialog.place-dlg { width: 100%; max-width: 640px; height: 100%; max-height: 100dvh; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: var(--bg); color: var(--text); }
-dialog.place-dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
-dialog.place-dlg::backdrop { background: var(--scrim); }
-@media (min-width: 700px) { dialog.place-dlg { height: 86vh; margin: 7vh auto; border-radius: var(--r-md); } }
-.place-head { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 56px 10px 16px; border-bottom: 1px solid var(--line); }
-.place-head b { display: block; font-size: var(--fs-base); }
-.place-head small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
-.place-dlg .dlg-x { top: calc(env(safe-area-inset-top, 0px) + 10px); }
-.place-map { flex: 1 1 auto; min-height: 0; background: var(--surface-2); }
-.place-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); border-top: 1px solid var(--line); }
-.place-acts .btn-map { margin: 0; }
-.place-close { margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.place-close:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 
 /* ✨ Gợi ý địa điểm cho khung giờ / chỗ trống trong ngày (edit.js openSlotSuggest, openGaps) */
 .sug-near, .sug-note { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
@@ -422,3 +406,15 @@ dialog.place-dlg::backdrop { background: var(--scrim); }
 .dlg-dirty { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 14%, var(--surface)); color: var(--bad); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 form.cost-form > .dlg-dirty { position: sticky; top: 0; z-index: 3; margin: 0; padding-right: 52px; border-radius: 0; }   /* chừa chỗ nút ✕ góc phải */
 .dlg-dirty[hidden] { display: none; }
+
+/* bộ đếm mềm dưới ô chữ (ui.js softCount, data-soft-max): chữ nhỏ nhạt; quá mức thì màu cảnh báo — chỉ nhắc, không chặn Lưu */
+.soft-row { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; justify-content: flex-end; margin-top: 2px; }
+.soft-row:not(:has(:not(:empty):not([hidden]))) { display: none; }
+.soft-count { flex: 1 1 auto; color: var(--muted); font-size: var(--fs-xs); text-align: right; }
+.soft-count:empty { display: none; }
+.soft-short, .soft-undo { flex: 0 0 auto; min-height: 28px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: pointer; }
+.soft-undo { color: var(--muted); }
+.ch-note { display: grid; }
+.ch-note textarea { padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); resize: vertical; }
+.ch-row.off textarea { text-decoration: line-through; }
+.soft-count.over { color: var(--warn); font-weight: var(--fw-bold); }

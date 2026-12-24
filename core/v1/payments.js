@@ -18,6 +18,8 @@
 
   const email = () => String(session?.email || "").toLowerCase();
   const list = () => TRIP.payments || [];
+  // lọc "Chi phí của" một người (viewMember, app.js): danh sách chỉ phiếu của người đó; nút gửi phiếu giữ nguyên
+  const shownList = () => viewMember && viewMember !== "__all__" ? list().filter(p => p.member === viewMember) : list();
   const byId = id => list().find(p => p.id === id);
   const nameOfId = id => Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === id) || "";
   const editorMode = () => canEdit();                    // editor ở chế độ Sửa (chế độ Xem không có nút thêm / sửa / xoá)
@@ -40,8 +42,8 @@
     const box = $("pay-box"); if (!box) return;
     if (meta.size !== list().length) await loadMeta();
     if (!$("pay-box")) return;
-    const groups = ["pending", "rejected", "confirmed"].map(s => [s, list().filter(p => p.status === s)]).filter(([, a]) => a.length);
-    const wait = list().filter(p => p.status === "pending").length;
+    const groups = ["pending", "rejected", "confirmed"].map(s => [s, shownList().filter(p => p.status === s)]).filter(([, a]) => a.length);
+    const wait = shownList().filter(p => p.status === "pending").length;
     const item = p => {
       const acts = [
         p.images.length && btn("img", `📷 ${p.images.length} ảnh`, `data-id="${esc(p.id)}"`),
@@ -60,10 +62,10 @@
     };
     // mặc định gập (người dùng yêu cầu 23/12); tiêu đề vẫn báo số phiếu chờ xác nhận
     box.innerHTML = `<details class="cost-fold" data-key="pay"${foldAttr("pay", false)}><summary>💸 Chuyển khoản${wait ? ` <small class="pay-count">${wait} chờ xác nhận</small>` : ""}</summary>
-      <p class="pay-note">Chỉ phiếu <b>đã xác nhận</b> mới trừ vào "Cần phải đóng".</p>
+      ${filterNote()}<p class="pay-note">Chỉ phiếu <b>đã xác nhận</b> mới trừ vào "Cần phải đóng".</p>
       ${canCreate() ? `<div class="pay-tools">${btn("new", "＋ Gửi phiếu chuyển khoản")}</div>` : ""}
       ${groups.length ? groups.map(([s, a]) => `<h4 class="pay-h st-${s}">${ST[s]} <small>· ${a.length}</small></h4><ul class="pay-list">${a.map(item).join("")}</ul>`).join("")
-        : `<p class="ed-msg">Chưa có phiếu chuyển khoản nào.</p>`}
+        : `<p class="ed-msg">${shownList() === list() || !list().length ? "Chưa có phiếu chuyển khoản nào." : `${esc(viewMember)} chưa có phiếu chuyển khoản nào.`}</p>`}
     </details>`;
   }
 

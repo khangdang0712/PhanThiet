@@ -15,8 +15,8 @@
 }
 /* vùng bấm tối thiểu ~32px cho nút nhỏ (người dùng chọn 24/12): lớp vô hình quanh nút (::before), không đổi hình dáng / vị trí.
    Rà 24/12 ở 320px: các nút dưới cao 18–26px. Nút nhỏ mới: thêm selector vào đây (đừng dùng ::before cho việc khác ở các nút này) */
-:where(.exempt-more, .spent-more, .rc-open, .ed-amt, .tl-map, .tl-pics, .day-edit, .mem-total-edit, .ed-fold-btn, .tl-toggle, .tel-link) { position: relative; }
-:where(.exempt-more, .spent-more, .rc-open, .ed-amt, .tl-map, .tl-pics, .tl-toggle, .tel-link)::before { content: ""; position: absolute; inset: -7px -3px; }
+:where(.exempt-more, .spent-more, .rc-open, .ed-amt, .tl-pics, .cg-toggle-all, .cf-clear, .day-edit, .mem-total-edit, .ed-fold-btn, .tl-toggle, .tel-link) { position: relative; }
+:where(.exempt-more, .spent-more, .rc-open, .ed-amt, .tl-pics, .cg-toggle-all, .cf-clear, .tl-toggle, .tel-link)::before { content: ""; position: absolute; inset: -7px -3px; }
 :where(.day-edit, .mem-total-edit)::before { content: ""; position: absolute; inset: -6px; }
 :where(.ed-fold-btn)::before { content: ""; position: absolute; inset: -4px -2px; }
 /* nút chuyển hai lựa chọn của tab Chi phí (Chi phí ước tính | Thực tế, Bảng | Thẻ): nút đang chọn dùng màu nhấn

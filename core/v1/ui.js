@@ -4,6 +4,7 @@
      đã có thay đổi chưa lưu (hiện dòng nhắc, không đóng); phím Esc trình duyệt tự đóng.
    • Nút "↑" lên đầu trang: hiện khi cuộn xuống sâu (người dùng yêu cầu 23/12).
    • toast(text, opts): thông báo nhỏ ở đáy ("Đã lưu ✓"), tự ẩn; deferAction(): xoá có "Hoàn tác" 5 giây (người dùng chọn 23/12).
+   • softCount: bộ đếm mềm "n/max ký tự" cho ô có data-soft-max (chỉ nhắc, không chặn).
    • uiLock(on): khoá mọi bấm / gõ trong lúc đang xử lý (app.js busyStart / busyEnd gọi; người dùng yêu cầu 23/12).
    • actionSheet() tấm menu từ đáy, shareText() chia sẻ / chép, onLongPress() chạm giữ, setPullRefresh() kéo xuống để tải lại (app đã cài).
    CSS đi kèm: .dlg-dirty (popups.css), .to-top, .toast (layout.css), html.ui-locked (base.css), .act-item, .ptr (layout.css). */
@@ -23,7 +24,7 @@ const dlgFields = d => [...d.querySelectorAll("input, select, textarea")].filter
 const dlgDirty = d => !!d.querySelector(".rc-thumb.new") || (d._snap !== undefined && dlgFields(d) !== d._snap);
 if (!HTMLDialogElement.prototype._snapWrapped) {
   const open = HTMLDialogElement.prototype.showModal;
-  HTMLDialogElement.prototype.showModal = function () { open.call(this); setTimeout(() => { this._snap = dlgFields(this); }, 0); };
+  HTMLDialogElement.prototype.showModal = function () { open.call(this); setTimeout(() => { this._snap = dlgFields(this); this.querySelectorAll("[data-soft-max]").forEach(softCount); }, 0); };
   HTMLDialogElement.prototype._snapWrapped = true;
 }
 document.addEventListener("click", e => {
@@ -70,6 +71,21 @@ function toast(text, opts = {}) {
   box.replaceChildren(t);
   box._t = setTimeout(() => box.replaceChildren(), opts.ms || (opts.action ? 5000 : 2500));
 }
+/* ---------- Bộ đếm mềm cho ô chữ (người dùng 25/12: ghi chú ngắn, đủ hiểu) ----------
+   Ô có data-soft-max="160" + <small class="soft-count"> cùng khung: hiện "n/160 ký tự"; quá thì đổi màu, nhắc rút gọn.
+   Chỉ nhắc, KHÔNG chặn Lưu / không tự cắt chữ (ghi chú cũ có thể dài); ô trống không hiện số. edit.js thêm nút ✨ Rút gọn / ↺ Bản cũ (noteField). Cập nhật khi gõ và khi popup mở (showModal ở trên). CSS .soft-count (popups.css) */
+function softCount(el) {
+  const box = el.closest("label, div"), out = box?.querySelector(".soft-count"); if (!out) return;
+  const n = el.value.trim().length, max = +el.dataset.softMax;
+  out.textContent = !n ? "" : n > max ? `${n}/${max} ký tự — nên rút gọn cho dễ đọc` : `${n}/${max} ký tự`;
+  out.classList.toggle("over", n > max);
+  // nút của edit.js (nếu có): "✨ Rút gọn" khi quá dài, "↺ Bản cũ" khi chữ đang khác bản trước lúc rút gọn (el._orig)
+  const short = box.querySelector(".soft-short"), undo = box.querySelector(".soft-undo");
+  if (short) short.hidden = n <= max;
+  if (undo) undo.hidden = el._orig == null || el._orig === el.value;
+}
+document.addEventListener("input", e => { if (e.target.matches?.("[data-soft-max]")) softCount(e.target); });
+
 // iPhone (Safari): trang phải có bộ nghe touchstart thì nút mới nhận trạng thái :active khi chạm (hiệu ứng bấm trong base.css)
 document.addEventListener("touchstart", () => {}, { passive: true });
 

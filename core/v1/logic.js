@@ -88,12 +88,47 @@
   // giờ "HH:MM" ↔ số phút trong ngày
   const hhmmMin = t => { const m = String(t || "").match(/^(\d{1,2})[:h](\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
   const minHhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  // loại hoạt động đoán từ tên khung giờ: "meal" (ăn uống) | "cafe" | "sight" (tham quan / khác)
-  function slotKind(title) {
-    const t = String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+  // loại khung giờ đoán từ tên (người dùng yêu cầu 25/12: biểu tượng để phân biệt khung giờ khi nhìn lướt ở Lịch trình):
+  // "cafe" | "meal" | "sight" | "stay" | "move" | "shop" | "beach". Thứ tự kiểm tra quan trọng; "tham quan" không phải "quán" ăn.
+  // vd slotType("Ăn trưa đặc sản") → "meal"; slotType("Tham quan Phan Thiết") → "sight"; slotType("Lên đường về TP.HCM") → "move"
+  function slotType(title) {
+    const t = String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/tham quan/g, "thamquan");
     if (/\b(ca phe|cafe|coffee|tra sua)\b/.test(t)) return "cafe";
-    if (/\b(an|bua|com|bun|pho|quan|hai san|lau|nuong|banh|nha hang|buffet)\b/.test(t)) return "meal";
+    if (/\b(an|bua|com|bun|pho|quan|hai san|lau|nuong|banh|nha hang|buffet|kem)\b/.test(t)) return "meal";
+    if (/\b(thamquan|ngam|bao tang|thac|doi cat|lau dai|chua|nha tho|cong vien|check in|song ao)\b/.test(t)) return "sight";
+    if (/\b(nhan phong|tra phong|check ?out|resort|khach san|homestay|nghi trua|nghi ngoi)\b/.test(t)) return "stay";
+    if (/\b(len duong|khoi hanh|di chuyen|xuat phat|ve tp|ve sai gon|ve nha|xe khach|san bay|ra ga|dua don)\b/.test(t)) return "move";
+    if (/\b(mua|cho|dac san|qua|sieu thi)\b/.test(t)) return "shop";
+    if (/\b(bien|tam|lan|ca no|cano|bai)\b/.test(t)) return "beach";
     return "sight";
+  }
+  // loại cho gợi ý địa điểm (edit.js): "meal" | "cafe" | "sight" — dùng chung bộ từ khoá của slotType (trước 25/12 "Tham quan …" bị nhận là "meal")
+  const slotKind = title => { const k = slotType(title); return k === "meal" || k === "cafe" ? k : "sight"; };
+  // buổi trong ngày theo giờ "HH:MM" (vạch chia ở Lịch trình): Sáng < 11:00 ≤ Trưa < 14:00 ≤ Chiều < 18:00 ≤ Tối; không có giờ → null
+  function dayPart(time) {
+    const m = hhmmMin(time); if (m == null) return null;
+    return m < 11 * 60 ? "Sáng" : m < 14 * 60 ? "Trưa" : m < 18 * 60 ? "Chiều" : "Tối";
+  }
+  // tab Ảnh — lọc ảnh hoá đơn theo ngày / người chi (người dùng chọn 25/12). list: [{ day: số ngày | null, payer: id thành viên | null, … }];
+  // f: { day, payer } (null = không lọc). Ảnh không có ngày / người chi chỉ hiện khi không lọc theo mục đó.
+  function filterReceipts(list, f = {}) {
+    return list.filter(r => (f.day == null || r.day === f.day) && (f.payer == null || r.payer === f.payer));
+  }
+  // tách tên khoản thành loại bữa + tên quán: "Ăn tối Mr.Crab" → { tag: "Ăn tối", name: "Mr.Crab" } (thẻ hoá đơn tab Ảnh, thử 25/12).
+  // Chỉ tách các loại bữa / đồ uống quen thuộc ở đầu tên; không khớp → { tag: "", name: label }.
+  const LABEL_TAGS = ["Ăn sáng", "Ăn trưa", "Ăn tối", "Ăn khuya", "Ăn vặt", "Ăn nhẹ", "Cà phê", "Cafe", "Đồ uống", "Nhậu"];
+  function splitCostLabel(label) {
+    const s = String(label || "").trim();
+    for (const t of LABEL_TAGS) {
+      if (s.toLowerCase().startsWith(t.toLowerCase() + " ") && s.length > t.length + 1) return { tag: t, name: s.slice(t.length + 1).trim() };
+    }
+    return { tag: "", name: s };
+  }
+  // các ngày / người chi có ảnh, để dựng bộ lọc: { days: [1, 2, 3] (tăng dần), payers: [{ id, n }] (nhiều ảnh trước) }
+  function receiptFacets(list) {
+    const days = [...new Set(list.map(r => r.day).filter(d => d != null))].sort((a, b) => a - b);
+    const cnt = new Map(); list.forEach(r => { if (r.payer) cnt.set(r.payer, (cnt.get(r.payer) || 0) + 1); });
+    return { days, payers: [...cnt].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n) };
   }
   // chỗ trống trong một ngày: khoảng giữa các khung giờ (đã có giờ) dài ≥ minGap phút, cả đầu ngày (từ dayStart) và cuối ngày (tới dayEnd).
   // times: giờ các khung theo thứ tự (null = khung không có giờ, bỏ qua). Trả về [{ from, to, minutes, after (chỉ số khung đứng trước, -1 = đầu ngày), meal }]
@@ -185,6 +220,8 @@
       if (!d.slots.length) warnings.push({ line: d.line, msg: `Ngày ${d.n} chưa có khung giờ nào.` });
       for (let k = 1; k < d.slots.length; k++) if (d.slots[k].time < d.slots[k - 1].time) warnings.push({ line: d.slots[k].line, msg: `Ngày ${d.n}: ${d.slots[k].time} đứng sau ${d.slots[k - 1].time} (sẽ giữ đúng thứ tự đã viết).` });
       for (const sl of d.slots) if (sl.choices.length === 1) warnings.push({ line: sl.choices[0].line, msg: `Khung ${sl.time} chỉ có 1 lựa chọn.` });
+      for (const sl of d.slots) for (const x of [sl, ...sl.choices]) if (x.note.length > NOTE_SHORT)
+        warnings.push({ line: x.line, msg: `Ghi chú dài ${x.note.length} ký tự — nên rút gọn còn ~${NOTE_SHORT} (1–2 câu) cho dễ đọc.` });
     }
     days.sort((a, b) => a.n - b.n);
     return { days, errors, warnings };
@@ -371,7 +408,58 @@
     return today < r.start ? "upcoming" : today > r.end ? "done" : "ongoing";
   }
 
-  const api = { MONEY_PRESETS, shareSlotText, shareDayText, dateRangeOf, tripStatus, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  // ghi chú khung giờ / lựa chọn nên ngắn, đủ hiểu (người dùng yêu cầu 25/12: "dài quá user cũng không đọc"): tối đa ~160 ký tự (1–2 câu),
+  // không nhắc lại địa chỉ / giá / giờ mở cửa đã có ô riêng. Dùng chung cho mẫu prompt AI, lưu ý khi dán, bộ đếm ở hộp sửa (chỉ nhắc, không chặn / không cắt).
+  const NOTE_SHORT = 160;
+  // ghi chú dài → các ý để hiện dạng danh sách (quy tắc dự án: ghi chú dài nhiều ý viết dạng list — người dùng yêu cầu 25/12 làm tự động).
+  // Trả về mảng ý (chữ giữ nguyên, chỉ bỏ khoảng trắng thừa); ghi chú ngắn (≤ opts.min ký tự, mặc định 110) hoặc chỉ một câu → [text].
+  //  1. Có xuống dòng sẵn (dòng có thể bắt đầu bằng -, •, *, ·) thì mỗi dòng một ý, giữ nguyên.
+  //  2. Không thì tách theo câu: . ! ? … (có thể kèm ) ” " ' phía sau) + khoảng trắng + chữ hoa / số / emoji / ngoặc mở.
+  //     Không tách: trong ngoặc ( ), trước dấu chấm là viết tắt (TP, Tp, v.v, vd, St, Mr, Dr, Q, P, một chữ cái…), chữ sau là chữ thường.
+  //     Số thập phân / giờ / ngày (4,5 · 7:30 · 17/12 · 100.000) không có khoảng trắng sau dấu nên không bị tách.
+  //  3. (chỉ khi tách theo câu) ý quá ngắn (< 20 ký tự) gộp vào ý trước.
+  // vd noteParts("Nhận phòng từ 13:00 đến 18:00. Cất đồ, nghỉ ngơi. Khoảng 16:30 chuẩn bị đi ngắm hoàng hôn ở Dốc Hoàng Hôn gần resort.")
+  //   → ["Nhận phòng từ 13:00 đến 18:00.", "Cất đồ, nghỉ ngơi. Khoảng 16:30 …"] (ý "Cất đồ, nghỉ ngơi." ngắn → gộp)
+  const ABBR = /(?:^|[\s(])(?:TP|Tp|tp|TX|St|Mr|Ms|Dr|ThS|PGS|GS|vd|VD|v\.v|Q|P|[A-ZĐ])$/;
+  const isUpper = c => c !== c.toLowerCase() && c === c.toUpperCase();
+  const isStart = c => isUpper(c) || /[\d("“'\[]/.test(c) || /\p{Extended_Pictographic}/u.test(c);
+  function noteParts(text, opts = {}) {
+    const min = opts.min ?? 110, t = String(text || "").replace(/[ \t]+/g, " ").trim();
+    if (!t) return [];
+    // gạch đầu dòng chỉ tính ở đầu dòng ("Hàm Tiến · 🕒 09:00" giữa dòng là dấu ngăn, không phải gạch đầu dòng)
+    const lines = t.split("\n").map(x => x.replace(/^\s*[-•*·]\s+/, "").trim()).filter(Boolean);
+    if (lines.length > 1) return lines;   // người nhập đã xuống dòng: giữ đúng từng dòng, không gộp
+    if (t.length <= min) return [t];
+    const parts = [];
+    let start = 0, depth = 0;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === "(" || c === "[") depth++;
+      else if ((c === ")" || c === "]") && depth > 0) depth--;
+      if (depth || !/[.!?…]/.test(c)) continue;
+      let j = i + 1;
+      while (j < t.length && /[)\]”"'’]/.test(t[j])) j++;   // dấu đóng ngoặc / nháy ngay sau dấu chấm câu
+      if (t[j] !== " " || !isStart([...t.slice(j + 1, j + 3)][0] || "")) continue;
+      if (c === "." && ABBR.test(t.slice(Math.max(0, i - 6), i))) continue;
+      parts.push(t.slice(start, j).trim()); start = j + 1; i = j;
+    }
+    parts.push(t.slice(start).trim());
+    const merged = [];   // ý quá ngắn gộp vào ý trước (ý đầu quá ngắn thì gộp với ý sau)
+    for (const p of parts.filter(Boolean)) { if (merged.length && p.length < 20) merged[merged.length - 1] += " " + p; else merged.push(p); }
+    if (merged.length > 1 && merged[0].length < 20) merged.splice(0, 2, merged[0] + " " + merged[1]);
+    return merged.length > 1 ? merged : [t];
+  }
+
+  // nhãn trước dấu ":" của một ý ghi chú để in đậm cho dễ đọc (người dùng yêu cầu 25/12): "Vì sao chọn: hải sản…" → { label: "Vì sao chọn", rest: "hải sản…" }.
+  // Chỉ nhận khi phần trước ":" dài 2–40 ký tự, không chứa ":" / dấu câu kết thúc câu, không kết thúc bằng chữ số (giờ "16:30", "09:00–23:00"),
+  // và sau ":" là khoảng trắng + nội dung. Không phải nhãn → null.
+  function noteLabel(part) {
+    const m = String(part || "").match(/^([^:.!?\n]{2,40}?):\s+(\S[\s\S]*)$/);
+    if (!m || /\d\s*$/.test(m[1])) return null;
+    return { label: m[1].trim(), rest: m[2] };
+  }
+
+  const api = { MONEY_PRESETS, NOTE_SHORT, shareSlotText, shareDayText, noteParts, noteLabel, dateRangeOf, tripStatus, slotType, dayPart, filterReceipts, receiptFacets, splitCostLabel, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

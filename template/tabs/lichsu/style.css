@@ -1,15 +1,12 @@
 /* tab Lịch sử — nhật ký sửa đổi của chuyến (db/045; vẽ bằng renderHistory trong core/v1/edit.js, chỉ editor).
    Nạp khi mở tab lần đầu (ensureTab), sau CSS dùng chung. Bản này giống nhau ở trips/<chuyến>/tabs/lichsu, template/tabs/lichsu, chuyen/tabs/lichsu. */
 
-/* bộ lọc: 2 ô một hàng, hàng chip khu vực cuộn ngang được */
+/* bộ lọc: ô chọn 2 ô một hàng (Thời gian · Người sửa, Khu vực · Thao tác), Tìm chữ cả hàng */
 .hs-filters { display: grid; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .hs-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hs-row[hidden] { display: none; }
 .hs-f { display: grid; gap: 4px; min-width: 0; font-size: var(--fs-sm); }
 .hs-f select, .hs-f input { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
-.hs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.hs-area { padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
-.hs-area.on { border-color: var(--sea); background: var(--sea-soft); color: var(--text); font-weight: var(--fw-bold); }
 
 /* danh sách theo ngày; mỗi mục bấm để xem chi tiết */
 .hs-count { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }

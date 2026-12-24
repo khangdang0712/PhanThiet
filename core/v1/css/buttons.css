@@ -15,7 +15,10 @@ button.btn-map:disabled { opacity: .6; cursor: progress; }
 .place .btn-map { margin-top: 8px; }
 .rb-actions .btn-map { margin-top: 0; }
 
-/* lựa chọn chỉ đường trong bảng khung giờ: nút 🧭 Chỉ đường (trong trang) và 📍 Mở Google Maps cạnh nhau */
-.panel-dirs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-.panel-dirs .btn-map { margin-top: 8px; }
+/* hàng nút ngay dưới ảnh trong khung giờ đang mở (app.js panelBody, gọn lại 25/12): 🧭 Chỉ đường (nút chính) · 📍 Google Maps */
+.panel-dirs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.panel-dirs .pd-btn { display: inline-flex; align-items: center; gap: 4px; height: 34px; margin: 0; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-decoration: none; box-shadow: none; }
+.panel-dirs .pd-main { border-color: transparent; background: var(--sea); color: var(--on-sea); }
+@media (max-width: 360px) { .panel-dirs .gm-long { display: none; } }   /* màn hẹp: "📍 Maps" để hai nút nằm một hàng */
 .stop-map { margin-left: 6px; text-decoration: none; }

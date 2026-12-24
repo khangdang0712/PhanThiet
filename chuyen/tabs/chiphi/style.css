@@ -11,9 +11,13 @@
 .cf-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 14px; padding: 10px 10px 10px 14px;
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
 .cf-total { display: grid; min-width: 0; }
-.cf-total small { color: var(--muted); font-size: var(--fs-xs); }
+.cf-total small { overflow: hidden; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; text-overflow: ellipsis; }
 .cf-total b { color: var(--text); font-size: var(--fs-lg); white-space: nowrap; }
 .cost-filter .cf-pick { flex: 0 1 auto; min-width: 0; }
+/* dòng nhắc đầu các phần bị lọc theo "Chi phí của" (chuyển tiền, chi tiết từng khoản, phiếu chuyển khoản) + nút Bỏ lọc */
+.cf-note { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-xs); }
+.cf-note b { color: var(--text); }
+.cf-clear { padding: 2px 0; border: 0; background: none; color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
 
 .cost-mode { display: inline-flex; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); }
 /* Ước tính | Thực tế nằm hàng riêng (trước chuyến): kéo hết chiều ngang, hai nút chia đôi (người dùng yêu cầu 23/12) */
@@ -29,13 +33,18 @@
 /* điện thoại: ô "Xem cho" hẹp lại để thanh tổng vẫn một hàng */
 @media (max-width: 480px) {
   .cost-filter .cf-row { gap: 6px; }
-  .cost-filter .sum-pick select { max-width: 128px; padding: 8px 22px 8px 9px; }
+  .cost-filter .sum-pick select { max-width: 142px; padding: 8px 22px 8px 9px; }
+  .cost-filter .sel.has select { padding-right: 32px; }   /* chừa chỗ nút ✕ (thay mũi tên khi đã chọn một người): tên không chui dưới ✕ */
 }
 
 /* màn hình rất hẹp (≈320px): nút Ước tính | Thực tế vẫn cùng một hàng */
 @media (max-width: 380px) {
   .cost-filter .cf-row > .cost-mode { min-width: 0; }
   .cost-filter .cost-mode button { padding: 6px 10px; font-size: var(--fs-xs); white-space: nowrap; }
+  /* thanh tổng: bớt khoảng trống để "Cả nhóm …" một dòng và tên dài (vd Phương Quỳnh) không bị cắt trong ô Xem cho */
+  .cf-bar { gap: 8px; padding-left: 12px; }
+  .cost-filter .sum-pick select { padding-left: 8px; }
+  .cost-filter .sel.has select { padding-right: 30px; }
 }
 
 /* tiêu đề nhỏ: "Sửa khoản ước tính", "Bảng quyết toán 10 thành viên" */
@@ -67,13 +76,12 @@
 .ed-h-txt b { font-size: var(--fs-base); text-transform: uppercase; letter-spacing: .06em; }
 .ed-h-txt small { padding-left: 1.1em; color: var(--muted); font-size: var(--fs-xs); font-weight: normal; }
 .ed-head .cost-add { flex: none; padding: 7px 12px; border-color: transparent; border-radius: var(--r-pill); background: var(--sea); color: var(--on-sea); white-space: nowrap; }
-/* màn hẹp (≈320px): nút chỉ ghi "＋ Thêm", ô Xem cho hẹp lại để tiêu đề / tổng không xuống dòng */
+/* màn hẹp (≈320px): nút chỉ ghi "＋ Thêm" để tiêu đề không xuống dòng */
 @media (max-width: 400px) {
   .ed-head { gap: 6px; padding-left: 12px; }
   .ed-head .add-more { display: none; }
   .ed-head .cost-add { padding: 7px 10px; }
   .ed-h-txt b { letter-spacing: .02em; }
-  .cost-filter .sum-pick select { max-width: 112px; }
 }
 .cg-toggle-all, .ed-toggle, .ed-fold-btn { padding: 4px 0; border: 0; background: none; color: var(--sea);
   font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
@@ -126,6 +134,8 @@ button.ed-item { cursor: pointer; }
 .ed-sub { grid-area: sub; min-width: 0; color: var(--muted); font-size: var(--fs-xs); }
 .ed-item > b { grid-area: amt; text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .ed-per { grid-area: per; color: var(--sea); font-size: var(--fs-xs); }
+.ed-per.ed-mine { color: var(--muted); }   /* "Phần của X: …" khi lọc Chi phí của */
+.ed-per.ed-mine b { color: var(--text); }
 .ed-who-m { color: var(--who); font-size: var(--fs-xs); }
 .ed-who { display: none; }
 /* nút Nhân bản (⧉) và Xoá (🗑) bên phải mỗi khoản */
@@ -329,9 +339,7 @@ button.ed-item { cursor: pointer; }
 .settle-box { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
 .settle-box h4 { margin: 0 0 8px; font-size: var(--fs-base); }
 .settle-box p { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
-.settle-box ul.settle-how { margin: 0 0 14px; padding: 0 0 0 20px; color: var(--text); font-size: var(--fs-base); line-height: 1.6; text-align: left; }
-.settle-box ul.settle-how li + li { margin-top: 6px; }
-.settle-how b { color: var(--sea); font-weight: var(--fw-bold); }
+.settle-how { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }   /* "Đã trừ tiền cọc" dưới tiêu đề */
 
 .settle-groups { display: grid; gap: 12px; }
 @media (min-width: 640px) { .settle-groups { grid-template-columns: 1fr 1fr; align-items: start; } }
@@ -381,8 +389,6 @@ button.ed-item { cursor: pointer; }
 .formula-parts .fp-name, .formula-unused .fp-name { color: var(--sea); font-weight: var(--fw-bold); }
 
 
-/* icon người chi: tô theo màu chữ bên cạnh */
-.ico-person { width: 1em; height: 1em; vertical-align: -0.125em; fill: currentColor; }
 
 /* ======================================================================
    7. Dạng cũ khi chuyến không có Supabase (đọc từ Google Sheet / data.js):

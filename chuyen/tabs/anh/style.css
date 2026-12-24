@@ -1,15 +1,43 @@
-/* tab Ảnh: hoá đơn theo nhóm */
-.rc-group { margin: 0 0 22px; }
-.rc-group-title { margin: 0 0 8px; font-size: var(--fs-base); }
+/* tab Ảnh: ảnh theo nhóm (hoá đơn từng nhóm chi phí, ảnh chuyến đi) — mỗi nhóm gập / mở được (details.ph-group) */
+/* bộ lọc: hai ô chọn Ngày | Người chi chia đôi một hàng (người dùng chọn select box 25/12) */
+.ph-filter { display: flex; gap: 8px; margin: 0 0 10px; }
+.ph-pick { display: flex; flex: 1 1 0; min-width: 0; }
+.ph-pick .sel { flex: 1 1 auto; min-width: 0; }
+.ph-pick select { min-width: 0; padding-left: 10px; font-size: var(--fs-sm); }
+.ph-pick:has(#ph-payer) { flex-grow: 1.15; }   /* tên người chi dài hơn "Ngày n": ô rộng hơn một chút (320px vẫn đủ "Phương Quỳnh") */
+.ph-pick .sel.has select { padding-right: 32px; }   /* chừa chỗ nút ✕ khi đã chọn */
+.ph-empty { margin: 8px 0 16px; color: var(--muted); font-size: var(--fs-sm); }
+.ph-clear { margin-left: 4px; padding: 4px 0; border: 0; background: none; color: var(--sea); font: inherit; font-weight: var(--fw-bold); cursor: pointer; }
+.ph-tools { display: flex; justify-content: flex-end; margin: 0 0 2px; }
+.ph-tools .cg-toggle-all { padding: 4px 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.ph-group { margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.ph-group[open] { padding-bottom: 14px; }
+.rc-group-title { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 8px 0; font-size: var(--fs-base); font-weight: var(--fw-bold); list-style: none; cursor: pointer; }
+.rc-group-title::-webkit-details-marker { display: none; }
+.rc-group-title::after { content: "▾"; margin-left: auto; color: var(--muted); transition: rotate .2s; }
+.ph-group:not([open]) > .rc-group-title::after { rotate: -90deg; }
 .rc-group-title small { font-weight: var(--fw-regular); color: var(--muted); }
-.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.ph-group > .rc-grid, .ph-group > .photo-grid { margin-top: 4px; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
 .rc-cell { padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); cursor: zoom-in; }
 .rc-cell { display: flex; flex-direction: column; text-align: left; color: var(--text); font: inherit; }
+/* hàng đầu thẻ, phía trên ảnh (người dùng chọn 25/12): loại bữa ("Ăn tối", tách từ tên khoản) bên trái, "Ngày n" bên phải (đối chiếu bộ lọc ngày).
+   Luôn có hàng này (kể cả khoản không có loại bữa) để các thẻ cùng hàng thẳng nhau */
+.rc-head { display: flex; align-items: center; gap: 3px; min-height: 28px; padding: 4px 5px; border-bottom: 1px solid var(--line); font-size: var(--fs-xs); line-height: 1.3; }
+.rc-head b { overflow: hidden; font-weight: var(--fw-bold); white-space: nowrap; text-overflow: ellipsis; }
+/* "Ngày n": nhãn tròn màu nhấn --sea / --on-sea (đọc rõ ở mọi bảng màu, nền sáng / tối). Người dùng 25/12 đã thử chữ nhạt, chữ đậm,
+   nhãn nổi trong ảnh rồi chọn lại kiểu này. Lề 5px, cách 3px: "Ăn trưa" + "Ngày 1" vừa 3 cột ở 375px */
+.rc-day { flex: 0 0 auto; margin-left: auto; padding: 1px 5px; border-radius: var(--r-pill); background: var(--sea); color: var(--on-sea);
+  font-weight: var(--fw-bold); white-space: nowrap; }
 .rc-cell img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
 /* nhãn dưới ảnh: ảnh này là hoá đơn của khoản nào (tên khoản, số tiền) */
-.rc-cap { display: grid; gap: 1px; padding: 5px 6px 6px; border-top: 1px solid var(--line); font-size: var(--fs-xs); line-height: 1.3; }
-.rc-cap b { font-weight: var(--fw-bold); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rc-cap small { color: var(--muted); }
+.rc-cap { display: grid; gap: 3px; padding: 7px 6px 8px; border-top: 1px solid var(--line); font-size: var(--fs-xs); line-height: 1.3; }
+/* tên quán (đã tách loại bữa lên ảnh) một dòng, dài thì "…" (tên đầy đủ ở tiêu đề khi mở ảnh) → các thẻ cùng hàng thẳng nhau */
+.rc-name { overflow: hidden; font-size: var(--fs-sm); font-weight: var(--fw-bold); white-space: nowrap; text-overflow: ellipsis; }
+.rc-amt { color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-amt small { color: var(--muted); font-size: var(--fs-xs); }
+.rc-cap .rc-meta { overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }   /* 👤 người chi — đối chiếu bộ lọc */
+.rc-meta .ico-person { width: .9em; height: .9em; margin-right: 2px; }   /* 3 cột ở 375px: "👤 Phương Quỳnh" vừa một dòng */
 /* ===== Tab ảnh sau chuyến đi ===== */
 .photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-radius: var(--r-md); overflow: hidden; }
 @media (min-width: 600px) { .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

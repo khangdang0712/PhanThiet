@@ -92,6 +92,17 @@ footer { color: var(--muted); font-size: var(--fs-sm); text-align: center; margi
 .note p { margin: 0; }
 .note.clamp p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .note.clamp.open p { display: block; }
+/* ghi chú nhiều ý dạng danh sách (app.js noteHtml + logic.js noteParts, quy tắc dự án 25/12); "Xem thêm": quá 3 ý thì ẩn từ ý thứ 4 */
+.note-list { margin: 0; padding-left: 1.15em; }
+.note-list li + li { margin-top: 3px; }
+.note-list li::marker { color: var(--muted); }
+.note.clamp .note-list li:nth-child(n+4) { display: none; }
+.note.clamp.open .note-list li { display: list-item; }
+.note-lines > span { display: block; }   /* kiểu trong dòng: mỗi ý một dòng có "•" */
+.note-lines > span::before { content: "• "; color: var(--muted); }
+.note-k { color: var(--text); font-weight: var(--fw-bold); }   /* nhãn trước ":" trong ghi chú (logic.js noteLabel) */
+/* icon người chi (PERSON_ICO, app.js): tô theo màu chữ bên cạnh — dùng ở tab Chi phí và tab Ảnh */
+.ico-person { width: 1em; height: 1em; vertical-align: -0.125em; fill: currentColor; }
 .more { margin-top: 2px; padding: 4px 0; border: 0; background: none; color: var(--sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 .info { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--warn); }
 .zoom-hint {
