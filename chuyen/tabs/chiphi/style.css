@@ -83,8 +83,8 @@
 /* khung "Bảng quyết toán n thành viên" (tiêu đề + Chú thích + bảng / thẻ): tiêu đề nhỏ đậm màu nhấn như .cf-bar / .settle-box;
    viền của khung làm luôn viền trái (màu nhấn) / phải / dưới của bảng (người dùng chọn 25/12): bảng + ô Chú thích sát 2 mép, bỏ viền riêng
    (rule sát mép đặt sau ".settle-view .table-wrap.desk" ở mục Chú thích để thắng thứ tự) */
-.settle-sheet { overflow: hidden; padding: 10px 0 0; border: 1px solid var(--line); border-left: 2px solid var(--sea);   /* chỉ viền trái màu 2px (khung khác 3px); trên / phải / dưới viền mảnh thường (người dùng thử viền cam trên + dưới rồi bỏ 25/12) */
-  border-radius: var(--r-md);
+.settle-sheet { overflow: hidden; padding: 10px 0 0; border: 1px solid var(--line); border-left: 3px solid var(--sea);   /* chỉ viền trái màu 3px như các khung khác; trên / phải / dưới viền mảnh thường (người dùng thử viền cam trên + dưới rồi bỏ 25/12) */
+  border-radius: 0 var(--r-md) var(--r-md) 0;   /* thử: góc vuông phía viền cam (người dùng 25/12) */
   background: var(--surface); box-shadow: var(--shadow); }
 .settle-sheet > .cost-h { padding: 0 12px; color: var(--sea); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 
