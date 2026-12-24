@@ -8,12 +8,43 @@
    ====================================================================== */
 .cost-filter .cf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 10px; }
 /* thanh tổng: trái = tổng chi + số người, phải = ô "Xem cho" (cùng khung với các mục gập bên dưới) */
-.cf-bar { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin: 8px 0 14px; padding: 10px 10px 10px 14px;
-  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
-.cf-total { display: grid; align-content: space-between; min-width: 0; }   /* cao bằng ô bên phải: nhãn trên cùng thẳng hàng "Chi phí của", số tiền dưới (người dùng 25/12) */
-.cf-total small { overflow: hidden; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; text-overflow: ellipsis; }
-.cf-total b { color: var(--text); font-size: var(--fs-lg); white-space: nowrap; }
-.cost-filter .cf-pick { flex: 0 1 auto; min-width: 0; }
+.cf-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 10px; row-gap: 2px; margin: 8px 0 14px; padding: 10px 10px 10px 14px;
+  border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }   /* viền trái 3px như mọi khung (người dùng 25/12) */
+/* khung đầu tab (app.js costHeadCard, gộp ô tổng + thẻ "Của bạn" 25/12): nhãn + số tiền bên trái, ô "Chi phí của" bên phải (2 hàng đầu),
+   nút ⓘ cạnh số tiền mở popup cách tính, dòng "Chuyển cho …" trải hết bề ngang (tối giản 25/12). Viền trái theo trạng thái: cần đóng (cam) / được hoàn lại (xanh) / giữ tiền (nhấn) */
+/* màu nổi bật (người dùng yêu cầu 25/12): nhãn, số tiền theo màu khung; "Chuyển cho …" chữ đậm, tên người là nhãn nền --sea-soft (--who trùng màu chữ ở vài bảng màu); "Chi phí của" màu nhấn */
+.cf-lbl { grid-column: 1; grid-row: 1; color: var(--sea); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.cf-amt { grid-column: 1; grid-row: 2; align-self: end; display: flex; align-items: center; gap: 6px; color: var(--text); font-size: var(--fs-lg); font-weight: var(--fw-bold); white-space: nowrap; }
+.cost-filter .cf-pick { grid-column: 2; grid-row: 1 / span 2; min-width: 0; }
+.cf-who, .cf-bar .pay-wait, .cf-pay { grid-column: 1 / -1; }
+.cf-who { margin-top: 4px; color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.cf-name { padding: 1px 7px; border-radius: var(--r-pill); background: var(--sea-soft); color: var(--sea); white-space: nowrap; }
+.cf-bar .sum-pick .sp-lbl { color: var(--sea); font-weight: var(--fw-bold); }
+/* nút ⓘ "Xem cách tính": vòng tròn nhỏ màu nhấn cạnh số tiền (người dùng thu nhỏ 25/12); vùng bấm vô hình nới 10px mỗi phía (~38px) */
+.cf-how { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--sea); border-radius: 50%;
+  background: none; color: var(--sea); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1; cursor: pointer; }
+.cf-how::before { inset: -10px; }
+.cf-pay { justify-self: start; margin-top: 6px; padding: 7px 12px; border: 0; border-radius: var(--r-pill); background: var(--sea); color: var(--on-sea); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.cf-card.owe { border-left-color: var(--warn); }
+.cf-card.refund { border-left-color: var(--ok); }
+.cf-all, .cf-card.hold { border-left-color: var(--sea); }
+.cf-card.hold .cf-amt { color: var(--sea); }
+/* "Tất cả": tổng tiền màu chữ chính — không trùng màu nhấn (nhãn, "Chi phí của") hay cam / xanh của dòng số người (người dùng yêu cầu 25/12) */
+.cf-all .cf-amt { color: var(--text); }
+.cf-card.owe :is(.cf-lbl, .cf-amt) { color: var(--warn); }
+.cf-card.refund :is(.cf-lbl, .cf-amt) { color: var(--ok); }
+/* "Tất cả": số người cần nộp (cam) / được trả lại (xanh) cùng màu thẻ người */
+.cf-owe, .cf-back { font-weight: var(--fw-bold); }
+.cf-owe { color: var(--warn); }
+.cf-back { color: var(--ok); }
+/* màn hình rộng (tablet, máy tính): 3 cột — nhãn + số tiền | dòng "Chuyển cho …" ở giữa (đường kẻ ngăn) | ô "Chi phí của" bên phải;
+   khung còn 2 hàng, không trống giữa. Điện thoại giữ bố cục 2 cột ở trên */
+@media (min-width: 600px) {
+  .cf-bar { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 12px 14px 12px 16px; }
+  .cf-lbl, .cf-amt { grid-column: 1; }
+  .cf-who { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; display: flex; align-items: center; margin: 0; padding-left: 16px; border-left: 1px solid var(--line); }
+  .cost-filter .cf-pick { grid-column: 3; }
+}
 /* dòng nhắc đầu các phần bị lọc theo "Chi phí của" (chuyển tiền, chi tiết từng khoản, phiếu chuyển khoản) + nút Bỏ lọc */
 .cf-note { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-xs); }
 .cf-note b { color: var(--text); }
@@ -42,13 +73,20 @@
   .cost-filter .cf-row > .cost-mode { min-width: 0; }
   .cost-filter .cost-mode button { padding: 6px 10px; font-size: var(--fs-xs); white-space: nowrap; }
   /* thanh tổng: bớt khoảng trống để "Cả nhóm …" một dòng và tên dài (vd Phương Quỳnh) không bị cắt trong ô Xem cho */
-  .cf-bar { gap: 8px; padding-left: 12px; }
+  .cf-bar { column-gap: 8px; padding-left: 12px; }
   .cost-filter .sum-pick select { padding-left: 8px; }
   .cost-filter .sel.has select { padding-right: 30px; }
 }
 
 /* tiêu đề nhỏ: "Sửa khoản ước tính", "Bảng quyết toán 10 thành viên" */
 .cost-h { margin: 0 0 10px; color: var(--text); font-size: var(--fs-base); }
+/* khung "Bảng quyết toán n thành viên" (tiêu đề + Chú thích + bảng / thẻ): tiêu đề nhỏ đậm màu nhấn như .cf-bar / .settle-box;
+   viền của khung làm luôn viền trái (màu nhấn) / phải / dưới của bảng (người dùng chọn 25/12): bảng + ô Chú thích sát 2 mép, bỏ viền riêng
+   (rule sát mép đặt sau ".settle-view .table-wrap.desk" ở mục Chú thích để thắng thứ tự) */
+.settle-sheet { overflow: hidden; padding: 10px 0 0; border: 1px solid var(--line); border-left: 2px solid var(--sea);   /* chỉ viền trái màu 2px (khung khác 3px); trên / phải / dưới viền mảnh thường (người dùng thử viền cam trên + dưới rồi bỏ 25/12) */
+  border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--shadow); }
+.settle-sheet > .cost-h { padding: 0 12px; color: var(--sea); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 
 /* ======================================================================
    2. Mục gập lớn: QUYẾT TOÁN, CHI TIẾT TỪNG KHOẢN (và khung Chú thích dùng chung class)
@@ -247,6 +285,15 @@ button.ed-item { cursor: pointer; }
 .settle-view .how-row > .how-fold { margin: 0; border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .settle-view[data-view="cards"] .how-row > .how-fold { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .settle-view .table-wrap.desk { border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
+/* trong khung Bảng quyết toán: ô Chú thích + bảng sát 2 mép và đáy khung (viền khung thay viền trái / phải / dưới của bảng,
+   người dùng chọn 25/12 — trước đó đáy có 2 vạch chồng nhau + khoảng trống) */
+.settle-sheet .how-row > .how-fold, .settle-sheet > .table-wrap.desk { border-left: 0; border-right: 0; border-radius: 0; }
+.settle-sheet > .table-wrap { margin-bottom: 0; border-bottom: 0; }
+@media (max-width: 560px) {   /* cùng mốc với khối Bảng | Thẻ ở trên */
+  /* dạng Thẻ (điện thoại): thẻ và ô Chú thích là khung riêng → chừa lề 2 bên, giữ đủ viền */
+  .settle-view[data-view="cards"] .settle-sheet .how-row > .how-fold { margin: 0 10px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+  .settle-sheet > .settle-cards { margin-bottom: 0; padding: 0 10px 10px; }
+}
 
 /* --- bảng (dùng chung cho bảng thành viên và bảng chia khoản) --- */
 .split-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: var(--fs-sm); }
@@ -336,57 +383,70 @@ button.ed-item { cursor: pointer; }
 /* ======================================================================
    5. Chuyển tiền để quyết toán: nhóm "Nộp cho …" và "… trả lại" gập / mở được
    ====================================================================== */
-.settle-box { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
-.settle-box h4 { margin: 0 0 8px; font-size: var(--fs-base); }
+/* cùng kiểu khung đầu tab .cf-bar (người dùng yêu cầu 25/12): viền trái màu nhấn, tiêu đề nhỏ đậm màu nhấn */
+.settle-box { margin: 14px 0 0; padding: 10px 10px 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--sea); border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--shadow); }
+.settle-box h4 { margin: 0 0 10px; color: var(--sea); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .settle-box p { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .settle-how { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }   /* "Đã trừ tiền cọc" dưới tiêu đề */
 
-.settle-groups { display: grid; gap: 12px; }
+.settle-groups { display: grid; gap: 8px; }
 @media (min-width: 640px) { .settle-groups { grid-template-columns: 1fr 1fr; align-items: start; } }
-.settle-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.settle-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px;
+/* nhóm "Nộp cho …" (cam như "cần nộp") / "… trả lại" (xanh như "được trả lại"): nền thường, viền mảnh, chữ + số theo màu nhóm
+   (người dùng bỏ viền trái màu 25/12). Ghi trên .settle-groups (2 lớp) để thắng .cost-group (khung gập chung, nạp sau) */
+.settle-groups .settle-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); }
+/* đầu nhóm 2 hàng như khung đầu tab: tên nhóm cả hàng trên; hàng dưới "6 người" trái, số tiền phải (không ngắt dòng ở 320px).
+   Ghi ".settle-group > .settle-head" (0,2,0) để thắng ".cost-group > summary { display: flex }" (0,1,1) của khung gập chung */
+.settle-group > .settle-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; row-gap: 2px; padding: 10px 12px;
   font-size: var(--fs-sm); font-weight: var(--fw-bold); list-style: none; cursor: pointer; }
 .settle-head b { font-variant-numeric: tabular-nums; }
 .settle-head::-webkit-details-marker { display: none; }
-.settle-head::before { content: "›"; display: inline-block; margin-right: 8px; color: currentColor; font-size: 18px; line-height: 1; transition: transform .15s; }
+.settle-head::before { content: "›"; grid-row: 1 / span 2; align-self: center; display: inline-block; color: currentColor; font-size: 18px; line-height: 1; transition: transform .15s; }
 .settle-group[open] > .settle-head::before { transform: rotate(90deg); }
-.settle-head > span { flex: 1 1 auto; min-width: 0; }
-.settle-group.pay .settle-head { background: var(--sea-soft); color: var(--sea); }
-.settle-group.back .settle-head { background: var(--ok-soft); color: var(--ok); }
+.settle-head > .sh-t { grid-column: 2 / -1; min-width: 0; }
+.settle-head > small { grid-column: 2; color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }   /* "6 người" */
+.settle-head > b { grid-column: 3; font-size: var(--fs-base); white-space: nowrap; }
+.settle-group.pay .settle-head { color: var(--warn); }
+.settle-group.back .settle-head { color: var(--ok); }
 
 .settle-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .settle-group .settle-list { padding: 4px 12px; }
 .settle-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .settle-list li:last-child { border-bottom: 0; }
-/* popup "Chi phí chung": danh sách dài (14+ khoản) → dòng thấp, chữ nhỏ để vừa một màn hình điện thoại */
-#common-dlg .settle-list li { padding: 3px 0; font-size: var(--fs-xs); line-height: 1.3; }
-#common-dlg .settle-list li.spent-total { padding: 5px 0; font-size: var(--fs-sm); }
-#common-dlg h3 { margin-bottom: 6px; }
-/* dòng Tổng nổi bật (cùng kiểu "Tổng hoá đơn" ở popup cách tính) */
-#common-dlg .settle-list li.common-total { margin-top: 4px; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: var(--sea-soft); font-weight: var(--fw-bold); }
-#common-dlg .settle-list li.common-total b { color: var(--sea); }
 .settle-list .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ======================================================================
    6. Popup cách tính và mã QR chuyển khoản
    ====================================================================== */
-.formula-big { margin: 4px 0 10px; color: var(--text); font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.5; }
-.formula-steps { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--sea-soft); color: var(--text);
-  font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.6; font-variant-numeric: tabular-nums; }
-.formula-steps b { color: var(--sea); font-weight: var(--fw-bold); }
-.formula-parts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.formula-parts li { display: flex; justify-content: space-between; gap: 12px; color: var(--text); font-size: var(--fs-base); }
-.formula-parts b { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
-/* từng món của khoản chia theo món: chữ nhỏ hơn cho gọn (tên món + VAT thường dài) */
-.formula-parts li.fp-line { font-size: var(--fs-sm); line-height: 1.35; }
-/* dòng tổng (vd "Tổng các khoản"): nổi bật (nền nhạt + chữ màu nhấn) để tách khỏi danh sách món */
-.formula-parts li.fp-total { margin-top: 4px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sea-soft); font-weight: var(--fw-bold); }
-.formula-parts li.fp-total b { color: var(--sea); }
-.formula-dep { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
-/* "… không dùng:" — danh sách món người này không dùng, mỗi món một dòng */
-.formula-unused { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
-/* tên món (phần trước dấu ngoặc) trong popup cách tính: màu nhấn, đậm */
-.formula-parts .fp-name, .formula-unused .fp-name { color: var(--sea); font-weight: var(--fw-bold); }
+/* Mọi popup giải thích số tiền (calcSheet / calcDlg trong app.js — người dùng yêu cầu 25/12: cùng một kiểu, dễ nhìn, không rối):
+   cách tính Cần đóng / Hoàn lại, Chi phí chung, khoản riêng, Tổng/người, danh sách khoản chung / ứng trước / không góp / cột gộp.
+   Bảng đơn giản (bỏ cột dấu = ÷ và khung nền kết quả 25/12): nhãn + chữ phụ | số thẳng cột phải ("−" trước số bị trừ);
+   chỉ 3 lớp màu: chữ thường, chữ phụ (--muted), số kết quả theo trạng thái. */
+.calc-dlg h3 { margin-bottom: 8px; }
+.calc-sheet { margin: 0; padding: 0; list-style: none; }
+.cs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; padding: 6px 0;
+  color: var(--text); font-size: var(--fs-base); line-height: 1.35; }
+.cs-lbl { min-width: 0; overflow-wrap: anywhere; }
+.cs-lbl > small { display: block; margin-top: 1px; color: var(--muted); font-size: var(--fs-xs); }
+.cs-lbl .col-note-txt { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-xs); }
+.cs-v { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* danh sách khoản (có thể 14+ dòng): dòng thấp, chữ nhỏ, kẻ mờ giữa các dòng để vừa một màn hình điện thoại */
+.cs-small { padding: 3px 0; font-size: var(--fs-sm); line-height: 1.3; }
+.cs-small + .cs-small { border-top: 1px dashed var(--line); }
+.cs-small .cs-v { font-weight: normal; }
+/* dòng cộng dồn "Tổng/người", "Tổng": vạch liền phía trên, chữ đậm */
+.cs-sum { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); font-weight: var(--fw-bold); }
+/* dòng kết quả: vạch đậm phía trên, nhãn đậm, số lớn màu theo trạng thái (cam cần đóng, xanh hoàn lại, màu nhấn còn lại) */
+.cs-res { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; margin: 6px 0 0; padding: 10px 0 0;
+  border-top: 2px solid var(--line); color: var(--text); }
+.cs-res > span { font-weight: var(--fw-bold); }
+.cs-res > b { color: var(--sea); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-res > small { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-xs); }
+.cs-res.owe > b { color: var(--warn); }
+.cs-res.refund > b { color: var(--ok); }
+/* ghi chú cuối popup: chữ phụ, mỗi ý một dòng (ý có danh sách con: món không dùng, khoản được miễn) */
+.cs-notes { margin: 10px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.cs-notes ul { margin: 2px 0 0; padding-left: 18px; }
 
 
 
@@ -424,16 +484,7 @@ button.ed-item { cursor: pointer; }
 
 /* phiếu chuyển khoản chờ xác nhận (db/044): nhãn nhỏ dưới tên trong bảng / thẻ quyết toán — chưa trừ vào Cần phải đóng */
 .pay-wait { display: block; color: var(--warn); font-size: var(--fs-xs); font-weight: normal; }
-/* thẻ "Của bạn" đầu tab Chi phí (app.js myCostCard): số mình cần đóng / được hoàn, phiếu đang chờ, gửi phiếu, xem cách tính */
-.my-card { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-md); background: var(--surface); }
-.my-card.owe { border-left-color: var(--warn); }
-.my-card.refund { border-left-color: var(--ok); }
-.my-card.zero { border-left-color: var(--line); }
-.my-main { display: grid; gap: 2px; }
-.my-main > small:first-child { color: var(--muted); font-size: var(--fs-xs); }
-.my-main b { font-size: var(--fs-lg); }
-.my-card.owe .my-main b { color: var(--warn); }
-.my-card.refund .my-main b { color: var(--ok); }
-.my-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.my-acts button { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
-.my-acts .my-pay { border-color: transparent; background: var(--sea); color: var(--on-sea); }
+/* "📤 Gửi vào nhóm chat" cuối khung Chuyển tiền: tin nhắn danh sách để dán Zalo / Messenger */
+.settle-share-row { margin: 12px 0 0 !important; }
+.settle-share { width: 100%; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }

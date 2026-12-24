@@ -15,7 +15,7 @@
 .pay-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 /* một phiếu: tên · số tiền, dòng phụ (ngày · nội dung), lý do từ chối, hàng nút */
-.pay-item { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-sm); background: var(--surface); }
+.pay-item { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-sm); background: var(--surface); }
 .pay-item.st-pending { border-left-color: var(--warn); }
 .pay-item.st-rejected { border-left-color: var(--bad); }
 .pay-item.st-confirmed { border-left-color: var(--ok); }

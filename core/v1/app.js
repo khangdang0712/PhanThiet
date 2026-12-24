@@ -1257,7 +1257,7 @@ let payLoading = null;
 const payEligible = () => !!session && dataSource.src === "supabase" && TRIP.payments !== undefined && (isEditorNow || !!myMemberId);
 async function initPay() {
   if (!payEligible()) return;
-  payLoading ||= loadScript(new URL("payments.js?v=7", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
+  payLoading ||= loadScript(new URL("payments.js?v=9", CORE_URL)).catch(e => { payLoading = null; console.warn("Không tải được phần chuyển khoản:", e); });
   await payLoading;
   window.TripPay?.render();
 }
@@ -1398,16 +1398,35 @@ let formulaRows = [], formulaHolder = null;   // dòng quyết toán và ngườ
 let formulaCtx = null;                         // số liệu chung của bảng quyết toán (các khoản chung, dự phòng, khoản riêng) — popup công thức từng cột
 let exemptByMember = {};   // khoản mà từng người không góp (bảng đang hiện) — cho hộp "miễn n khoản ›"
 let spentByMember = {};   // khoản ứng trước của từng người (bảng quyết toán đang hiện) — cho hộp "n khoản ›"
+// ===== popup giải thích số tiền của tab Chi phí (người dùng yêu cầu 25/12: mọi popup cùng một kiểu, dễ nhìn, không rối) =====
+// calcSheet: bảng đơn giản như hoá đơn (người dùng bỏ cột dấu = ÷ 25/12) — nhãn (chữ phụ nhỏ bên dưới) | số thẳng cột bên phải;
+// khoản bị trừ ghi "−" ngay trước số (op "−"); dòng cộng dồn (sum) có vạch trên; phép chia ghi trong nhãn kết quả ("Mỗi người (chia 9)");
+// kết quả là dòng chữ đậm có vạch trên, số màu theo trạng thái (cam cần đóng, xanh hoàn lại, còn lại màu nhấn); ghi chú nhỏ ở cuối.
+// rows: { op: "−" | "+" (dấu trước số, bỏ trống = cộng), label | html (đã esc), sub, v (số → 1.234.567, chữ → esc), sum, small }
+// res:  { label, v (số → 1.234.567đ), tone: "owe" | "refund" | "", from (số trước khi làm tròn) } · notes: mảng HTML (đã esc)
+function calcSheet(rows, res, notes) {
+  const val = (v, d) => typeof v === "number" ? (d ? fmtVnd(v) : numVn(v)) : esc(v);
+  const row = r => `<li class="cs-row${r.sum ? " cs-sum" : ""}${r.small ? " cs-small" : ""}">`
+    + `<span class="cs-lbl">${r.html || esc(r.label)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span><b class="cs-v">${r.op && r.v ? r.op : ""}${val(r.v)}</b></li>`;
+  const n = (notes || []).filter(Boolean);
+  return `${rows.length ? `<ul class="calc-sheet">${rows.map(row).join("")}</ul>` : ""}`
+    + `${res ? `<div class="cs-res ${res.tone || ""}"><span>${esc(res.label)}</span><b>${val(res.v, true)}</b>${res.from != null ? `<small>${numVn(res.from)}đ, làm tròn đến nghìn</small>` : ""}</div>` : ""}`
+    + `${n.length ? `<ul class="cs-notes">${n.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}`;
+}
+// mở popup giải thích (tạo <dialog> lần đầu): tiêu đề (HTML đã esc) + thân + nút Đóng; btns thay nút Đóng (popup ghi chú lúc sửa)
+function calcDlg(id, title, body, btns) {
+  let dlg = $(id);
+  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="${id}" class="cost-dlg calc-dlg"></dialog>`); dlg = $(id); }
+  dlg.innerHTML = `<div class="cost-cfm"><h3>${title}</h3>${body}
+    <div class="cost-dlg-btns"><span class="grow"></span>${btns || `<button type="button" class="spent-close">Đóng</button>`}</div></div>`;
+  addCloseX(dlg); dlg.showModal();
+  return dlg;
+}
+// "Heineken + 10% VAT (64.900 ÷ 2)" → ["Heineken + 10% VAT", "64.900 ÷ 2"]: phần trong ngoặc cuối thành chữ phụ
+const splitParen = s => { const i = s.lastIndexOf(" ("); return i > 0 && s.endsWith(")") ? [s.slice(0, i), s.slice(i + 2, -1)] : [s, ""]; };
 // popup: các khoản mà người này không góp (bấm "miễn n khoản ›")
 function openExempt(m) {
-  const list = exemptByMember[m] || [];
-  let dlg = $("exempt-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="exempt-dlg" class="cost-dlg"></dialog>`); dlg = $("exempt-dlg"); }
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>${esc(m)} không góp</h3>
-    <ul class="settle-list">${list.map(i => `<li><span>${esc(i.label)}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}</ul>
-    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
-  addCloseX(dlg); dlg.showModal();
+  calcDlg("exempt-dlg", `${esc(m)} không góp`, calcSheet((exemptByMember[m] || []).map(i => ({ label: i.label, v: i.amount, small: true }))));
 }
 // popup: các khoản chung chia đều cả nhóm (bấm tiêu đề cột "Chi phí chung")
 // ghi chú (db/038) của các khoản gốc làm nên một mục chi phí (khoản thường: 1 khoản; khung giờ: mọi khoản trong khung)
@@ -1418,48 +1437,32 @@ let colItems = [];   // các cột khoản riêng của bảng quyết toán đa
 function openColNote(k) {
   const i = colItems[k]; if (!i) return;
   const rows = costRowsOf(i), edit = canEdit() && rows.length;
-  let dlg = $("colnote-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="colnote-dlg" class="cost-dlg"></dialog>`); dlg = $("colnote-dlg"); }
   const body = !rows.length ? `<p class="how-ex">Khoản này chưa có ghi chú.</p>`
     : edit ? noteEditHtml(rows)
     : rows.map(r => `${rows.length > 1 ? `<h4 class="col-note-h">${esc(dayTag(r.label))}</h4>` : ""}${r.note ? noteHtml(r.note, "col-note-txt") : `<p class="how-ex">Chưa có ghi chú.</p>`}`).join("");
   // cột gộp nhiều khoản cùng nhóm: danh sách từng khoản + số tiền + ghi chú, dòng Tổng; ai góp
-  const mergedList = i.merged ? `<ul class="settle-list">${i.merged.map(x => { const note = costNotes(x).join(" · ");
-      return `<li><span>${esc(fullLabel(x))}${x.payer ? `<small class="col-note-txt">${esc(x.payer)} chi</small>` : ""}${!edit && note ? noteHtml("📝 " + note, "col-note-txt", true) : ""}</span><b class="amt">${fmtVnd(x.amount)}</b></li>`; }).join("")}
-      <li class="spent-total common-total"><span>Tổng</span><b class="amt">${fmtVnd(i.amount)}</b></li></ul>
-    <p class="how-ex">Người góp (${(formulaCtx?.partial[k]?.payers || []).length}): ${esc((formulaCtx?.partial[k]?.payers || []).join(", "))}</p>` : "";
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>${esc(fullLabel(i))}${i.merged ? ` (${i.merged.length} khoản)` : ""}</h3>
-    ${i.merged ? mergedList : `<p class="how-ex">Số tiền: <b>${fmtVnd(i.amount)}</b>${i.payer ? ` · ${esc(i.payer)} chi` : ""}</p>`}
-    ${i.merged && !edit ? "" : body}
-    <div class="cost-dlg-btns"><span class="grow"></span>${edit ? `<button type="button" class="spent-close">Huỷ</button><button type="button" class="note-save cost-dlg-save">Lưu</button>` : `<button type="button" class="spent-close">Đóng</button>`}</div></div>`;
-  addCloseX(dlg); dlg.showModal();
+  const payers = formulaCtx?.partial[k]?.payers || [];
+  const mergedList = i.merged ? calcSheet(i.merged.map(x => { const note = costNotes(x).join(" · ");
+      return { html: `${esc(fullLabel(x))}${!edit && note ? noteHtml("📝 " + note, "col-note-txt", true) : ""}`, sub: x.payer ? `${x.payer} chi` : "", v: x.amount, small: true }; }),
+    { label: "Tổng", v: i.amount }, [`Người góp (${payers.length}): ${esc(payers.join(", "))}`]) : "";
+  const dlg = calcDlg("colnote-dlg", `${esc(fullLabel(i))}${i.merged ? ` (${i.merged.length} khoản)` : ""}`,
+    `${i.merged ? mergedList : `<p class="how-ex">Số tiền: <b>${fmtVnd(i.amount)}</b>${i.payer ? ` · ${esc(i.payer)} chi` : ""}</p>`}
+    ${i.merged && !edit ? "" : body}`,
+    edit ? `<button type="button" class="spent-close">Huỷ</button><button type="button" class="note-save cost-dlg-save">Lưu</button>` : "");
   if (edit) refreshNoteForm(dlg);
 }
 function openCommon() {
   const c = formulaCtx; if (!c) return;
-  let dlg = $("common-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="common-dlg" class="cost-dlg"></dialog>`); dlg = $("common-dlg"); }
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>Chi phí chung (${c.commonItems.length} khoản)</h3>
-    <ul class="settle-list">${c.commonItems.map(i => `<li><span>${esc(i.label)}${i.note ? noteHtml(i.note, "col-note-txt", true) : ""}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
-      ${c.reserve ? `<li><span>Dự phòng ${c.pct}%</span><b class="amt">${fmtVnd(c.reserve)}</b></li>` : ""}
-      <li class="spent-total common-total"><span>Tổng</span><b class="amt">${fmtVnd(c.common + c.reserve)}</b></li>
-      <li class="spent-total"><span>Mỗi người (÷ ${c.n})</span><b class="amt">${fmtVnd(c.commonEach)}</b></li></ul>
-    ${c.partial.length ? `<p class="how-ex">Không gồm ${c.partial.length} khoản có người không góp hoặc chia riêng (cột riêng trong bảng).</p>` : ""}
-    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
-  addCloseX(dlg); dlg.showModal();
+  calcDlg("common-dlg", `Chi phí chung (${c.commonItems.length} khoản)`, calcSheet([
+    ...c.commonItems.map(i => ({ html: `${esc(i.label)}${i.note ? noteHtml(i.note, "col-note-txt", true) : ""}`, v: i.amount, small: true })),
+    ...(c.reserve ? [{ label: `Dự phòng ${c.pct}%`, v: c.reserve, small: true }] : []),
+    { label: "Tổng", v: c.common + c.reserve, sum: true }],
+    { label: `Mỗi người (chia ${c.n})`, v: c.commonEach },
+    [c.partial.length && `Không gồm ${c.partial.length} khoản có người không góp hoặc chia riêng (cột riêng trong bảng).`]));
 }
 function openSpent(m) {
   const list = spentByMember[m] || [];
-  let dlg = $("spent-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="spent-dlg" class="cost-dlg"></dialog>`); dlg = $("spent-dlg"); }
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>${esc(m)} đã ứng trước</h3>
-    <ul class="settle-list">${list.map(i => `<li><span>${esc(i.label)}</span><b class="amt">${fmtVnd(i.amount)}</b></li>`).join("")}
-      <li class="spent-total"><span>Tổng</span><b class="amt">${fmtVnd(sumOf(list))}</b></li></ul>
-    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="spent-close">Đóng</button></div></div>`;
-  addCloseX(dlg); dlg.showModal();
+  calcDlg("spent-dlg", `${esc(m)} đã ứng trước`, calcSheet(list.map(i => ({ label: i.label, v: i.amount, small: true })), { label: "Tổng ứng trước", v: sumOf(list) }));
 }
 // công thức cần đóng / hoàn lại, dùng chung cho dòng ghi chú trên bảng và phần dưới mỗi thẻ
 const numVn = v => Math.round(v).toLocaleString("vi-VN");
@@ -1483,32 +1486,19 @@ function formulaLine(r, holderM) {
   const { formula, steps } = formulaParts(r, holderM);
   return `<p class="sc-formula">${formula}<br>${steps}</p>`;
 }
-// khối công thức của popup bấm số trong bảng quyết toán: công thức, các bước, và bảng Chi phí / Tiền cọc / Tổng-người / Ứng trước
-function formulaBlock(r, holderM) {
-  const { formula, steps } = formulaParts(r, holderM);
-  return `<div class="formula-block">
-    <p class="formula-big">${formula}</p>
-    <p class="formula-steps">${steps}</p>
-    <ul class="formula-parts">
-      <li><span>Chi phí</span><b>${numVn(r.due)}</b></li>
-      <li><span>Tiền đã cọc</span><b>${numVn(r.dep)}</b></li>
-      <li><span>Tổng/người (đã trừ cọc)</span><b>${numVn(r.after)}</b></li>
-      <li><span>Ứng trước</span><b>${numVn(r.spent)}</b></li>
-      ${r.sent ? `<li><span>Đã chuyển (đã xác nhận)</span><b>${numVn(r.sent)}</b></li>` : ""}
-      ${r.wait ? `<li><span>Chờ xác nhận (chưa trừ)</span><b>${numVn(r.wait)}</b></li>` : ""}
-    </ul></div>`;
-}
-// popup: cách tính Cần đóng / Hoàn lại của một người (bấm vào ô trong bảng quyết toán)
+// popup: cách tính Cần đóng / Hoàn lại của một người (bấm ô trong bảng quyết toán hoặc nút ⓘ ở đầu tab).
+// Cùng một chuỗi cho mọi người: Chi phí − Tiền đã cọc = Tổng/người − Ứng trước (− Đã chuyển) → Cần phải đóng (dương) / Hoàn lại (âm)
 function openFormula(m) {
   const r = formulaRows.find(x => x.m === m); if (!r) return;
-  const lab = r.net < -0.5 ? "Hoàn lại" : r.net > 0.5 ? "Cần phải đóng" : "Đã đủ";
-  let dlg = $("formula-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="formula-dlg" class="cost-dlg"></dialog>`); dlg = $("formula-dlg"); }
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>${esc(m)}: ${lab}</h3>
-    ${formulaBlock(r, formulaHolder)}
-    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
-  addCloseX(dlg); dlg.showModal();
+  const tone = r.net > 0.5 ? "owe" : r.net < -0.5 ? "refund" : "", net = Math.abs(r.net), exact = Math.abs(r.exact);
+  calcDlg("formula-dlg", esc(m), calcSheet([
+    { label: "Chi phí", v: r.due },
+    { op: "−", label: "Tiền đã cọc", v: r.dep },
+    { label: "Tổng/người", v: r.after, sum: true },
+    { op: "−", label: "Ứng trước", v: r.spent },
+    ...(r.sent ? [{ op: "−", label: "Đã chuyển", sub: "phiếu đã xác nhận", v: r.sent }] : [])],
+    { label: tone === "owe" ? "Cần phải đóng" : tone === "refund" ? "Hoàn lại" : "Đã đủ", v: net, tone, from: Math.round(exact) !== net ? exact : null },
+    [r.wait && `⏳ ${fmtVnd(r.wait)} đang chờ xác nhận (chưa trừ)`]));
 }
 // tách phần của người m trong một cột chia riêng theo từng món (db/036) — dùng TripLogic.lineParts.
 // Khung giờ có nhiều khoản: khoản có dòng món thì tách theo món, khoản chia tay theo số tiền riêng, khoản thường chia đều.
@@ -1540,63 +1530,44 @@ function shareBreakdown(p, m) {
 // popup cách tính một ô trong bảng quyết toán: col = "common" (Chi phí chung), "part" (khoản riêng thứ k), "after" (Tổng/người)
 function openColFormula(col, m, k) {
   const c = formulaCtx, r = formulaRows.find(x => x.m === m); if (!c || !r) return;
-  const li = (label, v) => `<li><span>${esc(label)}</span><b>${numVn(v)}</b></li>`;
-  // tên món (phần trước dấu "(") tô màu nhấn cho dễ nhìn: "Heineken Bottle + 10% VAT (64.900 ÷ 2)"
-  const nameHtml = t => { const i = t.lastIndexOf(" ("); return i > 0 ? `<span class="fp-name">${esc(t.slice(0, i))}</span>${esc(t.slice(i))}` : esc(t); };
-  const liItem = (t, v) => `<li class="fp-line"><span>${nameHtml(t)}</span><b>${numVn(v)}</b></li>`;
-  let title, formula, steps, parts = [], note = "", noteList = [];
+  let title, rows = [], res, notes = [];
   if (col === "common") {
     title = "Chi phí chung (mỗi người)";
-    formula = c.reserve ? "Chi phí chung = (Các khoản chung + Dự phòng) ÷ Số người" : "Chi phí chung = Các khoản chung ÷ Số người";
-    steps = c.reserve ? `(${numVn(c.common)} + ${numVn(c.reserve)}) ÷ ${c.n} = <b>${numVn(c.commonEach)}</b>` : `${numVn(c.common)} ÷ ${c.n} = <b>${numVn(c.commonEach)}</b>`;
-    parts = [li(`Các khoản chung (${c.commonCount} khoản)`, c.common), ...(c.reserve ? [li(`Dự phòng ${c.pct}%`, c.reserve)] : []), `<li><span>Số người</span><b>${c.n}</b></li>`];
-    if (c.partial.length) note = `Không gồm ${c.partial.length} khoản có người được miễn (tính ở cột riêng).`;
+    rows = [{ label: "Các khoản chung", sub: `${c.commonCount} khoản`, v: c.common },
+      ...(c.reserve ? [{ label: `Dự phòng ${c.pct}%`, v: c.reserve }, { label: "Tổng", v: c.common + c.reserve, sum: true }] : [])];
+    res = { label: `Mỗi người (chia ${c.n})`, v: c.commonEach };
+    if (c.partial.length) notes = [`Không gồm ${c.partial.length} khoản có người được miễn (tính ở cột riêng).`];
   } else if (col === "part") {
     const p = c.partial[k]; if (!p) return;
-    title = p.label;
-    const bd = p.shares && p.shares[m] > 0 ? shareBreakdown(p, m) : null;
+    title = esc(p.label);
+    const bd = p.shares && p.shares[m] > 0 ? shareBreakdown(p, m) : null, n = p.payers.length;
+    const each = { label: `Mỗi người (chia ${n} người góp)`, v: p.amount / n };
     if (bd && bd.used.length) {
-      // chia theo món: liệt kê từng món người này dùng, chia cho mấy người, phần của họ
-      formula = `${p.label} của ${m} = phần các món ${m} dùng`;
-      steps = `${bd.used.map(x => numVn(x.part)).join(" + ")}${bd.round ? ` ${bd.round > 0 ? "+" : "−"} ${numVn(Math.abs(bd.round))}` : ""} = <b>${numVn(p.shares[m])}</b>`;
+      // chia theo món: từng món người này dùng (chữ phụ: số tiền ÷ số người dùng), dòng làm tròn nếu có
+      rows = [...bd.used.map(x => { const [a, s] = splitParen(x.text); return { label: a, sub: s, v: x.part, small: true }; }),
+        ...(bd.round ? [{ op: bd.round > 0 ? "+" : "−", label: "Làm tròn / chỉnh tay", v: Math.abs(bd.round), small: true }] : [])];
+      res = { label: `Phần của ${m}`, v: p.shares[m] };
+      if (bd.unused.length) notes = [`${esc(m)} không dùng:<ul>${bd.unused.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`];
     } else if (p.shares && p.shares[m] > 0) {
-      formula = `${p.label} = Số tiền riêng của ${m}`;
-      steps = `<b>${numVn(p.shares[m])}</b>`;
+      res = { label: `Phần của ${m}`, v: p.shares[m] };
+      notes = ["Khoản chia theo số tiền từng người (không chia đều)."];
     } else if (!p.shares && p.payers.includes(m) && p.merged) {
-      formula = `${p.label} = (Tổng ${p.merged.length} khoản) ÷ Số người góp`;
-      steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
+      rows = [...p.merged.map(x => ({ label: x.label, v: x.amount, small: true })), { label: "Tổng các khoản", v: p.amount, sum: true }];
+      res = each;
     } else if (!p.shares && p.payers.includes(m)) {
-      formula = `${p.label} = Số tiền ÷ Số người góp`;
-      steps = `${numVn(p.amount)} ÷ ${p.payers.length} = <b>${numVn(p.amount / p.payers.length)}</b>`;
-    } else { formula = `${m} được miễn khoản này`; steps = `<b>0</b>`; }
-    parts = bd && bd.used.length
-      ? [...bd.used.map(x => liItem(x.text, x.part)), ...(bd.round ? [li("Làm tròn / chỉnh tay", bd.round).replace("<li>", `<li class="fp-line">`)] : [])]
-      : p.merged ? [...p.merged.map(x => li(`${x.label} (${numVn(x.amount)} ÷ ${p.payers.length})`, x.amount / p.payers.length).replace("<li>", `<li class="fp-line">`)),
-          li("Tổng các khoản", p.amount).replace("<li>", `<li class="fp-total">`), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`]
-      : [li("Số tiền", p.amount), `<li><span>Người góp</span><b>${p.payers.length}/${c.n}</b></li>`];
-    if (bd && bd.used.length && bd.unused.length) { note = `${m} không dùng:`; noteList = bd.unused; }   // dạng danh sách, mỗi món một dòng
-    else if (p.shares) note = "Khoản chia theo số tiền từng người (không chia đều).";
+      rows = [{ label: "Số tiền", v: p.amount }];
+      res = each;
+    } else res = { label: `${m} được miễn khoản này`, v: 0 };
   } else {
     const mine = c.partial.map((p, i) => ({ ...p, v: r.s[i] })).filter(p => p.v), exempt = c.partial.filter((p, i) => !r.s[i]);
-    title = `${m}: Tổng/người`;
-    formula = `Tổng/người = ${["Chi phí chung", ...mine.map(p => p.label)].join(" + ")} − Tiền đã cọc`;
-    steps = `${[c.commonEach, ...mine.map(p => p.v)].map(numVn).join(" + ")} − ${numVn(r.dep)} = <b>${numVn(r.after)}</b>`;
-    parts = [li("Chi phí chung", c.commonEach), ...mine.map(p => li(p.shares ? `${p.label} (số tiền riêng)` : `${p.label} (${numVn(p.amount)} ÷ ${p.payers.length} người)`, p.v)), li("Tiền đã cọc", r.dep)];
-    const notes = [];
-    if (exempt.length) notes.push(`${m} được miễn: ${exempt.map(p => p.label).join(", ")}.`);
-    note = notes.join(" ");
+    title = `${esc(m)} · Tổng/người`;
+    rows = [{ label: "Chi phí chung", v: c.commonEach },
+      ...mine.map(p => ({ label: p.label, sub: p.shares ? "số tiền riêng" : `${numVn(p.amount)} ÷ ${p.payers.length} người`, v: p.v })),
+      { op: "−", label: "Tiền đã cọc", v: r.dep }];
+    res = { label: "Tổng/người", v: r.after };
+    if (exempt.length) notes = [`${esc(m)} được miễn:<ul>${exempt.map(p => `<li>${esc(p.label)}</li>`).join("")}</ul>`];
   }
-  let dlg = $("formula-dlg");
-  if (!dlg) { document.body.insertAdjacentHTML("beforeend", `<dialog id="formula-dlg" class="cost-dlg"></dialog>`); dlg = $("formula-dlg"); }
-  dlg.innerHTML = `<div class="cost-cfm">
-    <h3>${esc(title)}</h3>
-    <p class="formula-big">${esc(formula)}</p>
-    <p class="formula-steps">${steps}</p>
-    <ul class="formula-parts">${parts.join("")}</ul>
-    ${note ? `<p class="formula-dep">${esc(note)}</p>` : ""}
-    ${noteList.length ? `<ul class="formula-unused">${noteList.map(x => `<li>${nameHtml(x)}</li>`).join("")}</ul>` : ""}
-    <div class="cost-dlg-btns"><span class="grow"></span><button type="button" class="formula-close">Đóng</button></div></div>`;
-  addCloseX(dlg); dlg.showModal();
+  calcDlg("formula-dlg", title, calcSheet(rows, res, notes));
 }
 // ví dụ tính cho một người (dòng công thức đã có trong khung Chú thích phía trên)
 function exampleNote(rows, holderM) {
@@ -1705,18 +1676,21 @@ function memberTables(items, members) {
   // danh sách chuyển tiền: mọi tiền đi qua người giữ tiền (TRIP.fundHolder) — ai thiếu nộp cho người đó, ai dư thì người đó trả lại.
   //   Không có người giữ tiền thì ghép trực tiếp người thiếu → người dư (số lớn trước, ít lần chuyển).
   let moves = "";
+  settleShare = null;
   if (settle && balanced) {
     const item = (from, to, v) => `<li><span><b>${esc(from)}</b> → <b>${esc(to)}</b></span><b class="amt">${fmtVnd(v)}</b></li>`;
     // mỗi người chỉ một dòng: số ròng đã trừ tiền cọc họ đã đưa (Cần đóng − Đã cọc)
     const net = r => r.net;
     const debt = rows.filter(r => net(r) > 0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(net(r)) })).sort((x, y) => y.v - x.v);
     const cred = rows.filter(r => net(r) < -0.5 && r.m !== holderM).map(r => ({ m: r.m, v: Math.round(-net(r)) })).sort((x, y) => y.v - x.v);
+    // danh sách đầy đủ (không theo bộ lọc) cho nút "📤 Gửi vào nhóm chat" — chép trước khi ghép cặp (vòng ghép trừ dần số tiền)
+    settleShare = { holder: holderM, pay: debt.map(x => ({ ...x })), back: cred.map(x => ({ ...x })), pairs: [] };
     let body;
     if (holderM) {
       // mỗi nhóm chuyển tiền gập / mở được (nhớ trạng thái như các khung khác). Tiêu đề đã nói chiều chuyển
       // ("Nộp cho A" / "A trả lại") nên mỗi dòng chỉ còn tên người kia và số tiền, không lặp "→ A" ở mọi dòng
       const group = (cls, title, list, line) => list.length ? `<details class="settle-group cost-group ${cls}" data-key="settle-${cls}"${foldAttr("settle-" + cls, false)}>
-          <summary class="settle-head"><span>${title} <small>· ${list.length} người</small></span><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></summary>
+          <summary class="settle-head"><span class="sh-t">${title}</span><small>${list.length} người</small><b>${fmtVnd(list.reduce((a, x) => a + x.v, 0))}</b></summary>
           <ul class="settle-list">${list.map(line).join("")}</ul></details>` : "";
       const one = x => `<li><span><b>${esc(x.m)}</b></span><b class="amt">${fmtVnd(x.v)}</b></li>`;
       // lọc "Chi phí của" một người (không phải người giữ tiền): chỉ dòng của người đó; chọn người giữ tiền thì vẫn hiện hết (mọi khoản qua người đó)
@@ -1733,13 +1707,15 @@ function memberTables(items, members) {
         if (debt[0].v < 1) debt.shift();
         if (cred[0].v < 1) cred.shift();
       }
+      settleShare.pairs = list.map(x => ({ ...x }));
       const mine = vm ? list.filter(x => x.from === vm || x.to === vm) : list;   // lọc "Chi phí của": các lần chuyển có người đó
       body = mine.length ? `<ul class="settle-list">${mine.map(x => item(x.from, x.to, x.v)).join("")}</ul>` : "";
     }
     // giải thích ngắn: số ở đây đã trừ tiền cọc (cột Cần phải đóng)
     // rút gọn (người dùng 25/12: câu "Số dưới đây đã trừ tiền cọc đã đưa (cột Cần phải đóng)" quá dài) → dòng phụ nhỏ dưới tiêu đề
     const how = holderM ? `<small class="settle-how">Đã trừ tiền cọc</small>` : "";
-    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán${how}</h4>${filterNote()}${body || `<p>${vm ? `${esc(vm)} không cần chuyển tiền.` : "Không ai cần chuyển tiền."}</p>`}</section>`;
+    moves = `<section class="settle-box"><h4>Chuyển tiền để quyết toán${how}</h4>${filterNote()}${body || `<p>${vm ? `${esc(vm)} không cần chuyển tiền.` : "Không ai cần chuyển tiền."}</p>`}
+      ${settleShare.pay.length || settleShare.back.length || settleShare.pairs.length ? `<p class="settle-share-row"><button type="button" class="settle-share">📤 Gửi vào nhóm chat</button></p>` : ""}</section>`;
   }
   const warn = unknownPayers.length ? `<p class="data-src warn">⚠️ Người chi chưa khớp tên thành viên (chưa tính vào bảng): ${unknownPayers.map(i => `${esc(i.payer)} – ${esc(shortLabel(i))} ${fmtVnd(i.amount)}`).join("; ")}</p>` : "";
   lastSettle = { rows, total, n };
@@ -1755,6 +1731,7 @@ function memberTables(items, members) {
     <div class="view-bar"><div class="mode-seg">
       <button type="button" class="vw-btn${settleView === "table" ? " on" : ""}" data-v="table">▤ Bảng</button>
       <button type="button" class="vw-btn${settleView === "cards" ? " on" : ""}" data-v="cards">▦ Thẻ</button></div></div>
+    <section class="settle-sheet"><!-- khung viền trái màu nhấn, cùng kiểu khung đầu tab / Chuyển tiền (người dùng thử 25/12) -->
     <h3 class="cost-h">${viewMember && viewMember !== "__all__" ? `Bảng quyết toán cho ${esc(viewMember)}` : `Bảng quyết toán ${n} thành viên`}</h3>
     <div class="how-row">${settle ? `<details class="cost-fold how-fold" data-key="howto"${foldAttr("howto", false)}><summary>Chú thích</summary><div class="how-note">
       ${sumLegend}
@@ -1783,7 +1760,7 @@ function memberTables(items, members) {
         ${spent.length ? `<details class="sc-spent"><summary>${spent.length} khoản đã ứng ›</summary>
           <dl class="sc-spent-list">${spent.map(i => `<div><dt>${esc(shortLabel(i))}</dt><dd>${num(i.amount)}</dd></div>`).join("")}</dl></details>` : ""}
         ${settle ? formulaLine(r, holderM) : ""}</details>`;
-    }).join("")}</div>
+    }).join("")}</div></section>
     </div>
     ${check}${warn}`, moves };
 }
@@ -1834,21 +1811,15 @@ function renderCosts() {
   // hàng 1 (trước chuyến): Chi phí ước tính | Thực tế; hàng 2: thanh tổng chi + số người, ô "Chi phí của" bên phải (thiết kế lại 23/12)
   if (members) resolveViewMember(members);
   if (members) memberTables(items, members);   // gọi trước để có lastSettle, lastTables và formulaRows (phần từng người)
-  // "Chi phí của" một người (người dùng chọn 25/12): ô tổng hiện phần chi phí của người đó (Tổng/người của bảng quyết toán) + dòng nhỏ
-  // "Cả nhóm …" — không ghi lại tên (đã có trong ô Chi phí của); trước chuyến (có 2 chế độ) thêm "· ước tính / thực tế"
-  const kindLbl = mode === "act" ? "thực tế" : "ước tính";
+  // khung đầu tab (gộp ô tổng + thẻ "Của bạn", người dùng chọn 25/12): costHeadCard; ước tính / thực tế chỉ ghi khi có nút chuyển (trước chuyến)
   const pick = members && viewMember !== "__all__" ? (formulaRows || []).find(r => r.m === viewMember) : null;
-  const totalHtml = pick
-    ? `<b>${fmtVnd(pick.due)}</b><small>Cả nhóm ${fmtVnd(sumOf(items))}${showEst ? ` · ${kindLbl}` : ""}</small>`
-    : `<small>Cả nhóm${members ? ` ${members.length} người` : ""}${showEst ? ` · ${kindLbl}` : ""}</small><b>${fmtVnd(sumOf(items))}</b>`;   // gọn (người dùng 25/12): bỏ "Tổng thực tế"; ước tính / thực tế chỉ ghi khi có nút chuyển
+  const head = costHeadCard(pick, sumOf(items), showEst ? (mode === "act" ? "thực tế" : "ước tính") : "", members ? members.length : 0);
   $("cost-filter").innerHTML = `${modeBar ? `<div class="cf-row">${modeBar}</div>` : ""}
-    <div class="cf-bar"><div class="cf-total">${totalHtml}</div>
-      ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
+    <div class="cf-bar ${head.cls}">${head.html}${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
   // Chi tiết từng khoản: cùng danh sách theo nhóm như "Sửa khoản" (chỉ xem) khi dữ liệu lấy từ Supabase
   const detailRows = TRIP.costRows ? TRIP.costRows.filter(r => r.kind === (mode === "act" ? "actual" : "estimate")) : null;
   // editorList nằm trong edit.js (chỉ tải cho người có quyền sửa): khách chưa đăng nhập không gọi, nếu không cả tab bị lỗi
   $("costs").innerHTML = `
-    ${members ? myCostCard() : ""}
     ${canEdit() ? editorList() : ""}
     ${members ? `<details class="cost-fold" data-key="settle"${foldAttr("settle", true)}><summary>Quyết toán</summary>
       ${lastTables.rest}
@@ -1865,19 +1836,41 @@ function renderCosts() {
   if ($("pay-box")) { if (window.TripPay) TripPay.render(); else initPay(); }   // phiếu chuyển khoản (tải payments.js lần đầu)
   layoutTabs();   // số phiếu chờ xác nhận trên tab Chi phí
 }
-// thẻ "Của bạn" (người dùng chọn 23/12): thành viên đã đăng nhập (email gắn với thành viên, myMemberId) thấy ngay số mình cần đóng /
-// được hoàn lại, phiếu đang chờ xác nhận, nút gửi phiếu chuyển khoản (điền sẵn số tiền) và xem cách tính. Số lấy từ bảng quyết toán (formulaRows).
-function myCostCard() {
-  const name = myMemberId && Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === myMemberId);
-  const r = name && (formulaRows || []).find(x => x.m === name);
-  if (!r) return "";
-  const v = r.net, [cls, lab, amt] = v > 0.5 ? ["owe", "Bạn cần đóng", v] : v < -0.5 ? ["refund", "Bạn được hoàn lại", -v] : ["zero", "Bạn đã đủ", 0];
-  return `<section class="my-card ${cls}" aria-label="Của bạn">
-    <div class="my-main"><small>Của bạn · ${esc(name)}</small><b>${lab}${amt ? ` ${fmtVnd(amt)}` : ""}</b>
-      ${r.wait ? `<small class="pay-wait">⏳ ${fmtVnd(r.wait)} đang chờ xác nhận (chưa trừ)</small>` : ""}</div>
-    <div class="my-acts">${v > 0.5 && payEligible() ? `<button type="button" class="pay-btn my-pay" data-act="new" data-member="${esc(myMemberId)}" data-amount="${Math.round(amt)}">💸 Gửi phiếu chuyển khoản</button>` : ""}
-      <button type="button" class="left-cell my-how" data-m="${esc(name)}">Xem cách tính</button></div></section>`;
+// khung đầu tab Chi phí (người dùng chọn 25/12: gộp ô tổng với thẻ "Của bạn", kiểu viền trái màu theo trạng thái):
+// • "Tất cả": Cả nhóm n người · tổng tiền · số người cần nộp / được trả lại;
+// • một người (tối giản 25/12, tên đã có trong ô chọn): Cần đóng / Được hoàn lại / Thu về (người giữ tiền) / Đã đủ · số tiền lớn có màu ·
+//   nút ⓘ cạnh số tiền mở popup cách tính (người dùng chuyển 25/12) · một dòng "chuyển cho ai" (phần chi phí, tổng nhóm xem trong popup Cách tính). Số lấy từ bảng quyết toán (formulaRows, formulaHolder, settleShare — memberTables).
+// Thay cho thẻ "Bạn là ai?": ô "Chi phí của" nhớ lựa chọn trên máy (ME_KEY, xem resolveViewMember).
+function costHeadCard(pick, total, kind, n) {
+  const k = kind ? ` · ${kind}` : "", sh = settleShare, sum = a => (a || []).reduce((t, x) => t + x.v, 0);
+  if (!pick) {
+    // số người cần nộp / được trả lại tô cùng màu thẻ người (cam cần đóng, xanh hoàn lại — người dùng yêu cầu 25/12)
+    const cnt = !sh ? "" : (sh.holder ? [sh.pay.length && `<span class="cf-owe">${sh.pay.length} người cần nộp</span>`, sh.back.length && `<span class="cf-back">${sh.back.length} người được trả lại</span>`]
+      : [sh.pairs.length && `${sh.pairs.length} lần chuyển tiền`]).filter(Boolean).join(" · ");
+    return { cls: "cf-all", html: `<small class="cf-lbl">Cả nhóm${n ? ` ${n} người` : ""}${k}</small><b class="cf-amt">${fmtVnd(total)}</b>${cnt ? `<small class="cf-who"><span>${cnt}</span></small>` : ""}` };
+  }
+  const m = pick.m, v = pick.net, h = formulaHolder;
+  // dòng chuyển tiền là HTML (tên người tô màu --who): mọi tên qua esc()
+  const nm = x => `<span class="cf-name">${esc(x)}</span>`;
+  // chuyến không có người giữ tiền: ghi theo các lần chuyển có người này
+  const pairs = () => (sh?.pairs || []).filter(x => x.from === m || x.to === m)
+    .map(x => x.from === m ? `Chuyển cho ${nm(x.to)} ${fmtVnd(x.v)}` : `${nm(x.from)} chuyển ${fmtVnd(x.v)}`).join(" · ");
+  const [cls, lab, amt, who] = h && m === h
+    ? ["hold", "Thu về", sh ? sum(sh.pay) : 0, sh?.back.length ? `Trả lại ${fmtVnd(sum(sh.back))} cho ${sh.back.length} người` : ""]
+    : v > 0.5 ? ["owe", "Cần đóng", v, h ? `Chuyển cho ${nm(h)}` : pairs()]
+    : v < -0.5 ? ["refund", "Được hoàn lại", -v, h ? `${nm(h)} trả lại` : pairs()]
+    : ["zero", "Đã đủ", 0, ""];
+  const linked = myMemberId && (TRIP.memberIds || {})[m] === myMemberId;   // thành viên đã đăng nhập xem chính mình: còn nút gửi phiếu như trước
+  const pay = linked && cls === "owe" && payEligible() ? `<button type="button" class="pay-btn cf-pay" data-act="new" data-member="${esc(myMemberId)}" data-amount="${Math.round(amt)}">💸 Gửi phiếu chuyển khoản</button>` : "";
+  return { cls: "cf-card " + cls, html: `<small class="cf-lbl">${lab}</small>
+    <span class="cf-amt"><b>${fmtVnd(amt)}</b><button type="button" class="left-cell cf-how" data-m="${esc(m)}" aria-label="Xem cách tính" title="Xem cách tính">i</button></span>
+    ${who ? `<small class="cf-who"><span>${who}</span></small>` : ""}
+    ${pick.wait ? `<small class="pay-wait">⏳ ${fmtVnd(pick.wait)} đang chờ xác nhận (chưa trừ)</small>` : ""}${pay}` };
 }
+// ô "Chi phí của" nhớ lựa chọn trên máy theo chuyến (tên hoặc "__all__"), lần sau mở tab mở đúng người đó; chỉ để hiển thị, không cấp quyền
+const ME_KEY = () => "trip-me-" + (TRIP.slug || TRIP.tripId || "");
+// link tab Chi phí để gửi kèm tin nhắn quyết toán (chỉ giữ ?slug= của trang chuyen/, bỏ tham số thử như ?today=)
+const shareCostUrl = () => { const u = new URL(location.href), slug = u.searchParams.get("slug"); u.search = slug ? "?slug=" + encodeURIComponent(slug) : ""; u.hash = "chiphi"; return u.href; };
 // ô "Chi phí của" (bộ lọc theo người; người dùng đổi tên từ "Xem cho" 25/12) nằm cùng hàng với ô tổng
 function summaryPick(members) {
   const all = viewMember === "__all__";
@@ -1889,6 +1882,8 @@ function summaryPick(members) {
 let viewMember = null, lastSettle = null, lastTables = null;
 // memberShare: phần của người đang lọc ở từng khoản ({ m, byId: id khoản → số tiền, byItem, reserve }), null = không lọc (tính trong memberTables)
 let memberShare = null;
+// danh sách chuyển tiền đầy đủ của lần vẽ gần nhất ({ holder, pay, back, pairs }) cho nút "📤 Gửi vào nhóm chat"; null = chưa quyết toán được
+let settleShare = null;
 // dòng nhắc đầu các phần bị lọc theo "Chi phí của" (chuyển tiền, chi tiết từng khoản, phiếu chuyển khoản) — cuộn xuống vẫn biết đang lọc
 const filterNote = () => viewMember && viewMember !== "__all__"
   ? `<p class="cf-note">Chỉ hiện của <b>${esc(viewMember)}</b> · <button type="button" class="cf-clear">Bỏ lọc</button></p>` : "";
@@ -1904,8 +1899,13 @@ const PERSON_ICO = '<svg class="ico-person" viewBox="0 0 24 24" aria-hidden="tru
    // lastTables: phần tổng hợp, quyết toán, và chuyển tiền   // viewMember: tên người đang lọc, "__all__" = tất cả, null = chưa chọn (mặc định)
 function resolveViewMember(members) {
   if (viewMember === "__all__" || members.includes(viewMember)) return;
-  viewMember = "__all__";   // mặc định xem tất cả; người dùng chọn một người thì giữ lựa chọn đó
+  // lần đầu: lựa chọn đã nhớ trên máy → thành viên đăng nhập gắn email (chính mình) → "Tất cả" (người dùng chọn 25/12)
+  const saved = store(() => localStorage.getItem(ME_KEY()), "");
+  const linked = myMemberId && Object.keys(TRIP.memberIds || {}).find(n => TRIP.memberIds[n] === myMemberId);
+  viewMember = saved === "__all__" || members.includes(saved) ? saved : linked && members.includes(linked) ? linked : "__all__";
 }
+// đổi "Chi phí của" (ô chọn hoặc "Bỏ lọc"): nhớ trên máy rồi vẽ lại
+function setViewMember(v) { viewMember = v; store(() => localStorage.setItem(ME_KEY(), v)); renderCosts(); }
 // chế độ xem quyết toán trên điện thoại: "cards" (thẻ theo người) hoặc "table" (bảng ngang)
 let settleView = store(() => localStorage.getItem("trip-settle-view") === "cards" ? "cards" : "table", "table");   // mặc định: Bảng
 /* ---------- Đăng nhập, quyền sửa, tab Thành viên, thanh tab hiển thị (chỉ khi dữ liệu lấy từ Supabase) ----------
@@ -2410,7 +2410,7 @@ document.addEventListener("input", e => {
   const v = el.value.replace(/\D+/g, "");
   if (v !== el.value) el.value = v;
 }, true);
-document.addEventListener("change", e => { if (e.target.id === "sum-member") { viewMember = e.target.value; renderCosts(); } });
+document.addEventListener("change", e => { if (e.target.id === "sum-member") setViewMember(e.target.value); });
 document.addEventListener("change", e => {   // lọc ảnh theo ngày / người chi (tab Ảnh)
   if (e.target.id === "ph-day") { photoFilter.day = e.target.value ? +e.target.value : null; renderPhotos(); }
   if (e.target.id === "ph-payer") { photoFilter.payer = e.target.value || null; renderPhotos(); }
@@ -2727,9 +2727,9 @@ function openRotated(table) {
     v = $("rot-view");
     addEventListener("resize", () => v.pin && !v.hidden && v.pin());
   }
-  v.innerHTML = `<button type="button" class="rot-close" aria-label="Đóng">✕</button>
-    <button type="button" class="rot-flip" aria-label="Xoay chiều còn lại">↻ Xoay</button>
-    <div class="rot-inner">${table.outerHTML}</div>`;
+  // thanh nút ở đáy (thiết kế lại 25/12: nút nhỏ không chữ khó thấy, không biết dùng): "↻ Đổi chiều xoay" (viền) · "✕ Đóng" (nút chính), nằm trong khung xoay cùng bảng nên chữ đọc thẳng khi cầm ngang
+  v.innerHTML = `<div class="rot-frame"><div class="rot-inner">${table.outerHTML}</div>
+    <div class="rot-bar"><button type="button" class="rot-flip">↻ Đổi chiều xoay</button><button type="button" class="rot-close">✕ Đóng</button></div></div>`;
   v.hidden = false;
   // luôn bắt đầu từ đầu bảng (cột tên, tiêu đề) mỗi lần mở
   const inner = v.querySelector(".rot-inner");
@@ -2861,7 +2861,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=236` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=270` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"
@@ -2947,7 +2947,9 @@ const CLICKS = [
   [".rc-read", el => EDIT_CLICK[".rc-read"](el)],
   [".quick-go", el => EDIT_CLICK[".quick-go"](el)],
   [".hs-more", el => EDIT_CLICK[".hs-more"](el)],   // tab Lịch sử: xem thêm
-  [".cf-clear", () => { viewMember = "__all__"; renderCosts(); }],   // bỏ lọc "Chi phí của" (dòng nhắc trong các phần bị lọc)
+  [".cf-clear", () => setViewMember("__all__")],   // bỏ lọc "Chi phí của" (dòng nhắc trong các phần bị lọc)
+  [".settle-share", () => shareText({ title: `Quyết toán ${TRIP.title}`, url: shareCostUrl(),
+    text: TripLogic.settleShareText({ ...settleShare, trip: TRIP.title, note: `${costMode === "act" ? "thực tế" : "ước tính"}${settleShare?.holder ? ", đã trừ tiền cọc" : ""}` }) })],   // "📤 Gửi vào nhóm chat": danh sách chuyển tiền đầy đủ (TripLogic.settleShareText)
   [".pp-view", el => EDIT_CLICK[".pp-view"](el)],
   [".pp-all", el => EDIT_CLICK[".pp-all"](el)],
   [".pp-opt", el => EDIT_CLICK[".pp-opt"](el)],
@@ -3120,7 +3122,6 @@ const CLICKS = [
   [".day-cancel", () => $("day-dlg").close()],
   [".day-save", () => saveDay()],
   [".vis-chip", el => setTabVisible(el.dataset.k, !storedTab(el.dataset.k))],
-  [".formula-close", () => $("formula-dlg").close()],
   // tiêu đề theo từng ảnh (tên khoản), đổi theo khi vuốt sang ảnh khác
   [".ph-clear", () => { photoFilter = { day: null, payer: null }; renderPhotos(); }],
   [".rc-cell", el => { const g = shownReceiptGroups[+el.dataset.group]; openLightbox(g.list.map(r => ({ src: r.src, thumb: r.thumb, alt: r.label, del: r, title: `🧾 ${r.label}` })), +el.dataset.i, `🧾 ${g.list[+el.dataset.i].label}`); }],

@@ -378,6 +378,19 @@
     const what = [s.time, s.title].filter(Boolean).join(" · ") + (s.place && s.place !== s.title ? ` — ${s.place}` : "");
     return [head, what, s.note, s.map && `📍 ${s.map}`].filter(Boolean).join("\n");
   }
+  // quyết toán để dán vào nhóm chat Zalo / Messenger (người dùng chọn 25/12): s = { trip, note, holder, pay: [{ m, v }], back: [{ m, v }], pairs: [{ from, to, v }] }
+  // có người giữ tiền: "Nộp cho X:" / "X trả lại:" mỗi người một dòng; không có: "A → B: số tiền"
+  function settleShareText(s) {
+    s = s || {};
+    const vnd = v => Math.round(v).toLocaleString("vi-VN") + "đ", row = (a, v) => `• ${a}: ${vnd(v)}`;
+    const lines = [`💰 Quyết toán ${s.trip || "chuyến đi"}${s.note ? ` (${s.note})` : ""}`];
+    if (s.holder) {
+      if (s.pay?.length) lines.push("", `Nộp cho ${s.holder}:`, ...s.pay.map(x => row(x.m, x.v)));
+      if (s.back?.length) lines.push("", `${s.holder} trả lại:`, ...s.back.map(x => row(x.m, x.v)));
+    } else if (s.pairs?.length) lines.push("", ...s.pairs.map(x => row(`${x.from} → ${x.to}`, x.v)));
+    if (lines.length === 1) lines.push("", "Không ai cần chuyển tiền.");
+    return lines.join("\n");
+  }
   // cả ngày: dòng đầu như trên (+ chủ đề), mỗi khung một dòng "giờ  tiêu đề"
   function shareDayText(d) {
     d = d || {};
@@ -462,7 +475,7 @@
     return { label: m[1].trim(), rest: m[2] };
   }
 
-  const api = { MONEY_PRESETS, NOTE_SHORT, shareSlotText, shareDayText, noteParts, noteLabel, dateRangeOf, tripStatus, slotType, dayPart, filterReceipts, receiptFacets, splitCostLabel, receiptThumbPath, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
+  const api = { MONEY_PRESETS, NOTE_SHORT, shareSlotText, shareDayText, settleShareText, noteParts, noteLabel, dateRangeOf, tripStatus, slotType, dayPart, filterReceipts, receiptFacets, splitCostLabel, receiptThumbPath, moneyValue, moneyShort, kmBetween, splitEven, evenShares, tierShares, sharesToTiers, groupAudit, slotKind, dayGaps, gapStart, parseItineraryText, itineraryToText, parseStaysText, staysToText, shareGap, linesToShares, lineParts, adjustFactor, adjustShares, adjustText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TripLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

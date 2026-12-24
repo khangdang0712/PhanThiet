@@ -15,21 +15,21 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .note-form .note-count { margin: 0; text-align: right; }
 .note-form .note-msg { margin: 0; color: var(--bad); }
 .note-form .note-msg:empty, .note-form .note-count:empty { display: none; }
-.spent-total { font-weight: var(--fw-bold); }
 /* z-index 1000: trên thanh tab dưới đáy (900) và nút ↑ (950) — trước đó bị thanh tab che mất nút ✕ / Xoay trên điện thoại; dưới toast / đang xử lý */
 .rot-view { position: fixed; inset: 0; z-index: 1000; background: var(--bg); overflow: hidden; isolation: isolate; }
 .rot-view[hidden] { display: none; }
-.rot-inner { position: absolute; top: 0; left: 0; width: calc(100vh - 56px); height: 100vw; box-sizing: border-box; padding: 0;
-  transform-origin: 0 0; transform: translate(0, calc(100vh - 56px)) rotate(-90deg); overflow: hidden; touch-action: none; }
-/* kéo bảng do app.js pinRotated tự xử lý (không dùng thanh cuộn của trình duyệt — iPhone bị rung cột ghim, sửa 25/12) */
-.rot-inner > table { will-change: transform; }
+/* khung xoay 90° phủ cả màn hình: vùng bảng (.rot-inner) + thanh nút (.rot-bar) ở đáy KHUNG ĐÃ XOAY — người cầm ngang máy thấy nút
+   ở dưới bảng, chữ đọc thẳng (sửa 25/12: trước nút nằm ở đáy màn hình dọc nên khi cầm ngang chữ bị nghiêng, khó thấy) */
+.rot-frame { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; width: 100vh; height: 100vw;
+  transform-origin: 0 0; transform: translate(0, 100vh) rotate(-90deg); }
 /* dvh = chiều cao nhìn thấy thật (Safari iPhone: 100vh tính cả phần sau thanh công cụ); trình duyệt cũ bỏ qua, dùng vh ở trên */
 @supports (height: 100dvh) {
-  .rot-inner { width: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px)); transform: translate(0, calc(100dvh - 56px - env(safe-area-inset-bottom, 0px))) rotate(-90deg); }
+  .rot-frame { width: 100dvh; transform: translate(0, 100dvh) rotate(-90deg); }
 }
-/* vùng cuộn dài 100vh - 56px: cả hai chiều xoay đều chừa dải 56px ở đáy màn hình cho nút ✕ và Xoay */
+/* kéo bảng do app.js pinRotated tự xử lý (không dùng thanh cuộn của trình duyệt — iPhone bị rung cột ghim, sửa 25/12) */
+.rot-inner { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; }
+.rot-inner > table { will-change: transform; }
 .rot-inner .split-table { min-width: 100%; }
-.rot-close { position: fixed; top: 8px; left: 8px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: var(--fs-base); cursor: pointer; }
 .cost-add, .cost-dlg-btns button { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 7px 14px; border-radius: var(--r-sm); cursor: pointer; }
 .cost-form .sel { display: flex; }
 .cost-form .sel select { font-weight: var(--fw-regular); padding-right: 34px; }
@@ -278,13 +278,17 @@ small.col-note-txt { display: block; margin: 2px 0 0; color: var(--muted); font-
 .dlg-x:hover { filter: brightness(.96); }
 
 /* xem ngang: 2 chiều xoay (mặc định ngược kim đồng hồ; .cw = thuận kim đồng hồ) */
-.rot-view.cw .rot-inner { transform: translate(100vw, 0) rotate(90deg); }
-.rot-flip { position: fixed; top: 8px; left: 52px; z-index: 2; height: 36px; padding: 0 14px; border: 2px solid var(--act); border-radius: var(--r-pill); background: var(--surface); color: var(--act); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
+.rot-view.cw .rot-frame { transform: translate(100vw, 0) rotate(90deg); }
 
-/* xem ngang: nút ✕ và Xoay nằm trong dải trống 56px ở đáy màn hình (xem .rot-inner) */
-.rot-close, .rot-flip { top: auto; left: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 20; }   /* cao hơn các ô ghim của bảng (z-index 6) */
-.rot-close { right: 10px; }
-.rot-flip { right: 60px; }
+/* xem ngang: thanh nút ở đáy khung đã xoay (.rot-frame) — nền riêng + đường kẻ để tách khỏi bảng,
+   nút có chữ: "↻ Đổi chiều xoay" (viền, bên trái) · "✕ Đóng" (nút chính màu nhấn, bên phải). Thiết kế lại 25/12 (người dùng: khó thấy, không biết dùng).
+   z-index 20: trên các ô ghim của bảng (6). */
+.rot-bar { position: relative; z-index: 20; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  height: 56px; padding: 0 12px; box-sizing: border-box;
+  border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -4px 16px color-mix(in srgb, var(--text) 8%, transparent); }
+.rot-flip, .rot-close { height: 40px; padding: 0 16px; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); white-space: nowrap; cursor: pointer; }
+.rot-flip { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+.rot-close { border: 0; background: var(--act); color: var(--on-act); }
 
 
 /* xem ngang: không dùng position: sticky — Safari iPhone tính sai vị trí ghim trong khung đã xoay
@@ -302,7 +306,7 @@ form.cost-form > h3 { position: sticky; top: 0; z-index: 2; margin: 0; padding: 
 form.cost-form > :not(h3):not(.cost-dlg-btns) { margin-left: 18px; margin-right: 18px; }
 form.cost-form > .cost-dlg-btns { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); }
 
-/* xem ngang: vùng cuộn đã chừa dải 56px cho nút (xem .rot-inner); bảng chỉ cần lề đều */
+/* xem ngang: thanh nút nằm ngoài vùng bảng (.rot-bar trong .rot-frame); bảng chỉ cần lề đều */
 .rot-inner > .split-table.members { margin: 14px; }
 
 /* Tab Phòng: hộp Gợi ý chỗ ở, hộp Nhập giá thật / Chọn chỗ ở */
