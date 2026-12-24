@@ -1835,7 +1835,7 @@ function renderCosts() {
   const pick = members && viewMember !== "__all__" ? (formulaRows || []).find(r => r.m === viewMember) : null;
   const totalHtml = pick
     ? `<b>${fmtVnd(pick.due)}</b><small>Cả nhóm ${fmtVnd(sumOf(items))}${showEst ? ` · ${kindLbl}` : ""}</small>`
-    : `<small>Tổng ${kindLbl}${members ? ` · ${members.length} người` : ""}</small><b>${fmtVnd(sumOf(items))}</b>`;
+    : `<small>Cả nhóm${members ? ` ${members.length} người` : ""}${showEst ? ` · ${kindLbl}` : ""}</small><b>${fmtVnd(sumOf(items))}</b>`;   // gọn (người dùng 25/12): bỏ "Tổng thực tế"; ước tính / thực tế chỉ ghi khi có nút chuyển
   $("cost-filter").innerHTML = `${modeBar ? `<div class="cf-row">${modeBar}</div>` : ""}
     <div class="cf-bar"><div class="cf-total">${totalHtml}</div>
       ${members ? `<div class="cf-pick">${summaryPick(members)}</div>` : ""}</div>`;
@@ -2809,7 +2809,7 @@ function ensureTab(key) {
     const res = await fetch(`tabs/${key}/index.html?v=5`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     $(TABS[key]).innerHTML = await res.text();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=230` });
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `tabs/${key}/style.css?v=234` });
     document.head.appendChild(link);
     tabLoaded[key] = true;
     // lỗi khi vẽ (không phải lỗi tải): ghi ra console, giữ nguyên nội dung tab thay vì thay bằng "Không tải được"

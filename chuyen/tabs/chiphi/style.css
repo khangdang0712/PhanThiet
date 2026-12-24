@@ -8,9 +8,9 @@
    ====================================================================== */
 .cost-filter .cf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 10px; }
 /* thanh tổng: trái = tổng chi + số người, phải = ô "Xem cho" (cùng khung với các mục gập bên dưới) */
-.cf-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 14px; padding: 10px 10px 10px 14px;
+.cf-bar { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin: 8px 0 14px; padding: 10px 10px 10px 14px;
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
-.cf-total { display: grid; min-width: 0; }
+.cf-total { display: grid; align-content: space-between; min-width: 0; }   /* cao bằng ô bên phải: nhãn trên cùng thẳng hàng "Chi phí của", số tiền dưới (người dùng 25/12) */
 .cf-total small { overflow: hidden; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; text-overflow: ellipsis; }
 .cf-total b { color: var(--text); font-size: var(--fs-lg); white-space: nowrap; }
 .cost-filter .cf-pick { flex: 0 1 auto; min-width: 0; }

@@ -89,8 +89,9 @@ Chạy trong SQL Editor theo số thứ tự; không chạy lại file seed. Tra
 ## 7. Trạng thái hiện tại (25/12)
 
 - **Mọi thay đổi đã push** (25/12, commit "Tối ưu hiệu năng…" sau `2297f2d`). Migration đã chạy hết đến **050**. Đợt này: sửa lỗi khách mở link lần đầu thấy tab đã ẩn (`pickStartTab`); sw.js không tải lại file đã lưu; xem ảnh chỉ tải ảnh đang xem ± 1; ảnh nhỏ hoá đơn + nút "🖼 Tạo ảnh nhỏ"; `renderTabs()` + tải lại sau lưu `{ fresh: true }`; quy tắc ghi lỗi dễ mắc + HANDOFF gọn.
+- Đã push thêm (25/12): thanh tổng tab Chi phí — nhãn "Cả nhóm 9 người" (thay "Tổng thực tế · 9 người"; thêm "· ước tính / thực tế" chỉ khi có nút chuyển) thẳng hàng với "Chi phí của"; số tiền giữ 17px (đã thử 24px / 19px, người dùng trả về 17px).
 - Không có file sửa dở. Đo hiệu năng (25/12, trang thật, khách lần đầu): 23 yêu cầu ~176 kB (JS 132, CSS 42), sẵn sàng ~0,9 s; vẽ lại một tab 5–6 ms.
-- Phiên bản (trang chuyến): `app.js?v=744`, `logic.js?v=23`, `db.js?v=30`, `ui.js?v=9`, `auth.js?v=1`, `palette.js?v=15`, `data.js?v=18`, `tokens.css?v=14`, `base.css?v=33`, `layout.css?v=47`, `buttons.css?v=7`, `states.css?v=13`, `popups.css?v=116`, `photos.css?v=6`, `home.css?v=35`, `auth.css?v=7`. Trong app.js: `edit.js?v=84`, `payments.js?v=7` (→ `payments.css?v=3`), `directions.js?v=10` / `directions.css?v=7`, `planner.js?v=16`, `plan-ui.js?v=22`, tab `index.html?v=5`, tab `style.css?v=230`. Trang chủ: như trên trừ `auth.css?v=3`.
+- Phiên bản (trang chuyến): `app.js?v=749`, `logic.js?v=23`, `db.js?v=30`, `ui.js?v=9`, `auth.js?v=1`, `palette.js?v=15`, `data.js?v=18`, `tokens.css?v=14`, `base.css?v=33`, `layout.css?v=47`, `buttons.css?v=7`, `states.css?v=13`, `popups.css?v=116`, `photos.css?v=6`, `home.css?v=35`, `auth.css?v=7`. Trong app.js: `edit.js?v=84`, `payments.js?v=7` (→ `payments.css?v=3`), `directions.js?v=10` / `directions.css?v=7`, `planner.js?v=16`, `plan-ui.js?v=22`, tab `index.html?v=5`, tab `style.css?v=234`. Trang chủ: như trên trừ `auth.css?v=3`.
 
 ## 8. Những chỗ dễ sai (đã gặp)
 
