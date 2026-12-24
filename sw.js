@@ -48,6 +48,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (!(same || CDN.some(c => req.url.startsWith(c)))) return;
+  if (u.searchParams.has("vcheck")) return;   // ui.js kiểm tra bản mới: đi thẳng mạng, không lưu (lưu sẽ xoá bản lưu của trang khi mất mạng)
   if (same && u.pathname.endsWith("/sw.js")) return;
   // có ?v= (hoặc Leaflet có số phiên bản trong đường dẫn): lưu rồi dùng mãi; không có số phiên bản (vd trips.js): dùng bản lưu ngay,
   // đồng thời tải bản mới về thay cho lần sau

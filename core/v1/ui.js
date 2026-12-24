@@ -7,6 +7,7 @@
    • softCount: bộ đếm mềm "n/max ký tự" cho ô có data-soft-max (chỉ nhắc, không chặn).
    • uiLock(on): khoá mọi bấm / gõ trong lúc đang xử lý (app.js busyStart / busyEnd gọi; người dùng yêu cầu 23/12).
    • actionSheet() tấm menu từ đáy, shareText() chia sẻ / chép, onLongPress() chạm giữ, setPullRefresh() kéo xuống để tải lại (app đã cài).
+   • Tự cập nhật khi có bản mới (cuối file): so ?v= với trang trên máy chủ khi quay lại trang / 15 phút một lần.
    CSS đi kèm: .dlg-dirty (popups.css), .to-top, .toast (layout.css), html.ui-locked (base.css), .act-item, .ptr (layout.css). */
 function addCloseX(dlg) {
   if (dlg.querySelector(":scope > .dlg-x, :scope form > .dlg-x")) return;
@@ -230,4 +231,47 @@ function setPullRefresh(fn) { ptrFn = fn; }
   };
   addEventListener("touchend", end);
   addEventListener("touchcancel", () => { if (st) st.d = 0; end(); });
+})();
+
+/* ---------- Tự cập nhật khi có bản mới (người dùng yêu cầu 25/12: nhiều người dùng bản cũ tới khi được nhắc) ----------
+   Thanh "Có bản cập nhật" cũ (app.js, controllerchange) chỉ chạy khi chính sw.js đổi — sửa app.js / CSS không làm sw.js đổi nên không bao giờ hiện.
+   Cách mới: tải lại HTML của trang (không qua bộ nhớ, ?vcheck= để sw.js bỏ qua), so danh sách file có ?v= (script, stylesheet) với trang đang mở.
+   Có bản mới:
+   • vừa quay lại trang (để nền ≥ 1 phút) và không dở tay (không popup, không đang gõ, không đang xử lý, không xem ảnh) → tự tải lại,
+     sau khi tải lại báo "Đã cập nhật bản mới ✓";
+   • đang dở tay, hoặc phát hiện khi đang xem (kiểm tra 15 phút / lần) → toast có nút "Tải lại" (không tự tải lại giữa lúc đang dùng). */
+(() => {
+  const sigOf = doc => [...doc.querySelectorAll("script[src], link[rel=stylesheet][href]")]
+    .map(e => e.getAttribute(e.tagName === "SCRIPT" ? "src" : "href")).filter(v => /\?v=\d+/.test(v)).sort().join("|");
+  let base = "", checking = false, told = false, hiddenAt = 0;
+  const start = () => { base = sigOf(document); };   // chỉ file có sẵn trong HTML (file tải sau như edit.js, CSS tab không tính)
+  document.readyState === "loading" ? addEventListener("DOMContentLoaded", start) : start();
+  const DONE_KEY = "app-updated";
+  addEventListener("load", () => {
+    try { if (sessionStorage.getItem(DONE_KEY)) { sessionStorage.removeItem(DONE_KEY); setTimeout(() => toast("Đã cập nhật bản mới ✓"), 600); } } catch { /* bị chặn bộ nhớ */ }
+  });
+  const busy = () => uiLocked || document.querySelector("dialog[open]") || document.querySelector("#lightbox:not([hidden])")
+    || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  const reload = () => { try { sessionStorage.setItem(DONE_KEY, "1"); } catch { /* bị chặn */ } location.reload(); };
+  async function check(resumed) {
+    if (!base || checking || told || !navigator.onLine) return;
+    checking = true;
+    try {
+      const u = new URL(location.href); u.hash = ""; u.searchParams.set("vcheck", Date.now());
+      const res = await fetch(u, { cache: "no-store" });
+      if (!res.ok) return;
+      const now = sigOf(new DOMParser().parseFromString(await res.text(), "text/html"));
+      if (!now || now === base) return;
+      if (resumed && !busy()) { reload(); return; }
+      told = true;
+      toast("Có bản mới của trang", { action: { label: "Tải lại", fn: reload }, ms: 20000 });
+    } catch { /* mất mạng / máy chủ lỗi: lần sau thử lại */ }
+    finally { checking = false; }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+    if (away >= 60000) check(true);
+  });
+  setInterval(() => { if (!document.hidden) check(false); }, 15 * 60000);
 })();
